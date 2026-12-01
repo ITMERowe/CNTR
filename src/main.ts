@@ -1021,7 +1021,7 @@ async function startTutorial() {
   markTutorialOffered();
   lockForReload(true);
   try {
-    await startTutorialData(practiceData(loadSettings().currency, new Date(), storedValues().get('cntrSettings')));
+    await startTutorialData(practiceData(loadSettings().currency, storedValues().get('cntrSettings')));
   } catch (error) {
     lockForReload(false);
     feedback('warn');

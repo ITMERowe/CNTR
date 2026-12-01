@@ -4,6 +4,7 @@ Each version starts with **Highlights**: a short list for users, shown first on 
 
 ## Unreleased (2026-11-18, 0.1.2 work on `dev`; the 0.1.2 icon and the release are still to do)
 
+- Tutorial cut from 30 steps to 5: sell with Cash, sell with QRIS, see today's totals, open Add product, make a group.
 - New app icon (owner's "+1" mark): adaptive, themed (monochrome) and legacy launcher icons on `#1E1E1E`; sources in `assets/` (`play-store-512.png` for the Play listing).
 - Accent changed to coral orange `#FD6E6E` in both themes (owner); `--on-accent` is dark ink `#2b0d0d` in both (white fails contrast on coral). `src/style.css`, `docs/DESIGN.md`.
 - Day cards say "before costs" (EN "before costs", ID "sebelum biaya") so the green profit isn't read as the event's result. `src/views/EventScreen.tsx`, `src/i18n.ts`.

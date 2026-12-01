@@ -370,11 +370,11 @@ function fakeNative() {
   await page.evaluate(() => { sessionStorage.__sqlDelayMs = '0'; });
   const during = await page.evaluate(() => JSON.parse(sessionStorage.__db));
   check('B25 starting the tour puts practice data in SQLite and keeps the real data aside', JSON.parse(during.cntrProducts)[0].name === 'Sticker' && JSON.parse(during['cntrMeta.tutorialSavedData']).length > 0);
-  const stuck = await playTour(page, 'history-tab'); // on rails up to and including End event
+  const stuck = await playTour(page, 'sell-qris'); // one practice sale; Quit is hidden on the last step
   await page.waitForTimeout(500);
-  check('B29 the tour runs on the phone up to End event', !stuck, stuck ?? '');
+  check('B29 the tour runs on the phone', !stuck, stuck ?? '');
   const autoDuring = await page.evaluate(() => JSON.parse(sessionStorage.__files ?? '[]').filter((f) => f.path.startsWith('CNTR/auto/')).length);
-  check('B26 ending a practice event writes no automatic backup', autoDuring === 0, `${autoDuring} files`);
+  check('B26 the tour writes no automatic backup', autoDuring === 0, `${autoDuring} files`);
   await page.click('#tourQuitBtn');
   await page.waitForLoadState('load'); await page.waitForTimeout(1200);
   const after = await page.evaluate(() => JSON.parse(sessionStorage.__db));

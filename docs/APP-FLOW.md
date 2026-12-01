@@ -4,7 +4,7 @@ How a seller moves through CNTR, screen by screen. Code-level navigation (`openS
 
 ## First launch
 
-1. Empty app → offered the **tutorial** once (30 hands-on steps on practice data; real data comes back exactly on Finish, Quit, a crash or a reload). Replay: Settings → Show tutorial.
+1. Empty app → offered the **tutorial** once (5 steps on practice data: sell with Cash, sell with QRIS, see the totals, open Add product, see Group with variants; real data comes back exactly on Finish, Quit, a crash or a reload). Replay: Settings → Show tutorial.
 2. Language follows the phone on a fresh install; theme is resolved from the phone once, then it's the user's choice.
 3. No starter products: the Sell tab's empty state leads to **Add product**.
 
