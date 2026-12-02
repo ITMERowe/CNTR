@@ -19,10 +19,13 @@ export function initMasonry(grid: HTMLElement) {
     // Hidden (another tab): columns read as the unresolved "minmax(0px, 1fr)". Showing it resizes the grid, which lays out again.
     if (!grid.offsetWidth) return;
     const tiles = [...grid.querySelectorAll<HTMLElement>(':scope > .tile')];
+    // Cleared first: a tile still placed in column 2 makes an implicit track that the computed columns count, so a
+    // narrowing screen (tablet turned to portrait) would stay at 2 columns with one hanging off the edge.
+    tiles.forEach((tile) => (tile.style.gridColumn = tile.style.gridRow = ''));
     const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
     const on = cols > 1 && tiles.length > 0;
     grid.classList.toggle('is-masonry', on);
-    if (!on) return tiles.forEach((tile) => (tile.style.gridColumn = tile.style.gridRow = ''));
+    if (!on) return;
     const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
     placeColumns(tiles.map((tile) => tile.getBoundingClientRect().height), cols, gap).forEach(({ col, top }, i) => {
       tiles[i].style.gridColumn = String(col + 1);

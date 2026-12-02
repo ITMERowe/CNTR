@@ -29,7 +29,7 @@ function scan() {
   }
   const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
   const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const background = (e) => { if (e.matches('.view-switch-btn[aria-pressed="true"]')) return rgb(getComputedStyle(e.parentElement, '::before').backgroundColor).slice(0, 3); /* its pill is the parent's ::before */ for (let n = e; n; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length === 3 || c[3] > 0.9) return c.slice(0, 3); } return [30, 30, 30]; };
+  const background = (e) => { if (e.matches('.view-switch-btn[aria-pressed="true"]')) return rgb(getComputedStyle(e.parentElement, '::before').backgroundColor).slice(0, 3); /* its pill is the parent's ::before */ if (e.closest('.tabbar .tab.active')) return rgb(getComputedStyle(document.querySelector('.tabbar'), '::before').backgroundColor).slice(0, 3); /* the tab pill covers icon and label */ for (let n = e; n; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length === 3 || c[3] > 0.9) return c.slice(0, 3); } return [30, 30, 30]; };
   for (const e of document.querySelectorAll('body *')) {
     if (!visible(e) || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
     const s = getComputedStyle(e);
@@ -229,13 +229,13 @@ for (const [width, height] of [[360, 640], [412, 915]]) {
   await page.close();
 }
 
-// Sliding tab pill (a ::before on .tabbar): its centre sits under the active tab's icon, on every tab and width.
+// Sliding tab pill (a ::before on .tabbar): it covers the active tab (icon and label), centred on it, on every tab and width.
 for (const [width, height] of [[320, 640], [412, 892], [892, 412], [1024, 768]]) {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(URL);
   await sleep(300);
   const offsets = [];
-  const rail = width >= 720; // the nav rail: the pill travels down the rail, so it is centred on the icon in both directions
+  const rail = width >= 720; // the nav rail: the pill travels down the rail, so it is centred on the tab in both directions
   for (const tab of ['eventScreen', 'productHistoryScreen', 'salesScreen', 'historyScreen', 'settingsScreen']) {
     await page.click(`.tabbar .tab[data-tab="${tab}"]`);
     await sleep(450);
@@ -245,14 +245,13 @@ for (const [width, height] of [[320, 640], [412, 892], [892, 412], [1024, 768]])
       const shift = new DOMMatrix(pill.transform === 'none' ? undefined : pill.transform).m41;
       const box = bar.getBoundingClientRect();
       const centre = box.left + parseFloat(pill.left) + shift + parseFloat(pill.width) / 2;
-      const icon = document.querySelector(`.tabbar .tab[data-tab="${id}"] .icon`).getBoundingClientRect();
+      const icon = document.querySelector(`.tabbar .tab[data-tab="${id}"]`).getBoundingClientRect();
       const across = Math.round(centre - (icon.left + icon.width / 2));
-      // In the rail the pill's top is set and its height is 32px (the 'height' computed value is the used one).
       const along = rail ? Math.round(box.top + parseFloat(pill.top) + parseFloat(pill.height) / 2 - (icon.top + icon.height / 2)) : 0;
       return Math.abs(across) > Math.abs(along) ? across : along;
     }, [tab, rail]));
   }
-  check(`${width}x${height}: the tab pill is centred under the active tab's icon on all five tabs`, offsets.every((d) => Math.abs(d) <= 1), offsets);
+  check(`${width}x${height}: the tab pill is centred on the active tab on all five tabs`, offsets.every((d) => Math.abs(d) <= 1), offsets);
   await page.close();
 }
 

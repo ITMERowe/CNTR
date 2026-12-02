@@ -1239,6 +1239,7 @@ p {
   display: grid;
   gap: var(--s1);
   width: 100%;
+  grid-column: 1 / -1; /* the whole row on 2-3 column tablets, not just the first column */
   padding: var(--s8) var(--s4);
   text-align: center;
   color: var(--text-3);
@@ -3377,11 +3378,12 @@ body.is-editing-event .content {
   --edge: var(--dur-2) var(--ease-out);
   content: '';
   position: absolute;
-  top: calc(var(--s1) + 6px);
-  left: calc(var(--s2) + env(safe-area-inset-left) + var(--col) * (var(--i) + 0.5) - 28px);
-  right: calc(100cqw + var(--s2) + env(safe-area-inset-right) - var(--col) * (var(--i) + 0.5) - 28px);
-  height: 32px;
-  border-radius: var(--r-pill);
+  /* The whole tab, icon and label, 4px in from its edges (like the absence app's bar). */
+  top: calc(var(--s1) + 4px);
+  bottom: calc(env(safe-area-inset-bottom) + 4px);
+  left: calc(var(--s2) + env(safe-area-inset-left) + var(--col) * var(--i) + 4px);
+  right: calc(100cqw + var(--s2) + env(safe-area-inset-right) - var(--col) * (var(--i) + 1) + 4px);
+  border-radius: var(--r-lg);
   background: var(--accent);
   opacity: 0;
   transition: left var(--edge), right var(--edge), opacity var(--dur-1);
@@ -3430,7 +3432,9 @@ body.is-editing-event .content {
 }
 
 .tab.active {
-  color: var(--text);
+  color: var(--on-accent); /* the label sits on the pill */
+  /* Lands with the pill, as the icon does. */
+  transition: color var(--dur-tap) 200ms;
 }
 
 .tab.active .icon {
@@ -3484,12 +3488,12 @@ body.is-editing-event .content {
 
   /* The pill's two ends are top and bottom now: the one facing the new tab moves first (data-dir right = down). */
   .tabbar::before {
-    --top: calc(env(safe-area-inset-top) + var(--s4) + var(--i) * 64px + 6px);
+    --top: calc(env(safe-area-inset-top) + var(--s4) + var(--i) * 64px + 4px);
     top: var(--top);
-    bottom: calc(100% - var(--top) - 32px);
-    left: calc(env(safe-area-inset-left) + var(--rail-w) / 2 - 28px);
+    bottom: calc(100% - var(--top) - 56px);
+    left: calc(env(safe-area-inset-left) + 4px);
     right: auto;
-    width: 56px;
+    width: calc(var(--rail-w) - 8px);
     height: auto;
     transition: top var(--edge), bottom var(--edge), opacity var(--dur-1);
   }
@@ -3557,10 +3561,10 @@ body.is-editing-event .content {
 
 /* ---------- Motion ---------- */
 
+/* Opacity only: a tab switch moves nothing but the pill (like the absence app's tabs). */
 @keyframes screen-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
 }
 
