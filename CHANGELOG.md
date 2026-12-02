@@ -2,6 +2,43 @@
 
 Each version starts with **Highlights**: a short list for users, shown first on the GitHub Release and as Google Play's "What's new" (keep it under 500 characters). The sections after it are the full list; put the biggest changes first in each, since a release page shows only the first 5 of each section.
 
+## 0.1.2 (2026-12-02)
+
+### Highlights
+- Highlights: a short summary at the top of every ended event
+- Reports: payment donut, By day / Combined switch, less scrolling
+- Tablets: a sidebar instead of the bottom bar, tiles stack without gaps
+- New app icon and a coral accent
+- Smoother motion: liquid tab pill and switches
+- Shorter tutorial: 5 steps
+- Fixed: amounts with cents were saved 100x too big
+
+### Added
+- **Highlights** on ended events: up to 5 lines worked out from the event's own numbers (the result, the top product's share, the biggest cost and the sales it took to cover it, the busiest half-hour), in English and Bahasa Indonesia.
+- **By day / Combined** switch on reports with 2+ selling days: ended events open on Combined, the live Event tab on By day.
+- **End event** opens the ended event's report; Back goes to the new live event.
+- **Payment-mix donut** next to a labelled legend (method, share, amount, sales).
+- **Tablet sidebar**: from 720px wide the five tabs move to a left rail; the pill travels down and up.
+- **New app icon** ("+1"): adaptive, themed (monochrome) and legacy launcher icons; `play-store-512.png` for the Play listing.
+
+### Changed
+- Coral orange accent (`#FD6E6E`) on primary buttons, switches, checkboxes and the tab pill.
+- The tab pill moves like liquid (its edges spring separately) and covers the whole tab, icon and label; switches, the By day / Combined pill, folds and the Dark theme circle move the same way. Switching tabs only fades the screen in.
+- Denser report: one KPI card, shorter expense rows, 2-line product rows; profit shown on every product row.
+- Sell: tiles go into the shortest column on 2-3 column screens (now from 808px / 1168px); the header has no Revenue label; compact tiles are roomier.
+- Tutorial cut from 30 steps to 5: sell with Cash, sell with QRIS, see today's totals, open Add product, make a group.
+- Day cards say "before costs"; a past event's dates end on its last sale.
+- Toasts stay 3 seconds; each sale is announced once to screen readers; the active tab is announced as current.
+
+### Fixed
+- Amounts with cents (USD, EUR, SGD, AUD, GBP, MYR) were saved 100x too big; those currencies now take cents.
+- Ending an event twice in a row, or with unreadable stored data, could overwrite data; unreadable data is now kept aside.
+- Switching tabs from the product editor dropped unsaved group edits; it now asks first.
+- Turning a tablet to portrait left a tile column off screen; an empty Sell tab filled only half the row on tablets.
+- Report rows overflowed at 320px with long names; Highlights said "+Infinity%" and "1 sales".
+- Tile prices were too faint; the bottoms of letters like g and y were cut off in titles.
+- The colour field works from the keyboard; small presets are 44px.
+
 ## 0.1.1 (2026-11-03)
 
 ### Highlights

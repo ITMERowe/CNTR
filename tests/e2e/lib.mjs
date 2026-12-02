@@ -45,45 +45,9 @@ const tourNext = (page) => page.click('#tourNextBtn');
 export const TOUR_ACTIONS = {
   'sell-cash': (p) => p.click('.tile[data-product="Sticker"] [data-payment="Cash"][data-action="plus"]'),
   'sell-qris': (p) => p.click('.tile[data-product="Sticker"] [data-payment="QRIS"][data-action="plus"]'),
-  undo: (p) => p.click('.tile[data-product="Sticker"] [data-payment="Cash"][data-action="minus"]'),
   totals: tourNext,
   'add-open': (p) => p.click('#openProductEdit'),
-  'add-name': async (p) => { await p.fill('#editName', 'Practice mug'); await tourNext(p); },
-  'add-price': async (p) => { await p.fill('#editPrice', '30000'); await tourNext(p); },
-  'add-cost': async (p) => { await p.fill('#editCost', '12000'); await tourNext(p); },
-  'add-payments': tourNext,
-  'add-color': tourNext,
-  'add-save': (p) => p.click('#saveProductBtn'),
-  'event-tab': (p) => p.click('.tabbar .tab[data-tab="eventScreen"]'),
-  'event-name': tourNext,
-  expense: (p) => p.click('#openAddExpenseBtn'),
-  'expense-form': async (p) => {
-    await p.fill('#eventCostName', 'Booth');
-    await p.fill('#eventCostAmount', '50000');
-    await p.click('#addCostBtn');
-  },
-  'end-day': (p) => p.click('#endDayBtn'),
-  'end-day-confirm': (p) => p.click('#confirmModalConfirmBtn'),
-  'end-event': (p) => p.click('#endEventBtn'),
-  'end-event-name': async (p) => {
-    await p.fill('#saveModalInput', 'Practice weekend');
-    await p.click('#saveModalSaveBtn');
-  },
-  'end-event-confirm': (p) => p.click('#confirmModalConfirmBtn'),
-  'history-tab': (p) => p.click('.tabbar .tab[data-tab="historyScreen"]'),
-  'history-open': (p) => p.click('#pastEventList .event-row >> nth=0'),
-  'history-edit': (p) => p.click('#pastEventEditBtn'),
-  'history-adjust': (p) => p.click('#pastEventCard [data-adjust][data-delta="1"]:visible >> nth=0'),
-  'history-save': (p) => p.click('#pastEventSaveBtn'),
-  'history-back': (p) => p.click('#pastEventBackBtn'),
-  'compare-open': (p) => p.click('#compareEventsBtn'),
-  // Compares as soon as the 2nd event is ticked; no separate confirm tap.
-  'compare-pick': async (p) => {
-    await p.click('#compareModalList .check-row >> nth=0');
-    await p.click('#compareModalList .check-row >> nth=1');
-  },
-  'compare-view': tourNext,
-  done: tourNext,
+  group: async (p) => { await p.click('label[for="editGroupToggle"]'); await tourNext(p); },
 };
 
 /** Does the tour's steps in order until (not including) `until`. Returns null, or where it got stuck. `onStep(id)` runs as each step shows. */

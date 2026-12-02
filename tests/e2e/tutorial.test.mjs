@@ -48,13 +48,12 @@ const afterReload = async (page) => {
   const before = await snapshot(page);
   await page.click('#confirmModalConfirmBtn');
   await afterReload(page);
-  const practice = await page.evaluate(() => ({ products: JSON.parse(localStorage.cntrProducts).map((p) => p.name), events: JSON.parse(localStorage.cntrEvents).length }));
-  check('Start tour loads practice products and two practice events', practice.products.join() === 'Sticker,Keychain' && practice.events === 2, practice);
+  const practice = await page.evaluate(() => ({ products: JSON.parse(localStorage.cntrProducts).map((p) => p.name), events: JSON.parse(localStorage.cntrEvents ?? '[]').length }));
+  check('Start tour loads practice products and no past events', practice.products.join() === 'Sticker,Keychain' && practice.events === 0, practice);
 
   const offScreen = [];
   const ringOff = [];
   const squares = [];
-  const nextWhileEmpty = {};
   const stuck = await playTour(page, undefined, async (id) => {
     await sleep(300); // the bubble is placed on the next poll
     const box = await page.evaluate(() => { const r = document.querySelector('.tour-bubble').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: innerHeight }; });
@@ -65,7 +64,7 @@ const afterReload = async (page) => {
       const r = node.getBoundingClientRect();
       return { full: node.classList.contains('tour-ring-full'), l: r.left, t: r.top, r: r.right, b: r.bottom, w: innerWidth, h: innerHeight, hole: document.querySelector('.tour-dim').style.clipPath.startsWith('path(') };
     });
-    // Every target has rounded corners (a token radius), so its ring and hole do too; a sheet's square bottom edge gets the smallest one.
+    // Every target has rounded corners (a token radius), so its ring and hole do too.
     const corners = await page.evaluate(() => {
       const ring = document.querySelector('.tour-ring');
       if (ring.classList.contains('tour-ring-full')) return null;
@@ -80,14 +79,11 @@ const afterReload = async (page) => {
     });
     if (corners && (/(^|\s)0px/.test(corners.ring) || !corners.targets.length || corners.targets.some((t) => t.endsWith(':0px')))) squares.push(`${id} ${JSON.stringify(corners)}`);
     if (!ring.full && (ring.l < 0 || ring.t < 0 || ring.r > ring.w || ring.b > ring.h || !ring.hole)) ringOff.push(`${id} ${JSON.stringify(ring)}`);
-    if (['add-name', 'add-price', 'add-cost'].includes(id)) nextWhileEmpty[id] = await page.evaluate(() => ({ shown: !document.querySelector('#tourNextBtn').hidden, disabled: document.querySelector('#tourNextBtn').disabled }));
   });
   check(`all ${Object.keys(TOUR_ACTIONS).length} steps can be done with real taps and move the tour on`, !stuck, stuck ?? '');
   check('the tour bubble is fully on screen at every step (never under the status bar)', !offScreen.length, offScreen.join(' | '));
-  check('the spotlight ring and its hole stay inside the screen at every step (sheets run edge to edge)', !ringOff.length, ringOff.join(' | '));
+  check('the spotlight ring and its hole stay inside the screen at every step (edge to edge targets)', !ringOff.length, ringOff.join(' | '));
   check('every tour target and its spotlight ring have rounded corners (no sharp box)', !squares.length, squares.join(' | '));
-  // Their Next is enabled once typed: the tour above taps it after filling each field.
-  check('name, price and cost steps show Next, disabled until the field has text', ['add-name', 'add-price', 'add-cost'].every((id) => nextWhileEmpty[id]?.shown && nextWhileEmpty[id]?.disabled), nextWhileEmpty);
   await afterReload(page);
   await sleep(300);
   const after = await snapshot(page);
@@ -142,16 +138,6 @@ async function startFromSettings(page) {
   check('on rails: other tabs, tiles and buttons ignore taps during a step', offRails.screen === 'salesScreen' && offRails.step === 'sell-cash' && (await sales()) === 0, offRails);
   check('on rails: a "do" step has no Skip button', !offRails.next, offRails);
   check('on rails: the dim spotlight and ring are shown on the target', await page.evaluate(() => !document.querySelector('.tour-ring').classList.contains('tour-ring-full')));
-
-  // On rails inside a dialog: Cancel, close and Escape cannot leave the step
-  const toExpenseForm = await playTour(page, 'expense-form');
-  await page.waitForSelector('.tour-bubble[data-step="expense-form"]');
-  await page.keyboard.press('Escape');
-  await page.click('#expenseModalCancelBtn');
-  await page.click('#expenseModalCloseBtn');
-  await sleep(300);
-  const sheet = await page.evaluate(() => ({ open: document.getElementById('expenseModalOverlay').classList.contains('open'), step: document.querySelector('.tour-bubble').dataset.step }));
-  check('on rails: a step\'s dialog cannot be cancelled, closed or escaped', !toExpenseForm && sheet.open && sheet.step === 'expense-form', toExpenseForm ?? sheet);
 
   await page.click('#tourQuitBtn');
   await afterReload(page);
