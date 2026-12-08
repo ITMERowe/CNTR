@@ -4,6 +4,16 @@
 export type Lang = 'en' | 'id';
 
 export const en = {
+  'bundle.switch': 'Bundle {size} · {price}',
+  'bundle.progress': '{count} of {size}',
+  'bundle.pickLabel': 'Pick {name}, {count} picked',
+  'bundle.drop': 'Remove {name}',
+  'bundle.noStock': 'No more {name} in stock',
+  'bundle.noMethod': 'No shared payment method',
+  'bundle.sold': 'Bundle · {payment}',
+  'bundle.undoTitle': 'Remove bundle?',
+  'bundle.undoMessage': 'This sale is part of a bundle. All {count} items are removed.',
+  'bundle.undone': 'Bundle removed from sales',
   'bundle.title': 'Bundle',
   'bundle.of': 'Bundle {type}',
   'bundle.size': 'How many items',
@@ -330,6 +340,16 @@ export type Key = keyof typeof en;
 
 /** Same keys as `en`: TypeScript fails the build if one is missing. */
 export const id: Record<Key, string> = {
+  'bundle.switch': 'Paket {size} · {price}',
+  'bundle.progress': '{count} dari {size}',
+  'bundle.pickLabel': 'Pilih {name}, {count} dipilih',
+  'bundle.drop': 'Keluarkan {name}',
+  'bundle.noStock': 'Stok {name} sudah habis',
+  'bundle.noMethod': 'Tidak ada cara bayar yang sama',
+  'bundle.sold': 'Paket · {payment}',
+  'bundle.undoTitle': 'Hapus paket?',
+  'bundle.undoMessage': 'Penjualan ini bagian dari paket. Semua {count} barang dihapus.',
+  'bundle.undone': 'Paket dihapus dari penjualan',
   'bundle.title': 'Paket',
   'bundle.of': 'Paket {type}',
   'bundle.size': 'Isi berapa barang',

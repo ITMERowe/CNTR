@@ -4,7 +4,8 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { h, render as renderView } from 'preact';
 import { generateUUID } from './data';
-import { bundleFor, isBundle, withBundle } from './bundle';
+import { splitDays } from './events';
+import { bundleFor, isBundle, sharedPayments, undoTarget, withBundle } from './bundle';
 import { fmt, formatInputNumber, parseCurrencyInput } from './formatters';
 import { version as packageVersion } from '../package.json';
 import { buildBackup, importProducts, parseBackup, salesCsv } from './backup';
@@ -27,9 +28,11 @@ import {
   liveDayCount,
   liveEventName,
   productColor,
+  recordBundle,
   recordSale,
   removeExpense,
   removeLastSale,
+  undoSize,
   renameLiveEvent,
   replacePastEvent,
   saveProducts,
@@ -95,7 +98,13 @@ let pulse: TapPulse | null = null;
 let pulseId = 0;
 const isNative = Capacitor.isNativePlatform();
 
+/** The bundle being picked on Sell; never stored. */
+let picking: { type: string; picks: Product[] } | null = null;
+// The bar vanishes on payment: a double tap must not land on the tile that was under it.
+let paidAt = 0;
+
 function addSale(product: Product, payment: string) {
+  if (Date.now() - paidAt < 400) return;
   const newDay = recordSale(product, payment);
   pulse = { product: product.name, payment, direction: 'up', id: ++pulseId };
   feedback('sale');
@@ -105,7 +114,18 @@ function addSale(product: Product, payment: string) {
 }
 
 function undoSale(product: Product, payment: string) {
-  if (!removeLastSale(product.name, payment)) {
+  const size = undoSize(product.name, payment);
+  if (size > 1) askRemoveBundle(size, () => removeSale(product, payment));
+  else removeSale(product, payment);
+}
+
+function askRemoveBundle(count: number, remove: () => void) {
+  openConfirmModal(t('bundle.undoMessage', { count }), t('bundle.remove'), remove, { title: t('bundle.undoTitle') });
+}
+
+function removeSale(product: Product, payment: string) {
+  const removed = removeLastSale(product.name, payment);
+  if (!removed) {
     feedback('warn');
     showToast(t('toast.nothingToUndo'));
     return;
@@ -113,7 +133,96 @@ function undoSale(product: Product, payment: string) {
   pulse = { product: product.name, payment, direction: 'down', id: ++pulseId };
   feedback('undo');
   render();
-  showToast(t('toast.removedOne', { name: product.name }));
+  showToast(removed > 1 ? t('bundle.undone') : t('toast.removedOne', { name: product.name }));
+}
+
+/** The picked type's bundle, if any. */
+const activeBundle = () => (loadSettings().stockMode ? bundleFor(loadBundles(), stockView.type) : undefined);
+
+/** Shows the switch and the pick bar; drops picks once their type is no longer on screen. */
+function renderBundle() {
+  const bundle = activeBundle();
+  if (picking && (!bundle || picking.type !== stockView.type || picking.picks.length > bundle.size)) picking = null;
+  el.bundleSwitchRow.hidden = !bundle;
+  el.bundleToggle.checked = Boolean(picking);
+  if (bundle) el.bundleSwitchText.textContent = t('bundle.switch', { size: bundle.size, price: fmt(bundle.price) });
+  el.bundleBar.hidden = !picking;
+  document.body.classList.toggle('is-picking', Boolean(picking));
+  if (!picking || !bundle) {
+    el.bundleBar.replaceChildren();
+    return;
+  }
+  const button = (className: string, text: string, onTap: () => void, label?: string) => {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = className;
+    node.textContent = text;
+    if (label) node.setAttribute('aria-label', label);
+    node.addEventListener('click', onTap);
+    return node;
+  };
+  const row = (className: string, ...children: Node[]) => {
+    const node = document.createElement('div');
+    node.className = className;
+    node.append(...children);
+    return node;
+  };
+  const { picks } = picking;
+  const progress = document.createElement('strong');
+  progress.setAttribute('role', 'status');
+  progress.textContent = t('bundle.progress', { count: picks.length, size: bundle.size });
+  el.bundleBar.replaceChildren(
+    row('bundle-bar-head', progress, button('btn btn-secondary', t('cancel'), () => setPicking(false))),
+    row('bundle-picks', ...picks.map((product, i) => button('bundle-pick', `${product.name} ×`, () => dropPick(i), t('bundle.drop', { name: product.name })))),
+    ...(picks.length === bundle.size ? [row('bundle-pay', ...sharedPayments(picks).map((payment) => button('btn btn-primary', payment, () => payBundle(payment))))] : []),
+  );
+  document.body.style.setProperty('--bundle-h', `${el.bundleBar.offsetHeight}px`);
+}
+
+function setPicking(on: boolean) {
+  picking = on ? { type: stockView.type, picks: [] } : null;
+  feedback('step');
+  render();
+}
+
+function dropPick(index: number) {
+  picking?.picks.splice(index, 1);
+  feedback('step');
+  render();
+}
+
+function pick(product: Product) {
+  const bundle = activeBundle();
+  if (!picking || !bundle || picking.picks.length >= bundle.size) return;
+  const refuse = (message: string) => {
+    feedback('warn');
+    showToast(message);
+  };
+  if (picking.picks.filter((item) => item === product).length >= (product.stock ?? 0)) return refuse(t('bundle.noStock', { name: product.name }));
+  if (!sharedPayments([...picking.picks, product]).length) return refuse(t('bundle.noMethod'));
+  picking.picks.push(product);
+  feedback('step');
+  render();
+}
+
+function payBundle(payment: string) {
+  const bundle = activeBundle();
+  if (!picking || !bundle || picking.picks.length !== bundle.size) return;
+  // Cleared first, so a second tap finds nothing to pay.
+  const { picks } = picking;
+  picking = null;
+  paidAt = Date.now();
+  const newDay = recordBundle(picks, bundle.price, payment);
+  pulse = null;
+  feedback('sale');
+  render();
+  showToast(newDay ? t('toast.newDay', { day: liveDayCount() }) : t('bundle.sold', { payment }));
+}
+
+function pickCounts() {
+  const counts = new Map<string, number>();
+  for (const product of picking?.picks ?? []) counts.set(product.name, (counts.get(product.name) ?? 0) + 1);
+  return counts;
 }
 
 /** Today's counts per product and payment (the Sell tab starts from zero after End day). */
@@ -178,9 +287,13 @@ function render() {
   const today = todayLiveSales();
   const { revenue, profit } = totals(withLinkedCosts(today, state.eventCosts, everyProduct()));
   renderView(h(SalesHero, { revenue, profit, count: today.length }), el.stats);
+  // Before the grid: the chips pick the type the bundle belongs to.
+  const shown = renderTypeChips(sellProducts());
+  renderBundle();
   renderView(
     h(SalesGrid, {
-      products: renderTypeChips(sellProducts()),
+      products: shown,
+      picking: picking ? { counts: pickCounts(), onPick: pick } : undefined,
       counts: salesCounts(),
       pulse,
       onAdd: addSale,
@@ -569,9 +682,15 @@ async function saveEditing() {
 
 function adjustDraft(day: number, product: string, payment: string, delta: 1 | -1) {
   if (!draft) return;
-  draft = adjustCount(draft, day, product, payment, delta);
-  feedback('step');
-  render();
+  const apply = () => {
+    if (!draft) return;
+    draft = adjustCount(draft, day, product, payment, delta);
+    feedback('step');
+    render();
+  };
+  const target = delta === -1 ? undoTarget(splitDays(draft.sales, draft.dayBreaks)[day] ?? [], product, payment) : undefined;
+  if (target?.bundleId) askRemoveBundle(draft.sales.filter((sale) => sale.bundleId === target.bundleId).length, apply);
+  else apply();
 }
 
 function confirmDeletePastEvent() {
@@ -872,6 +991,10 @@ function wireSettings() {
 
 function wireDialogs() {
   // Restock
+  el.bundleToggle.addEventListener('change', () => setPicking(el.bundleToggle.checked));
+  document.addEventListener('screenchange', () => {
+    if (picking && activeScreenId() !== 'salesScreen') setPicking(false);
+  });
   onClick(el.bundleSaveBtn, () => submitBundle(false));
   onClick(el.bundleRemoveBtn, () => submitBundle(true));
   onClick(el.bundleCloseBtn, () => closeSheet(el.bundleOverlay));

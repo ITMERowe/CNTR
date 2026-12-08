@@ -39,7 +39,7 @@ Switching tab from the product editor with changed group rows asks first (Keep e
 
 - Settings → Stock mode swaps to a second product list. Sales, events and History stay shared; switching is allowed mid-event.
 - Sell shows type chips above the tiles. Tiles show only "Sold out", no count or low-stock warning (owner, 2026-12-08); counts are in the Products tab.
-- In Products, one row per type sets its bundle (how many items, price for all). At 0 the sell buttons turn dashed; tapping one asks how many to add. Undo stays. Saving a product with no stock says it is saved as sold out. Leaving the editor with unsaved changes asks first, for any product.
+- In Products, one row per type sets its bundle (how many items, price for all). Sell then shows a Bundle switch for that type: taps pick items, a bar lists them (tap one to remove, or Cancel), and the payment button at the end records the bundle and turns the switch off. Changing type or screen drops the picks. A minus takes a single sale first; if only a bundle matches, it asks, then removes the whole bundle. At 0 the sell buttons turn dashed; tapping one asks how many to add. Undo stays. Saving a product with no stock says it is saved as sold out. Leaving the editor with unsaved changes asks first, for any product.
 - Editor: Type (chips or "+ New"), Character, variant rows with Stock. A new product in a type that has a group starts with that group's variants, prices and costs, stock empty. Editing sets the exact stock.
 
 ## Event lifecycle
