@@ -156,3 +156,18 @@ test('snapshotProducts keeps the group, so an ended event can still total by gro
   const [poster] = snapshotProducts([sale('Poster A3', T1)], [{ name: 'Poster A3', price: 1, cost: 1, color: '#123456', group: 'Poster' }]);
   assert.equal(poster.group, 'Poster');
 });
+
+test('bundles: minus takes a single first, then the whole bundle of that day; plus and the snapshot use the product price', () => {
+  const bundled = (product: string, iso: string): SaleRecord => ({ ...sale(product, iso, 'Cash', 30000), bundleId: 'b' });
+  const before = event([sale('Poster', T1), bundled('Poster', T1), bundled('Gacha', T1)], [BREAK]);
+  const once = adjustCount(before, 0, 'Poster', 'Cash', -1);
+  assert.equal(once.sales.length, 2);
+  assert.equal(adjustCount(once, 0, 'Poster', 'Cash', -1).sales.length, 0);
+  assert.equal(adjustCount(once, 1, 'Poster', 'Cash', -1), once);
+
+  const product = { name: 'Poster', price: 35000, cost: 7000, color: '' };
+  const added = adjustCount({ ...event([bundled('Poster', T1)]), products: [product] }, 0, 'Poster', 'Cash', 1);
+  assert.equal(added.sales[1].price, 35000);
+  assert.equal(added.sales[1].bundleId, undefined);
+  assert.equal(snapshotProducts([bundled('Poster', T1)], [product])[0].price, 35000);
+});
