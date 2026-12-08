@@ -4,6 +4,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { h, render as renderView } from 'preact';
 import { generateUUID } from './data';
+import { bundleFor, isBundle, withBundle } from './bundle';
 import { fmt, formatInputNumber, parseCurrencyInput } from './formatters';
 import { version as packageVersion } from '../package.json';
 import { buildBackup, importProducts, parseBackup, salesCsv } from './backup';
@@ -40,7 +41,9 @@ import {
   endTutorialData,
   initStorage,
   loadLastBackup,
+  loadBundles,
   loadSettings,
+  saveBundles,
   markTutorialOffered,
   onStorageProblem,
   replaceAllData,
@@ -217,6 +220,7 @@ function render() {
   renderView(h(EventList, { events: state.pastEvents, onOpen: openPastEvent }), el.pastEventList);
   el.compareEventsBtn.hidden = state.pastEvents.length < 2;
   renderPastEvent();
+  renderBundleList();
   renderProductList();
   updateHeaderActions();
 }
@@ -350,6 +354,63 @@ function renderProductList() {
     }),
     el.productHistoryList,
   );
+}
+
+// ---- Bundle setup (Stock mode) ----
+
+function renderBundleList() {
+  const types = loadSettings().stockMode ? productTypes(state.productHistory).filter(Boolean) : [];
+  const bundles = loadBundles();
+  el.bundleList.hidden = !types.length;
+  el.bundleList.replaceChildren(
+    ...types.map((type) => {
+      const bundle = bundleFor(bundles, type);
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'list-row';
+      const title = document.createElement('strong');
+      title.className = 'list-title';
+      title.textContent = t('bundle.of', { type });
+      const value = document.createElement('span');
+      value.className = 'list-value';
+      value.textContent = bundle ? `${bundle.size} · ${fmt(bundle.price)}` : t('bundle.none');
+      row.append(title, value);
+      row.addEventListener('click', () => openBundle(type));
+      return row;
+    }),
+  );
+}
+
+let bundleType = '';
+
+function openBundle(type: string) {
+  bundleType = type;
+  const bundle = bundleFor(loadBundles(), type);
+  el.bundleTitle.textContent = t('bundle.of', { type });
+  el.bundleSize.value = bundle ? String(bundle.size) : '';
+  el.bundlePrice.value = bundle ? formatInputNumber(bundle.price, loadSettings().currency) : '';
+  el.bundleRemoveBtn.hidden = !bundle;
+  updateBundleButton();
+  openSheet(el.bundleOverlay);
+  el.bundleSize.focus();
+}
+
+const bundleInput = () => ({ size: Number(el.bundleSize.value), price: parseCurrencyInput(el.bundlePrice.value, loadSettings().currency) });
+
+function updateBundleButton() {
+  const { size, price } = bundleInput();
+  el.bundleSaveBtn.disabled = !(isBundle(size, price) && size <= 99);
+}
+
+/** Saves the sheet's bundle, or removes the type's when `remove`. */
+function submitBundle(remove: boolean) {
+  const { size, price } = bundleInput();
+  if (!remove && el.bundleSaveBtn.disabled) return;
+  saveBundles(withBundle(loadBundles(), bundleType, remove ? 0 : size, price));
+  closeSheet(el.bundleOverlay);
+  feedback('success');
+  render();
+  showToast(t(remove ? 'bundle.removed' : 'bundle.saved'));
 }
 
 /** Deactivates an active product (keeping its history), or puts an inactive one back on the counter. */
@@ -811,6 +872,18 @@ function wireSettings() {
 
 function wireDialogs() {
   // Restock
+  onClick(el.bundleSaveBtn, () => submitBundle(false));
+  onClick(el.bundleRemoveBtn, () => submitBundle(true));
+  onClick(el.bundleCloseBtn, () => closeSheet(el.bundleOverlay));
+  onBackdropClick(el.bundleOverlay, () => closeSheet(el.bundleOverlay));
+  el.bundleSize.addEventListener('input', () => {
+    el.bundleSize.value = el.bundleSize.value.replace(/\D/g, '');
+    updateBundleButton();
+  });
+  el.bundlePrice.addEventListener('input', () => {
+    el.bundlePrice.value = formatInputNumber(el.bundlePrice.value, loadSettings().currency);
+    updateBundleButton();
+  });
   onClick(el.restockAddBtn, submitRestock);
   for (const button of [el.restockCancelBtn, el.restockCloseBtn]) onClick(button, () => closeSheet(el.restockOverlay));
   onBackdropClick(el.restockOverlay, () => closeSheet(el.restockOverlay));
@@ -888,6 +961,7 @@ function wireDialogs() {
     if (el.saveModalOverlay.classList.contains('open')) closeSaveModal();
     if (el.compareModalOverlay.classList.contains('open')) closeCompareModal();
     if (el.restockOverlay.classList.contains('open')) closeSheet(el.restockOverlay);
+    if (el.bundleOverlay.classList.contains('open')) closeSheet(el.bundleOverlay);
     if (el.expenseModalOverlay.classList.contains('open')) closeExpenseModal();
     if (el.confirmModalOverlay.classList.contains('open')) el.confirmModalCloseBtn.click();
   });
@@ -981,13 +1055,13 @@ async function importFromBackup() {
     showMessage(t('import.cannot'), parsed.error);
     return;
   }
-  const { changes, added } = importProducts(storedValues(), parsed.values, generateUUID);
-  if (!added) {
+  const { changes, added, bundles } = importProducts(storedValues(), parsed.values, generateUUID);
+  if (!added && !bundles) {
     showMessage(t('import.title'), t('import.nothing'));
     return;
   }
   openConfirmModal(
-    t('import.message', { products: tn('count.product', added) }),
+    t(bundles ? 'import.bundles' : 'import.message', { products: tn('count.product', added), bundles }),
     t('import.button'),
     () => {
       lockForReload(true);

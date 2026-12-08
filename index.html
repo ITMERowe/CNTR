@@ -213,6 +213,7 @@
               <h1 class="page-title" data-i18n="products">Products</h1>
               <button class="icon-btn icon-btn-soft" id="productsAddBtn" type="button" title="Add product" data-i18n-title="add_product" aria-label="Add product" data-i18n-aria="add_product"><i data-icon="plus"></i></button>
             </div>
+            <div class="list list-card bundle-list" id="bundleList" hidden></div>
             <div class="stack" id="productHistoryList"></div>
           </div>
         </section>
@@ -372,6 +373,27 @@
           <div class="sheet-actions">
             <button type="button" class="btn btn-secondary" id="restockCancelBtn" data-i18n="cancel">Cancel</button>
             <button type="button" class="btn btn-primary" id="restockAddBtn" data-i18n="stock.add">Add</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-overlay" id="bundleOverlay">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bundleTitle">
+          <div class="sheet-header">
+            <h2 class="sheet-title" id="bundleTitle">Bundle</h2>
+            <button type="button" class="icon-btn" id="bundleCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
+          </div>
+          <label class="field">
+            <span class="field-label" data-i18n="bundle.size">How many items</span>
+            <input class="input input-lg" id="bundleSize" type="text" inputmode="numeric" autocomplete="off" placeholder="3" />
+          </label>
+          <label class="field">
+            <span class="field-label" data-i18n="bundle.price">Price for all</span>
+            <input class="input input-lg" id="bundlePrice" type="text" inputmode="decimal" autocomplete="off" />
+          </label>
+          <div class="sheet-actions">
+            <button type="button" class="btn btn-secondary" id="bundleRemoveBtn" data-i18n="bundle.remove">Remove</button>
+            <button type="button" class="btn btn-primary" id="bundleSaveBtn" data-i18n="bundle.save">Save</button>
           </div>
         </div>
       </div>

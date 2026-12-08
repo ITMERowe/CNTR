@@ -4,6 +4,16 @@
 export type Lang = 'en' | 'id';
 
 export const en = {
+  'bundle.title': 'Bundle',
+  'bundle.of': 'Bundle {type}',
+  'bundle.size': 'How many items',
+  'bundle.price': 'Price for all',
+  'bundle.save': 'Save',
+  'bundle.remove': 'Remove',
+  'bundle.none': 'No bundle',
+  'bundle.saved': 'Bundle saved',
+  'bundle.removed': 'Bundle removed',
+  'import.bundles': 'Add {products} and {bundles} bundle(s) from this backup? What you already have stays as it is.',
   'stock.characterPlaceholder': 'e.g. Miku',
   'stock.savedSoldOut': 'Saved as sold out',
   'discard.productMessage': 'Your changes to this product are not saved yet.',
@@ -320,6 +330,16 @@ export type Key = keyof typeof en;
 
 /** Same keys as `en`: TypeScript fails the build if one is missing. */
 export const id: Record<Key, string> = {
+  'bundle.title': 'Paket',
+  'bundle.of': 'Paket {type}',
+  'bundle.size': 'Isi berapa barang',
+  'bundle.price': 'Harga semuanya',
+  'bundle.save': 'Simpan',
+  'bundle.remove': 'Hapus',
+  'bundle.none': 'Belum ada paket',
+  'bundle.saved': 'Paket disimpan',
+  'bundle.removed': 'Paket dihapus',
+  'import.bundles': 'Tambah {products} dan {bundles} paket dari cadangan ini? Yang sudah ada tetap sama.',
   'stock.characterPlaceholder': 'mis. Miku',
   'stock.savedSoldOut': 'Disimpan sebagai habis',
   'discard.productMessage': 'Perubahan di produk ini belum disimpan.',

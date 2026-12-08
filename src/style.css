@@ -3883,3 +3883,18 @@ body.is-editing-event .content {
     padding-inline: 0;
   }
 }
+
+/* Products, Stock mode: one row per type to set its bundle. */
+.bundle-list {
+  margin-bottom: var(--s4);
+}
+
+button.list-row {
+  width: 100%;
+  min-height: 52px;
+  text-align: left;
+}
+
+.bundle-list .list-title {
+  flex: 1;
+}

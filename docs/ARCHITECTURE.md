@@ -49,7 +49,8 @@ Dependencies point one way: `views/` and `ui/` read `state.ts`; `state.ts` never
 | Type | Meaning |
 |---|---|
 | `Product` | `name`, `price`, `cost`, `color`, `payments` (1–2 of `PAYMENT_METHODS` in `src/payments.ts`; missing on older data = Cash + QRIS). Optional `group`: products sharing it are one Sell tile (one row per variant) and share the group's colour and payments; the name is the full "Group Variant" and reports ignore the group. Products have an `id`; new sales store it as `productId`, and older sales (before ids) match by name, so names stay unique (case-insensitive). |
-| `SaleRecord` | One sell tap: product name and `productId`, price and cost *at the time*, payment (one of `PAYMENT_METHODS`, or `Free` for price 0), timestamp. |
+| `SaleRecord` | One sell tap: product name and `productId`, price and cost *at the time*, payment (one of `PAYMENT_METHODS`, or `Free` for price 0), timestamp, and `bundleId` on bundle sales (`price` is then the item's part). |
+| `Bundle` | Stock mode: `{ type, size, price }`, one per type. |
 | `EventCost` | An event expense: `id`, `name`, `amount`, optional `productIds` (the products it pays for: in that event their per-item cost counts as 0, see `withLinkedCosts()`). |
 | `LiveEventMeta` | The live event's `id`, `name` (null = default "Event <date>"), `startedAt` and `dayBreaks` (times End day was pressed). Its sales and expenses are the live `cntrSales` / `cntrEventCosts`. |
 | `PastEvent` | A finished event: name, dates, `dayBreaks`, a `products` snapshot (colours and prices for edits), `sales`, `expenses`. |
@@ -78,6 +79,7 @@ Data is a set of JSON values under these keys. On the phone they live in an SQLi
 | `cntrProductHistory` | Every product ever created, including deactivated ones |
 | `cntrStockProducts` | Stock mode's active products |
 | `cntrStockProductHistory` | Every Stock mode product ever created |
+| `cntrStockBundles` | Stock mode bundles |
 | `cntrSales` | The live event's sales (all days) |
 | `cntrEventCosts` | The live event's expenses |
 | `cntrLiveEvent` | The live event's name, start and day breaks (`LiveEventMeta`); created on first launch from the existing sales |
