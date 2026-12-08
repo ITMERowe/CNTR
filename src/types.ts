@@ -25,6 +25,15 @@ export interface SaleRecord {
   cost: number;
   payment: string;
   timestamp: Date;
+  /** Shared by the sales of one bundle; `price` is then the item's part of the bundle price. */
+  bundleId?: string;
+}
+
+/** Stock mode: `size` items of one type for `price`. */
+export interface Bundle {
+  type: string;
+  size: number;
+  price: number;
 }
 
 export interface HSV {
