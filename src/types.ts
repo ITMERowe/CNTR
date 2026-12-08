@@ -11,6 +11,10 @@ export interface Product {
   payments?: string[];
   /** Group name (e.g. "Poster"): products sharing it are one tile on Sell, with the group's colour and payments. Reports ignore it. */
   group?: string;
+  /** Stock mode only: the top level above the group (e.g. "Poster"). It starts the full name. */
+  type?: string;
+  /** Stock mode only: how many are left. Simple mode products have none. */
+  stock?: number;
 }
 
 export interface SaleRecord {
@@ -61,6 +65,8 @@ export interface PastEvent {
 
 export interface AppSettings {
   currency: Currency;
+  /** Stock mode: its own product list, with stock per product. */
+  stockMode: boolean;
   compactMoney: boolean;
   /** The first sale on a new calendar date starts a new day by itself (as if End day had been pressed). */
   newDayOnDateChange: boolean;

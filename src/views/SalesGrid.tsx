@@ -1,6 +1,7 @@
 import { fmt, needsDarkText } from '../formatters';
 import { FREE_PAYMENT, productPayments } from '../payments';
-import { groupTiles, variantLabel } from '../groups';
+import { groupKey, groupTiles, shortName, variantLabel } from '../groups';
+import { soldOut } from '../stock';
 import type { Product } from '../types';
 import type { IconName } from '../ui/icons';
 import { Icon } from './Icon';
@@ -39,9 +40,11 @@ interface Props {
   collapsed: string[];
   onToggleGroup: (group: string) => void;
   onAddProduct: () => void;
+  /** Stock mode: asks how many to add to a sold-out product. */
+  onRestock: (product: Product) => void;
 }
 
-export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, collapsed, onToggleGroup, onAddProduct }: Props) {
+export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, collapsed, onToggleGroup, onAddProduct, onRestock }: Props) {
   if (!products.length) {
     return (
       <button class="grid-empty" type="button" onClick={onAddProduct}>
@@ -51,12 +54,12 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
     );
   }
 
-  const row = (product: Product) => <TilePay product={product} counts={counts} pulse={pulse} onAdd={onAdd} onUndo={onUndo} />;
+  const row = (product: Product) => <TilePay product={product} counts={counts} pulse={pulse} onAdd={onAdd} onUndo={onUndo} onRestock={onRestock} />;
   const head = (product: Product) => (
     <div class="tile-head">
       <div class="tile-meta">
-        <h2 class={nameClass(product.name)}>{product.name}</h2>
-        <span class="product-price">{product.price === 0 ? FREE_PAYMENT : fmt(product.price)}</span>
+        <h2 class={nameClass(shortName(product))}>{shortName(product)}</h2>
+        <Price product={product} />
       </div>
       <button class="tile-edit settings-btn" type="button" aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product)}>
         <Icon name="pencil" />
@@ -82,10 +85,10 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
         // Compact tiles show the payment labels once, as column headers, so the rows hold only counts.
         const paid = tile.find((variant) => variant.price !== 0);
         const payments = paid ? productPayments(paid) : [];
-        const folded = collapsed.includes(first.group.toLowerCase());
+        const folded = collapsed.includes(groupKey(first));
         const sold = tile.reduce((sum, variant) => sum + payMethods(variant).reduce((n, payment) => n + (counts.get(`${payment}\u0000${variant.name}`) ?? 0), 0), 0);
         return (
-          <article class={`${className} tile-group${folded ? ' is-folded' : ''}`} key={`group:${first.group.toLowerCase()}`} data-product={first.name} data-group={first.group} style={style}>
+          <article class={`${className} tile-group${folded ? ' is-folded' : ''}`} key={`group:${groupKey(first)}`} data-product={first.name} data-group={first.group} style={style}>
             <div class="tile-group-head">
               <div class="tile-group-title">
                 {/* Folding is a disclosure: the heading holds the toggle; the pencil beside it never folds. */}
@@ -97,11 +100,11 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
                     aria-label={folded ? `${first.group}, ${t('sell.groupSold', { count: sold })}` : undefined}
                     onClick={() => {
                       toggledAt = Date.now();
-                      onToggleGroup(first.group!);
+                      onToggleGroup(groupKey(first));
                     }}
                   >
                     <span class={`${nameClass(first.group)} group-name`}>{first.group}</span>
-                    {folded && <span class="tile-group-sold">{t('sell.groupSold', { count: sold })}</span>}
+                    {folded && <span class="tile-group-sold">{t('sell.groupSold', { count: sold })}{tile.some(soldOut) && ` · ${t('stock.soldOut')}`}</span>}
                     <Icon name="chevron-down" />
                   </button>
                 </h2>
@@ -126,7 +129,7 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
                 <section class="variant" key={variant.name} data-variant={variant.name}>
                   <div class="variant-meta">
                     <h3 class={nameClass(label)} title={label}>{label}</h3>
-                    <span class="product-price">{variant.price === 0 ? FREE_PAYMENT : fmt(variant.price)}</span>
+                    <Price product={variant} />
                   </div>
                   {row(variant)}
                 </section>
@@ -139,30 +142,38 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
   );
 }
 
+/** "Sold out" takes the price's place (compact tiles keep it), so selling the last one never grows the tile. */
+function Price({ product }: { product: Product }) {
+  if (soldOut(product)) return <span class="tile-stock">{t('stock.soldOut')}</span>;
+  return <span class="product-price">{product.price === 0 ? FREE_PAYMENT : fmt(product.price)}</span>;
+}
+
 /** A free product has nothing to pay with: one plain counter instead of per-payment-method buttons. */
 const payMethods = (product: Product) => (product.price === 0 ? [FREE_PAYMENT] : productPayments(product));
 
 /** A product's payment buttons: one per method (or one Free counter), each with its count and undo. */
-function TilePay({ product, counts, pulse, onAdd, onUndo }: { product: Product; counts: Props['counts']; pulse: TapPulse | null; onAdd: Props['onAdd']; onUndo: Props['onUndo'] }) {
+function TilePay({ product, counts, pulse, onAdd, onUndo, onRestock }: { product: Product; counts: Props['counts']; pulse: TapPulse | null; onAdd: Props['onAdd']; onUndo: Props['onUndo']; onRestock: Props['onRestock'] }) {
   const payments = payMethods(product);
+  const out = soldOut(product);
   return (
     <div class={payments.length === 1 ? 'tile-pay tile-pay-single' : 'tile-pay'}>
       {payments.map((payment) => {
         const count = counts.get(`${payment}\u0000${product.name}`) ?? 0;
         const pulsed = pulse && pulse.product === product.name && pulse.payment === payment ? pulse : null;
         return (
-          <div class={count ? 'pay is-sold' : 'pay'} data-payment={payment} key={payment}>
+          <div class={`pay${count ? ' is-sold' : ''}${out ? ' is-out' : ''}`} data-payment={payment} key={payment}>
             <button
               class="pay-add"
               type="button"
               data-payment={payment}
               data-action="plus"
-              aria-label={t('sell.addLabel', { payment, name: product.name, count })}
-              onClick={() => justToggled() || onAdd(product, payment)}
+              aria-label={out ? t('stock.restockTitle', { name: product.name }) : t('sell.addLabel', { payment, name: product.name, count })}
+              onClick={() => justToggled() || (out ? onRestock(product) : onAdd(product, payment))}
             >
               <span class="pay-label">
-                <Icon name={PAYMENT_ICONS[payment] ?? 'banknote'} />
-                <span class="pay-name">{payment}</span>
+                {/* A half with sales keeps its method, so its undo stays readable. */}
+                <Icon name={out && !count ? 'plus' : (PAYMENT_ICONS[payment] ?? 'banknote')} />
+                <span class="pay-name">{out && !count ? t('stock.add') : payment}</span>
               </span>
               <span class="pay-count" aria-hidden="true">
                 {/* Re-keying on each change restarts the roll animation. */}

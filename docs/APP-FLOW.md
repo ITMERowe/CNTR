@@ -35,6 +35,13 @@ Switching tab from the product editor with changed group rows asks first (Keep e
 3. Hiding a product keeps its sales; deleting never deletes sales. A sale keeps the price it was sold at.
 4. **Delete** (the red "Hold to delete" button under Save) is **held**: press and hold about 0.7 s while it fills red, and the product (or the whole group) is deleted, no dialog. A variant row's ✕ is held the same way, and Save then asks nothing more. A tap only shows "Hold to delete"; letting go early, sliding off or scrolling cancels. From a keyboard or screen reader it asks "Delete product?" / "Delete group?" instead.
 
+## Stock mode
+
+- Settings → Stock mode swaps to a second product list. Sales, events and History stay shared; switching is allowed mid-event.
+- Sell shows type chips above the tiles. Tiles show only "Sold out", no count or low-stock warning (owner, 2026-12-08); counts are in the Products tab.
+- At 0 the sell buttons turn dashed; tapping one asks how many to add. Undo stays. Saving a product with no stock says it is saved as sold out. Leaving the editor with unsaved changes asks first, for any product.
+- Editor: Type (chips or "+ New"), Character, variant rows with Stock. A new product in a type that has a group starts with that group's variants, prices and costs, stock empty. Editing sets the exact stock.
+
 ## Event lifecycle
 
 1. There is always exactly one live event; its name defaults to "Event {date}".
@@ -50,7 +57,7 @@ Switching tab from the product editor with changed group rows asks first (Keep e
 
 ## Data safety
 
-- Everything stays on the phone (SQLite). Export backup / Restore from backup / Export sales as CSV live in Settings. Restore replaces all data and keeps a safety copy first.
+- Everything stays on the phone (SQLite). Export backup / Restore from backup / Export sales as CSV live in Settings. Restore replaces all data and keeps a safety copy first. Import products (same section) asks, then adds only the products of a backup file that are not here yet; sales, events and settings stay.
 - Nothing needs an account or internet.
 - Big actions keep a dialog: End day, End event, Restore, delete a past event. Small deletes (a product, a group, a variant, an expense) are held instead.
 

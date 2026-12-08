@@ -15,6 +15,7 @@ export const CURRENCIES: Currency[] = ['IDR', 'USD', 'EUR', 'SGD', 'AUD', 'GBP',
 
 export const DEFAULT_SETTINGS: AppSettings = {
   currency: 'IDR',
+  stockMode: false,
   compactMoney: false,
   newDayOnDateChange: false,
   autoSort: false,
@@ -223,20 +224,30 @@ function serializeSales(sales: SaleRecord[]) {
   }));
 }
 
+// Each mode has its own two product lists; sales, events and expenses are shared.
+const productKey = (stock = loadSettings().stockMode) => (stock ? 'cntrStockProducts' : PRODUCT_STORAGE_KEY);
+const historyKey = (stock = loadSettings().stockMode) => (stock ? 'cntrStockProductHistory' : PRODUCT_HISTORY_STORAGE_KEY);
+
 export function loadProducts(): Product[] {
-  return readArray<Product>(PRODUCT_STORAGE_KEY);
+  return readArray<Product>(productKey());
+}
+
+/** The mode not in use: reports still need its products' colours and ids. */
+export function loadOtherModeProducts(): Product[] {
+  const other = !loadSettings().stockMode;
+  return [...readArray<Product>(historyKey(other)), ...readArray<Product>(productKey(other))];
 }
 
 export function saveProducts(products: Product[]) {
-  writeJson(PRODUCT_STORAGE_KEY, products);
+  writeJson(productKey(), products);
 }
 
 export function loadProductHistory(): Product[] {
-  return readArray<Product>(PRODUCT_HISTORY_STORAGE_KEY);
+  return readArray<Product>(historyKey());
 }
 
 export function saveProductHistory(products: Product[]) {
-  writeJson(PRODUCT_HISTORY_STORAGE_KEY, products);
+  writeJson(historyKey(), products);
 }
 
 export function loadSales(): SaleRecord[] {
@@ -297,6 +308,7 @@ export function loadSettings(): AppSettings {
   cachedSettings = {
     currency: CURRENCIES.includes(stored.currency as Currency) ? (stored.currency as Currency) : DEFAULT_SETTINGS.currency,
     compactMoney: stored.compactMoney === true,
+    stockMode: stored.stockMode === true,
     // Settings saved before this option (or a damaged value) get the default.
     newDayOnDateChange: typeof stored.newDayOnDateChange === 'boolean' ? stored.newDayOnDateChange : DEFAULT_SETTINGS.newDayOnDateChange,
     autoSort: stored.autoSort === true,

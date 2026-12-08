@@ -45,7 +45,10 @@ export function eventHighlights(event: PastEvent) {
   // Null when the best day is the first day with sales: there is no earlier day to compare with.
   const bestDayChange = best && before ? { day: best.day, vsDay: before.day, salesPct: change(best.count, before.count), revenuePct: change(best.revenue, before.revenue) } : null;
 
-  const groupOf = (sale: SaleRecord) => event.products.find((product) => product.name === sale.product)?.group || sale.product;
+  const groupOf = (sale: SaleRecord) => {
+    const product = event.products.find((item) => item.name === sale.product);
+    return product?.group ? [product.type, product.group].filter(Boolean).join(' ') : sale.product;
+  };
   const top = tally(sales, groupOf).sort((a, b) => b.revenue - a.revenue)[0];
   const topGroup = top ? { name: top.name, count: top.count, revenue: top.revenue, share: share(top.revenue, revenue) } : null;
 

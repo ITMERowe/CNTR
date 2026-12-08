@@ -53,7 +53,8 @@ function checkProduct(item: unknown) {
   // `payments` is optional (older backups have none): 1 or 2 method names.
   const payments = isObject(item) ? item.payments : undefined;
   const paymentsOk = payments === undefined || (Array.isArray(payments) && payments.length >= 1 && payments.length <= 2 && payments.every(isString));
-  return isObject(item) && (item.id === undefined || isString(item.id)) && isName(item.name) && isNumber(item.price) && isNumber(item.cost) && isString(item.color) && paymentsOk && (item.group === undefined || isName(item.group));
+  return isObject(item) && (item.id === undefined || isString(item.id)) && isName(item.name) && isNumber(item.price) && isNumber(item.cost) && isString(item.color) && paymentsOk && (item.group === undefined || isName(item.group))
+    && (item.type === undefined || isName(item.type)) && (item.stock === undefined || (Number.isInteger(item.stock) && (item.stock as number) >= 0));
 }
 
 function checkSale(item: unknown) {
@@ -92,6 +93,8 @@ function checkEvent(event: unknown, index: number): string | null {
 const CHECKS: Record<string, (value: unknown) => string | null> = {
   cntrProducts: (value) => checkList(value, checkProduct, t('products')),
   cntrProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
+  cntrStockProducts: (value) => checkList(value, checkProduct, t('products')),
+  cntrStockProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
   cntrSales: (value) => checkList(value, checkSale, t('sales')),
   cntrEventCosts: (value) => checkList(value, checkCost, t('expenses')),
   cntrLiveEvent: checkLiveEvent,
@@ -153,8 +156,50 @@ export function salesCsv(backup: BackupFile): string {
     });
   };
   const live = isObject(backup.data.cntrLiveEvent) ? (backup.data.cntrLiveEvent as StoredEvent) : null;
-  if (Array.isArray(backup.data.cntrSales)) add(live?.name || 'Current event', live?.dayBreaks ?? [], backup.data.cntrSales as StoredSale[], backup.data.cntrEventCosts, [...list<Product>(backup.data.cntrProducts), ...list<Product>(backup.data.cntrProductHistory)]);
+  if (Array.isArray(backup.data.cntrSales)) add(live?.name || 'Current event', live?.dayBreaks ?? [], backup.data.cntrSales as StoredSale[], backup.data.cntrEventCosts, ['cntrProducts', 'cntrProductHistory', 'cntrStockProducts', 'cntrStockProductHistory'].flatMap((key) => list<Product>(backup.data[key])));
   const events = Array.isArray(backup.data.cntrEvents) ? (backup.data.cntrEvents as StoredEvent[]) : [];
   for (const event of events) add(event.name ?? '', event.dayBreaks, event.sales, event.expenses, event.products);
   return '﻿' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** The product lists of each mode: what is on the counter, and every product. */
+const PRODUCT_LISTS = [['cntrProducts', 'cntrProductHistory'], ['cntrStockProducts', 'cntrStockProductHistory']] as const;
+
+/**
+ * Adds a backup's products to the ones already here, each mode into its own lists. A name already here (any case) is
+ * kept as it is. Returns the changed stored values and how many products are new.
+ */
+export function importProducts(stored: Map<string, string>, file: Map<string, string>, newId: () => string) {
+  const list = (from: Map<string, string>, key: string): Product[] => {
+    const value: unknown = JSON.parse(from.get(key) ?? '[]');
+    return Array.isArray(value) ? (value as Product[]) : [];
+  };
+  const lower = (text?: string) => (text ?? '').toLowerCase();
+  const changes = new Map<string, string>();
+  let added = 0;
+  for (const [activeKey, historyKey] of PRODUCT_LISTS) {
+    const active = list(stored, activeKey);
+    const history = list(stored, historyKey);
+    const names = new Set([...active, ...history].map((product) => lower(product.name)));
+    const ids = new Set([...active, ...history].map((product) => product.id));
+    const onCounter = new Set(list(file, activeKey).map((product) => lower(product.name)));
+    const before = added;
+    for (const incoming of [...list(file, activeKey), ...list(file, historyKey)]) {
+      if (names.has(lower(incoming.name))) continue;
+      names.add(lower(incoming.name));
+      // A group shares one colour and payments: a variant joining a group that is here takes them.
+      const mate = history.find((product) => incoming.group && lower(product.group) === lower(incoming.group) && lower(product.type) === lower(incoming.type));
+      const product = { ...incoming, ...(mate && { color: mate.color, payments: mate.payments }) };
+      if (!product.id || ids.has(product.id)) product.id = newId();
+      ids.add(product.id);
+      history.push(product);
+      if (onCounter.has(lower(product.name))) active.push({ ...product });
+      added++;
+    }
+    if (added > before) {
+      changes.set(activeKey, JSON.stringify(active));
+      changes.set(historyKey, JSON.stringify(history));
+    }
+  }
+  return { changes, added };
 }

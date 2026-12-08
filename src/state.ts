@@ -3,6 +3,7 @@
 import { generateUUID } from './data';
 import { breakTime, defaultEventName, saleTime, snapshotProducts, splitDays, todaySales } from './events';
 import * as storage from './storage';
+import { changeStock } from './stock';
 import type { EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
 // Filled by initState() once storage has loaded.
@@ -27,8 +28,6 @@ function newLiveEvent(startedAt: string): LiveEventMeta {
 
 /** Loads the state from storage; call once, after initStorage(). Returns true if the live event was just created. */
 export function initState() {
-  state.products = storage.loadProducts();
-  state.productHistory = storage.loadProductHistory();
   state.sales = storage.loadSales();
   state.eventCosts = storage.loadEventCosts();
   state.pastEvents = storage.loadPastEvents();
@@ -41,12 +40,29 @@ export function initState() {
     state.liveEvent = newLiveEvent((first ?? new Date()).toISOString());
     storage.saveLiveEvent(state.liveEvent);
   }
+  loadProductLists();
+  return !live;
+}
+
+/** The current mode's products; again after the mode changes. */
+export function loadProductLists() {
+  state.products = storage.loadProducts();
+  state.productHistory = storage.loadProductHistory();
   syncProductState();
   if (assignProductIds()) {
     storage.saveProducts(state.products);
     storage.saveProductHistory(state.productHistory);
   }
-  return !live;
+}
+
+/** Both modes' products, the current mode's first. */
+export const everyProduct = () => [...state.products, ...state.productHistory, ...storage.loadOtherModeProducts()];
+
+/** Adds to a product's stock (negative for a sale) and saves it. */
+export function addStock(id: string | undefined, delta: number) {
+  if (!changeStock([state.products, state.productHistory], id, delta)) return;
+  storage.saveProducts(state.products);
+  storage.saveProductHistory(state.productHistory);
 }
 
 /** Keeps the last entry for each product name. */
@@ -109,7 +125,7 @@ export function saveEventCosts() {
 }
 
 export function productColor(name: string) {
-  return state.productHistory.find((product) => product.name === name)?.color ?? '';
+  return everyProduct().find((product) => product.name === name)?.color ?? '';
 }
 
 /** Renames a product's live sales. A new price or cost applies only to sales made after it: a sale keeps what it was sold for. */
@@ -143,6 +159,7 @@ export function recordSale(product: Product, payment: string) {
   }
   state.sales.push({ product: product.name, productId: product.id, price: product.price, cost: product.cost, payment, timestamp: saleTime(now, state.liveEvent.dayBreaks) });
   saveSales();
+  addStock(product.id, -1);
   return newDay;
 }
 
@@ -154,6 +171,7 @@ export function removeLastSale(productName: string, payment: string) {
     if (today.has(sale) && sale.product === productName && sale.payment === payment) {
       state.sales.splice(i, 1);
       saveSales();
+      addStock(sale.productId, 1);
       return true;
     }
   }
@@ -206,7 +224,7 @@ export function endEvent(nextName: string): PastEvent {
     startedAt: firstSale ? firstSale.toISOString() : state.liveEvent.startedAt,
     endedAt: now,
     dayBreaks,
-    products: snapshotProducts(state.sales, state.productHistory),
+    products: snapshotProducts(state.sales, [...state.productHistory, ...storage.loadOtherModeProducts()]),
     sales: state.sales.map((sale) => ({ ...sale })),
     expenses: state.eventCosts.map((cost) => ({ ...cost })),
   };
