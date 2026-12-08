@@ -104,7 +104,6 @@ let picking: { type: string; picks: Product[] } | null = null;
 let paidAt = 0;
 
 function addSale(product: Product, payment: string) {
-  if (Date.now() - paidAt < 400) return;
   const newDay = recordSale(product, payment);
   pulse = { product: product.name, payment, direction: 'up', id: ++pulseId };
   feedback('sale');
@@ -143,6 +142,12 @@ const activeBundle = () => (loadSettings().stockMode ? bundleFor(loadBundles(), 
 function renderBundle() {
   const bundle = activeBundle();
   if (picking && (!bundle || picking.type !== stockView.type || picking.picks.length > bundle.size)) picking = null;
+  if (picking) {
+    // Saving the list replaces the product objects: follow them by id, and drop everything if a pick changed or is gone.
+    const now = picking.picks.map((pick) => state.products.find((item) => item.id === pick.id && item.price === pick.price && String(item.payments) === String(pick.payments)));
+    if (now.every((item) => item !== undefined)) picking.picks = now as Product[];
+    else picking = null;
+  }
   el.bundleSwitchRow.hidden = !bundle;
   el.bundleToggle.checked = Boolean(picking);
   if (bundle) el.bundleSwitchText.textContent = t('bundle.switch', { size: bundle.size, price: fmt(bundle.price) });
@@ -198,7 +203,7 @@ function pick(product: Product) {
     feedback('warn');
     showToast(message);
   };
-  if (picking.picks.filter((item) => item === product).length >= (product.stock ?? 0)) return refuse(t('bundle.noStock', { name: product.name }));
+  if (picking.picks.filter((item) => item.id === product.id).length >= (product.stock ?? 0)) return refuse(t('bundle.noStock', { name: product.name }));
   if (!sharedPayments([...picking.picks, product]).length) return refuse(t('bundle.noMethod'));
   picking.picks.push(product);
   feedback('step');
@@ -940,7 +945,9 @@ function wireHeader() {
     render();
   });
 
-  initTileDrag(el.grid, () => !loadSettings().autoSort, moveProduct);
+  // Every grid tap (sale, minus, restock, pencil) right after a bundle is paid is the tail of a double tap.
+  el.grid.addEventListener('click', (event) => Date.now() - paidAt < 400 && event.stopPropagation(), true);
+  initTileDrag(el.grid, () => !loadSettings().autoSort && !picking, moveProduct);
   initMasonry(el.grid);
   initSwitches();
 }

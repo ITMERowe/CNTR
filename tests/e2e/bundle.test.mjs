@@ -54,6 +54,9 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} the last tile scrolls clear of the bar`, clear[0] <= clear[1] + 1, clear);
   if (process.env.CNTR_SHOTS) await page.screenshot({ path: `${process.env.CNTR_SHOTS}/bundle-${width}.png` });
   await page.locator('.bundle-pay .btn').first().dblclick();
+  // The second tap of a double tap lands on the grid: no restock sheet, no undo, no sale.
+  await half(A).click();
+  check(`${at} taps right after paying are ignored`, !(await page.locator('#restockOverlay').evaluate((n) => n.classList.contains('open'))));
   await sleep(500);
   const sales = await stored('cntrSales');
   const stock = async () => (await stored('cntrStockProducts')).map((p) => p.stock).join();
@@ -65,6 +68,26 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await page.click('#confirmModalConfirmBtn');
   await sleep(500);
   check(`${at} minus removes the whole bundle`, (await stored('cntrSales')).length === 0 && (await stock()) === '2,5,3', await stock());
+
+  // A hold-drag while picking must not move tiles or reset how many are picked.
+  await on();
+  await half(A).click();
+  await half(A).click();
+  const order = () => page.evaluate(() => [...document.querySelectorAll('.tile')].map((n) => n.dataset.product).join());
+  const first = await order();
+  await page.evaluate(() => document.querySelector('.content').scrollTo(0, 0));
+  const from = await page.locator(`.tile[data-product="${A}"] h2`).boundingBox();
+  const to = await page.locator(`.tile[data-product="${B}"]`).boundingBox();
+  await page.mouse.move(from.x + 5, from.y + 5);
+  await page.mouse.down();
+  await sleep(700);
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height - 5, { steps: 12 });
+  await page.mouse.up();
+  await sleep(600);
+  await half(A).click();
+  check(`${at} no tile drag while picking, stock limit holds`, (await order()) === first && (await picked()) === 2, [first, await order(), await picked()]);
+  await page.click('#bundleBar .bundle-bar-head .btn');
+  await sleep(500);
 
   await on();
   await half(B).click();
