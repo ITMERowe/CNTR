@@ -523,7 +523,8 @@ const linkableProducts = () => (editingPastEvent() ? draft!.products : state.pro
 
 function updateExpenseButtonState() {
   const amount = parseCurrencyInput(el.eventCostAmount.value, loadSettings().currency);
-  el.addCostBtn.disabled = !el.eventCostName.value.trim() || !(amount > 0);
+  // 0 is a real amount (nothing paid this time, products still linked); an empty field is not.
+  el.addCostBtn.disabled = !el.eventCostName.value.trim() || !el.eventCostAmount.value || !(amount >= 0);
 }
 
 /** Opens the expense dialog to add (`id` null) or edit an expense. */
@@ -554,7 +555,7 @@ function closeExpenseModal() {
 function submitExpense() {
   const name = el.eventCostName.value.trim();
   const amount = parseCurrencyInput(el.eventCostAmount.value, loadSettings().currency);
-  if (!name || !(amount > 0)) return;
+  if (!name || !el.eventCostAmount.value || !(amount >= 0)) return;
   // Ticked rows are indexes into the listed products; links to products no longer listed are kept.
   let products = linkableProducts();
   // A group's own box (value "on") is not a product: its variants' boxes carry the picks.
