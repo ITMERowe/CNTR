@@ -2,6 +2,11 @@
 
 Each version starts with **Highlights**: a short list for users, shown first on the GitHub Release and as Google Play's "What's new" (keep it under 500 characters). The sections after it are the full list; put the biggest changes first in each, since a release page shows only the first 5 of each section.
 
+## Unreleased
+
+### Fixed
+- An expense can be 0, e.g. stock already paid for at an earlier event
+
 ## 0.1.2 (2026-12-02)
 
 ### Highlights

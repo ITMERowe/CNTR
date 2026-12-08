@@ -62,6 +62,22 @@ check('edit expense prefills and saves', exp2.before === 'Booth' && exp2.afterEd
 check('deleting an expense from the keyboard / a screen reader (a click with no press) asks first, naming it and its amount', exp2.asked && exp2.askText === 'Delete Booth fee (Rp\u00a0150.000)?', JSON.stringify(exp2));
 check('delete expense', exp2.left === 0);
 
+const zero = await run(page, `
+  const amount = document.getElementById('eventCostAmount');
+  const add = document.getElementById('addCostBtn');
+  document.getElementById('openAddExpenseBtn').click();
+  const name = document.getElementById('eventCostName');
+  name.value = 'Printing'; name.dispatchEvent(new Event('input'));
+  const emptyBlocked = add.disabled;
+  amount.value = '0'; amount.dispatchEvent(new Event('input'));
+  add.click();
+  await new Promise((r) => setTimeout(r, 30));
+  const saved = JSON.parse(localStorage.cntrEventCosts).map((c) => c.amount);
+  localStorage.cntrEventCosts = '[]';
+  return { emptyBlocked, saved };
+`);
+check('an expense of 0 saves; an empty amount does not', zero.emptyBlocked && zero.saved.join() === '0', JSON.stringify(zero));
+
 // 3b. Hold to delete, with a real pointer: a tap only hints, sliding off cancels, holding ~700ms deletes (no dialog).
 const holdAt = async (selector, ms, { slideOff = false } = {}) => {
   const box = await page.locator(selector).boundingBox();

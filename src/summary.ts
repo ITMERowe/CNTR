@@ -50,7 +50,7 @@ export function eventHighlights(event: PastEvent) {
   const topGroup = top ? { name: top.name, count: top.count, revenue: top.revenue, share: share(top.revenue, revenue) } : null;
 
   const big = event.expenses.reduce<(typeof event.expenses)[number] | null>((max, cost) => (!max || cost.amount > max.amount ? cost : max), null);
-  const biggestExpense = big ? { name: big.name, amount: big.amount, shareOfExpenses: share(big.amount, expenses), shareOfRevenue: share(big.amount, revenue), salesToCover: salesToCover(big.amount) } : null;
+  const biggestExpense = big && big.amount > 0 ? { name: big.name, amount: big.amount, shareOfExpenses: share(big.amount, expenses), shareOfRevenue: share(big.amount, revenue), salesToCover: salesToCover(big.amount) } : null;
 
   // Busiest clock half-hour (10:00-10:30, local time) across all days. Null when every sale is in one, or when the top count is 1 or tied: nothing stands out.
   const windows = dayLists.flatMap((daySales, index) => {
