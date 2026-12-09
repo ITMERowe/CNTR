@@ -11,7 +11,7 @@ import { createIconElement } from './icons';
 import { t } from '../i18n';
 import { MAX_NAME } from '../backup';
 import { groupedName, groupMembers, planGroup, shortName, ungroup, variantLabel, type VariantRow } from '../groups';
-import { GENERAL } from '../categories';
+import { GENERAL, placedName } from '../categories';
 import { soldOut, stockView } from '../stock';
 import type { Product } from '../types';
 import { allCategories, openCategoryEditor } from './categoryEditor';
@@ -373,14 +373,16 @@ function saveEditedProduct() {
     return;
   }
   const typed = el.editName.value.trim() || t('product.defaultName', { n: state.products.length + 1 });
-  const name = groupedName(type, typed).slice(0, MAX_NAME);
+  let editing = editedProduct();
+  // Same category and name: name and type stay exactly as they are (the shared rule in categories.ts).
+  const placed = placedName(editing, pickedName, typed, MAX_NAME);
+  const name = placed.name;
   // `type` undefined (not left out) so a product moved to General drops it; in a Simple category an existing product keeps its stock number, a new one gets none.
-  const stockFields = { type: type || undefined, stock: stock ? count(el.editStock.value) : editedProduct()?.stock };
+  const stockFields = { type: placed.type, stock: stock ? count(el.editStock.value) : editing?.stock };
   const price = onePrice() ?? (parseCurrencyInput(el.editPrice.value, currency()) || 0);
   const cost = parseCurrencyInput(el.editCost.value, currency()) || 0;
   const color = pickedColor();
 
-  let editing = editedProduct();
   const originalName = editing?.name ?? null;
   // Product names are the identity key for sales and history, so a clash would silently merge two products (ignoring case, so they never look alike).
   // A new product may still take a hidden product's exact name: that replaces it, as before.
@@ -418,7 +420,7 @@ function saveEditedProduct() {
     saveProducts();
     saveSales();
     saveProductHistory();
-    showToast(stockFields.stock === 0 ? t('stock.savedSoldOut') : t('toast.saved', { name }));
+    showToast(stock && stockFields.stock === 0 ? t('stock.savedSoldOut') : t('toast.saved', { name }));
   } else {
     // A new product gets a colour no tile uses yet.
     const newProduct = { id: generateUUID(), name, price, cost, color: chooseUniqueColor(state.products, color), payments: [...selectedPayments], ...stockFields };
@@ -426,7 +428,7 @@ function saveEditedProduct() {
     ensureProductHistory(newProduct, state.productHistory);
     saveProducts();
     saveProductHistory();
-    showToast(stockFields.stock === 0 ? t('stock.savedSoldOut') : t('toast.added', { name }));
+    showToast(stock && stockFields.stock === 0 ? t('stock.savedSoldOut') : t('toast.added', { name }));
   }
 
   feedback('step');
@@ -473,7 +475,7 @@ function saveGroup(type: string, stock: boolean) {
   saveProductHistory();
   saveSales();
   const group = plan.save[0].group ?? '';
-  showToast(plan.save.some(soldOut) ? t('stock.savedSoldOut') : t(members.length ? 'toast.saved' : 'toast.added', { name: group }));
+  showToast(stock && plan.save.some(soldOut) ? t('stock.savedSoldOut') : t(members.length ? 'toast.saved' : 'toast.added', { name: group }));
   feedback('step');
   closeProductEditor();
 }

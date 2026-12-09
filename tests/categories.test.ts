@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCategoryPrice, categoryOf, GENERAL, inCategory, intoCategory, isStock, migrateToCategories, moveBlocked, renameCategory, repairCategories, withCategory } from '../src/categories.ts';
+import { applyCategoryPrice, categoryOf, GENERAL, inCategory, intoCategory, isStock, migrateToCategories, moveBlocked, placedName, renameCategory, repairCategories, shortName, withCategory } from '../src/categories.ts';
 import { categoryUpdate, loadedCategories, updateBlocked, updatedValues } from '../src/migrate.ts';
 import type { Category, Product } from '../src/types.ts';
 
@@ -186,4 +186,47 @@ test('the update is blocked only while categories are missing and an old list ca
   assert.equal(updateBlocked(new Map([['cntrStockProductHistory', '{damaged']])), true);
   assert.equal(updateBlocked(new Map([['cntrStockProductHistory', '{damaged'], ['cntrCategories', '[]']])), false);
   assert.equal(updateBlocked(new Map()), false);
+});
+
+// One name rule (placedName) for the product editor and category moves.
+const reopenSave = (product: Product) => placedName(product, product.type || GENERAL, shortName(product));
+
+test('names: an unchanged edit keeps name and type, whatever the shape', () => {
+  // (a) a stock product the update typed General (stock) without a prefix
+  assert.deepEqual(reopenSave(p({ name: 'Mug', type: 'General (stock)' })), { name: 'Mug', type: 'General (stock)' });
+  // (c) a Stock category literally named General, its product typed General
+  assert.deepEqual(reopenSave(p({ name: 'General Cup', type: 'General' })), { name: 'General Cup', type: 'General' });
+  assert.deepEqual(reopenSave(p({ name: 'Poster Miku', type: 'Poster' })), { name: 'Poster Miku', type: 'Poster' });
+  assert.deepEqual(reopenSave(p({ name: 'Mug' })), { name: 'Mug', type: undefined });
+});
+
+test('names: a move prefixes the bare name unless it already starts with the prefix', () => {
+  // (b) General "Poster Art" moved into Poster stays "Poster Art", by a category move and by the editor, and a later save keeps it
+  const [moved] = intoCategory([p({ name: 'Poster Art' })], { name: 'Poster', counting: 'stock', pricing: 'product' }, GENERAL);
+  assert.deepEqual([moved.name, moved.type], ['Poster Art', 'Poster']);
+  assert.deepEqual(placedName(p({ name: 'Poster Art' }), 'Poster', 'Poster Art'), { name: 'Poster Art', type: 'Poster' });
+  assert.deepEqual(reopenSave(moved), { name: 'Poster Art', type: 'Poster' });
+  assert.deepEqual(placedName(p({ name: 'Mug' }), 'Poster', 'Mug'), { name: 'Poster Mug', type: 'Poster' });
+  assert.deepEqual(placedName(p({ name: 'Mug', type: 'General (stock)' }), 'Poster', 'Mug'), { name: 'Poster Mug', type: 'Poster' });
+  assert.deepEqual(placedName(p({ name: 'Poster Miku', type: 'Poster' }), GENERAL, 'Miku'), { name: 'Miku', type: undefined });
+  // A changed name in the same category follows the rule; a new product too.
+  assert.deepEqual(placedName(p({ name: 'Mug', type: 'General (stock)' }), 'General (stock)', 'Cup'), { name: 'General (stock) Cup', type: 'General (stock)' });
+  assert.deepEqual(placedName(null, 'Poster', 'Miku', 8), { name: 'Poster M', type: 'Poster' });
+  // Saving a category without renaming it renames none of its products.
+  assert.deepEqual(renameCategory([p({ name: 'Mug', type: 'General (stock)' })], 'General (stock)', 'General (stock)').map((x) => x.name), ['Mug']);
+});
+
+test('names: round trips come back the same', () => {
+  const miku = p({ name: 'Poster Miku', type: 'Poster' });
+  const there = renameCategory([miku], 'Poster', 'Print')[0];
+  assert.deepEqual([there.name, there.type], ['Print Miku', 'Print']);
+  const back = renameCategory([there], 'Print', 'Poster')[0];
+  assert.deepEqual([back.name, back.type], ['Poster Miku', 'Poster']);
+  // Editor: Poster to General and back.
+  const general = placedName(miku, GENERAL, shortName(miku));
+  assert.deepEqual(placedName({ ...miku, ...general }, 'Poster', shortName({ ...miku, ...general })), { name: 'Poster Miku', type: 'Poster' });
+  // General to Poster and back.
+  const mug = p({ name: 'Mug' });
+  const poster = renameCategory([mug], GENERAL, 'Poster')[0];
+  assert.deepEqual(renameCategory([poster], 'Poster', GENERAL)[0], mug);
 });

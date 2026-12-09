@@ -125,3 +125,14 @@ test('switching a product to a group and back: an empty variant keeps the group 
   assert.deepEqual(ungroup('Poster', [row('A3', 30000, 'a3'), { variant: '', price: 0, cost: 0 }]), { id: 'a3', name: 'Poster A3', price: 30000, cost: 10000 });
   assert.equal(ungroup('Poster', [row('A3'), row('A4')]), null);
 });
+
+test('an unchanged group save keeps names and type that do not follow the prefix rule', () => {
+  const members = [product('Mug A', 'Mug', { id: 'a', type: 'General (stock)', stock: 2 }), product('General Cup', 'Cup', { id: 'c', type: 'General', stock: 1 })];
+  const mug = planGroup('Mug', [row('A', 30000, 'a')], { ...shared, type: 'General (stock)', stock: true }, [members[0]], []);
+  assert.ok(mug.ok);
+  assert.deepEqual([mug.save[0].name, mug.save[0].type], ['Mug A', 'General (stock)']);
+  // A Stock category named General: the editor passes '' as its type.
+  const cup = planGroup('Cup', [row('', 30000, 'c')], { ...shared, type: '', stock: true }, [members[1]], []);
+  assert.ok(cup.ok);
+  assert.deepEqual([cup.save[0].name, cup.save[0].type], ['General Cup', 'General']);
+});

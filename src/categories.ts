@@ -19,17 +19,35 @@ export function withCategory(list: Category[], category: Category, oldName?: str
 export const applyCategoryPrice = (products: Product[], category: Category): Product[] =>
   products.map((product) => (category.pricing === 'category' && category.price !== undefined && same(product.type || GENERAL, category.name) ? { ...product, price: category.price } : { ...product }));
 
-/** General holds products with no type and no name prefix: moving in drops both; moving out adds them. */
+/** The product's real name: "Group Variant", unless the variant already starts with the group as a whole word ("POSTER set", not "Posters"). */
+export function groupedName(group: string, variant: string) {
+  if (!group) return variant;
+  if (!variant) return group;
+  const rest = variant.slice(group.length);
+  return same(variant.slice(0, group.length), group) && (rest === '' || rest.startsWith(' ')) ? variant : `${group} ${variant}`;
+}
+
+/** The name without the type its category puts in front (every category but General, whose type is empty). */
+export const shortName = (product: Pick<Product, 'name' | 'type'>) => (product.type && product.name.startsWith(`${product.type} `) ? product.name.slice(product.type.length + 1) : product.name);
+
+/**
+ * The one name rule for the product editor and category moves: `product`'s name and type in category `to`, from `bare` (the
+ * name without a category prefix; `product` is null for a new one). Same category and same bare name: both kept exactly, so an
+ * unrelated edit never renames (older or updated data may not follow the rule). Otherwise every category but General puts its
+ * name in front, unless `bare` already starts with it; General has no type and adds nothing. A move longer than `max` is cut.
+ */
+export function placedName(product: Pick<Product, 'name' | 'type'> | null | undefined, to: string, bare: string, max = Infinity): { name: string; type?: string } {
+  if (product && same(product.type || GENERAL, to) && bare === shortName(product)) return { name: product.name, type: product.type };
+  const type = same(to, GENERAL) ? undefined : to;
+  return { name: (type ? groupedName(type, bare) : bare).slice(0, max), type };
+}
+
+/** A product of `from` once its category is saved as `to`: kept when the name stays, else moved by placedName (a case-only rename too). */
 const renamed = (product: Product, from: string, to: string): Product => {
   if (!same(product.type || GENERAL, from)) return product;
-  const prefixed = Boolean(product.type) && product.name.startsWith(`${product.type} `);
-  const bare = prefixed ? product.name.slice(product.type!.length + 1) : product.name;
-  if (same(to, GENERAL)) {
-    const copy = { ...product, name: bare };
-    delete copy.type;
-    return copy;
-  }
-  return { ...product, type: to, name: prefixed || !product.type ? `${to} ${bare}` : product.name };
+  const copy = { ...product, ...placedName(from === to ? product : null, to, shortName(product)) };
+  if (!copy.type) delete copy.type;
+  return copy;
 };
 
 export const renameCategory = (products: Product[], from: string, to: string): Product[] => (same(from, to) && same(to, GENERAL) ? products : products.map((product) => renamed(product, from, to)));
