@@ -306,3 +306,13 @@ test('import follows the stored category: a Simple one drops stock and stays; a 
   assert.deepEqual(JSON.parse(fresh.changes.get('cntrCategories')!), [{ name: 'Poster', counting: 'stock', pricing: 'product' }]);
   assert.equal(JSON.parse(fresh.changes.get('cntrProductHistory')!)[0].stock, 3);
 });
+
+test('import into data still waiting for the category update writes no categories (the update must still run)', () => {
+  const mug = { id: 'm', name: 'Mug', price: 1, cost: 0, color: '#000000' };
+  const stored = new Map([['cntrProducts', JSON.stringify([mug])], ['cntrProductHistory', JSON.stringify([mug])], ['cntrStockProductHistory', '{damaged']]);
+  const file = new Map([['cntrProducts', JSON.stringify([{ ...mug, id: 'p', name: 'Pin' }])]]);
+  const result = importProducts(stored, file, () => 'n');
+  assert.equal(result.added, 1);
+  assert.equal(result.changes.has('cntrCategories'), false);
+  assert.equal(result.changes.has('cntrStockProductHistory'), false);
+});

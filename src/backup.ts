@@ -237,6 +237,8 @@ export function importProducts(stored: Map<string, string>, file: Map<string, st
     changes.set('cntrProducts', JSON.stringify(active));
     changes.set('cntrProductHistory', JSON.stringify(history));
   }
-  if (added || categories.length > storedCount) changes.set('cntrCategories', JSON.stringify(categories));
+  // Old lists still waiting for the category update (one is damaged): writing categories would stop it for good.
+  const waiting = !stored.has('cntrCategories') && ['cntrStockProducts', 'cntrStockProductHistory', 'cntrStockBundles'].some((key) => stored.has(key));
+  if (!waiting && (added || categories.length > storedCount)) changes.set('cntrCategories', JSON.stringify(categories));
   return { changes, added, categories: categories.length - storedCount };
 }

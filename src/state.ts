@@ -4,7 +4,7 @@ import { splitPrice, undoTarget } from './bundle';
 import { generateUUID } from './data';
 import { breakTime, defaultEventName, saleTime, snapshotProducts, splitDays, todaySales } from './events';
 import * as storage from './storage';
-import { repairCategories } from './categories';
+import { loadedCategories } from './migrate';
 import { changeStock } from './stock';
 import type { Category, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
@@ -46,9 +46,9 @@ export async function initState() {
     storage.saveLiveEvent(state.liveEvent);
   }
   loadProductLists();
-  const stored = storage.loadCategories();
-  state.categories = repairCategories(stored, state.productHistory);
-  if (state.categories.length > stored.length) storage.saveCategories(state.categories);
+  const { categories, save } = loadedCategories(storage.storedValues([storage.CATEGORIES_KEY]), state.productHistory);
+  state.categories = categories;
+  if (save) storage.saveCategories(categories);
   return !live;
 }
 

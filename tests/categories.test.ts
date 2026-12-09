@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyCategoryPrice, categoryOf, GENERAL, isStock, migrateToCategories, moveBlocked, renameCategory, repairCategories, withCategory } from '../src/categories.ts';
-import { updatedValues } from '../src/migrate.ts';
+import { loadedCategories, updatedValues } from '../src/migrate.ts';
 import type { Category, Product } from '../src/types.ts';
 
 const p = (over: Partial<Product>): Product => ({ id: over.name, price: 1, cost: 0, color: '#000000', name: 'x', ...over });
@@ -97,4 +97,22 @@ test('stored update: an old-format map gets the three new keys; sales untouched;
   assert.equal(stored.get('cntrSales'), sales);
   assert.equal(updatedValues(new Map([...stored, ['cntrCategories', '[]']])), null);
   assert.equal(updatedValues(new Map([['cntrSales', sales]])), null);
+});
+
+test('a damaged old list: no update, and the repaired categories are kept in memory only', () => {
+  const stored = new Map([
+    ['cntrProducts', JSON.stringify([p({ name: 'Mug' })])],
+    ['cntrStockProducts', JSON.stringify([p({ name: 'Poster Rin', type: 'Poster', stock: 3 })])],
+    ['cntrStockProductHistory', '{damaged'],
+  ]);
+  const before = new Map(stored);
+  assert.equal(updatedValues(stored), null);
+  const loaded = loadedCategories(stored, [p({ name: 'Mug' })]);
+  assert.deepEqual(loaded.categories, [{ name: GENERAL, counting: 'simple', pricing: 'product' }]);
+  assert.equal(loaded.save, false);
+  assert.equal(stored.has('cntrCategories'), false);
+  assert.deepEqual(stored, before);
+  // Once stored, a repair is saved.
+  assert.equal(loadedCategories(new Map([['cntrCategories', '[]']]), [p({ name: 'Mug' })]).save, true);
+  assert.equal(loadedCategories(new Map([['cntrCategories', JSON.stringify([{ name: GENERAL, counting: 'simple', pricing: 'product' }])]]), [p({ name: 'Mug' })]).save, false);
 });

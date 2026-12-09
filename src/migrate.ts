@@ -1,6 +1,7 @@
 // One-time copy of the old localStorage data into the database, and the one-time move to categories. Node can test it directly.
-import { migrateToCategories } from './categories.ts';
+import { migrateToCategories, repairCategories } from './categories.ts';
 import type { KvStore } from './kv';
+import type { Category, Product } from './types.ts';
 
 /**
  * Every key the app's data lives under. Old saved reports (`cntrSavedReports`, `cntrImportedEventReport`) were
@@ -62,3 +63,20 @@ export function categoryUpdate(stored: Map<string, string>) {
 }
 
 export const updatedValues = (stored: Map<string, string>): Map<string, string> | null => categoryUpdate(stored)?.values ?? null;
+
+/**
+ * The categories to use after load: stored ones plus a Simple one for any type without one. `save` only when
+ * `cntrCategories` is stored: while it is missing (the update skipped a damaged list) writing it would stop the update for good.
+ */
+export function loadedCategories(stored: Map<string, string>, products: Product[]) {
+  const raw = stored.get('cntrCategories');
+  let list: Category[] = [];
+  try {
+    const value: unknown = JSON.parse(raw ?? '[]');
+    if (Array.isArray(value)) list = value as Category[];
+  } catch {
+    // damaged: storage keeps a copy aside when it reads it
+  }
+  const categories = repairCategories(list, products);
+  return { categories, save: raw !== undefined && categories.length > list.length };
+}
