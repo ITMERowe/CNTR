@@ -114,7 +114,7 @@ Motion explains what changed (a sale landed, a sheet came up, a tab switched); i
 
 ## Layout
 
-- Pages max 640px wide, centred; sheets max 520px. Sell grid: 1 column, 2 from 808px, 3 from 1168px (720px / 1080px of content plus the 88px nav rail). With 2-3 columns each column stacks on its own: a tile goes into the shortest column (owner, 0.1.2), so a tall group tile leaves no gap beside it (`src/ui/masonry.ts`, 1px grid rows; a tile may change column when a group folds).
+- Pages max 640px wide, centred; sheets max 520px. Sell grid: 1 column, 2 from 808px, 3 from 1040px (720px / 952px of content plus the 88px nav rail; a 3-column tile is ~300px). With 2-3 columns each column stacks on its own: a tile goes into the shortest column (owner, 0.1.2), so a tall group tile leaves no gap beside it (`src/ui/masonry.ts`, 1px grid rows; a tile may change column when a group folds).
 - Short landscape (max-height 500px): Sell's title, revenue and buttons share one header row.
 - Touch targets >= 44x44px (icon buttons 44px, buttons 48px tall, small visual controls grow their hit area with an absolute `::after`). Colour presets: 7 across, 6 at <= 360px, so each swatch plus its gap stays >= 44px.
 - Safe areas: header, content, tab bar (`--tabbar-h` 68px) and sheets pad with `env(safe-area-inset-*)`.

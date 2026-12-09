@@ -580,15 +580,15 @@ p {
   row-gap: 0;
 }
 
-/* Phone landscape and tablets: more columns, each never narrower than a 360px phone's tile
-   (~340px, where compact TRANSFER + count and a 14-char name still fit). The widths count the 88px nav rail (>= 720px). */
+/* Phone landscape and tablets: more columns, 2 columns from 808px, 3 from 1040px (a tile is then ~300px: two payment methods and a
+   14-char name fit; a long TRANSFER + E-wallet pair is the tight case). The widths count the 88px nav rail (>= 720px). */
 @media (min-width: 808px) {
   .sales-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1168px) {
+@media (min-width: 1040px) {
   .sales-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -4097,6 +4097,59 @@ body.is-picking .tile-pay .pay-label {
 
   :is([data-payment='Transfer'], [data-payment='E-wallet']) .pay-label {
     letter-spacing: 0;
+  }
+}
+
+/* Tablets and landscape phones: the two edit screens use the width. Six columns so the footer can be 1:2 (Delete left, Save right, under the dominant hand).
+   Left half: the choices. Right half: the typed values (or the variants). Phones keep one column. */
+@media (min-width: 720px) {
+  #productEditScreen .page,
+  #categoryEditScreen .page {
+    max-width: 960px;
+  }
+
+  #productEditScreen .form,
+  #categoryEditScreen .form {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: var(--s3) var(--s5);
+    align-items: start;
+  }
+
+  #productEditScreen .color-field {
+    grid-column: 1 / -1;
+  }
+
+  #productEditScreen :is(#typeField, .group-body, #groupNameField, #paymentsField),
+  #categoryEditScreen .form > :is(.field:nth-child(-n + 3)) {
+    grid-column: 1 / span 3;
+  }
+
+  #productEditScreen :is(#productFields, #variantsField) {
+    grid-column: 4 / -1;
+    grid-row: 2 / span 4;
+  }
+
+  #categoryEditScreen :is(#categoryPriceField, #categoryBundleField) {
+    grid-column: 4 / -1;
+  }
+
+  #removeProductBtn,
+  #deleteCategoryBtn {
+    grid-column: 1 / span 2;
+    grid-row: 6;
+    margin: 0;
+  }
+
+  #saveProductBtn,
+  #saveCategoryBtn {
+    grid-column: 3 / -1;
+    grid-row: 6;
+    margin: 0;
+  }
+
+  #categoryEditScreen :is(#deleteCategoryBtn, #saveCategoryBtn) {
+    grid-row: 4;
   }
 }
 
