@@ -92,3 +92,14 @@ export interface AppSettings {
   /** App language; chosen once on first launch (see initialLanguage), then only by the user. */
   language: 'en' | 'id';
 }
+
+/** The top level above products. `counting` decides if its products have stock; `pricing` if one price covers them all. */
+export interface Category {
+  name: string;
+  counting: 'simple' | 'stock';
+  pricing: 'category' | 'product';
+  /** Pricing 'category': the one price. */
+  price?: number;
+  /** Stock categories only: `size` items for `price`. */
+  bundle?: { size: number; price: number };
+}

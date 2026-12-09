@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { applyCategoryPrice, categoryOf, GENERAL, isStock, migrateToCategories, moveBlocked, renameCategory, repairCategories, withCategory } from '../src/categories.ts';
+import type { Category, Product } from '../src/types.ts';
+
+const p = (over: Partial<Product>): Product => ({ id: over.name, price: 1, cost: 0, color: '#000000', name: 'x', ...over });
+const empty = { products: [], history: [], stockProducts: [], stockHistory: [], bundles: [] };
+
+test('update: stock types, bundle and simple products become categories', () => {
+  const stockProducts = [p({ name: 'Poster Miku A4', type: 'Poster', price: 35000, stock: 3 }), p({ name: 'Poster Miku A3', type: 'Poster', price: 50000, stock: 0 }), p({ name: 'Keychain Rin', type: 'Keychain', stock: 5 })];
+  const out = migrateToCategories({ ...empty, products: [p({ name: 'Mug', price: 20000 })], stockProducts, stockHistory: [stockProducts[0]], history: [p({ name: 'Old' })], bundles: [{ type: 'poster', size: 3, price: 90000 }] });
+  assert.deepEqual(out.categories, [
+    { name: 'Poster', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 90000 } },
+    { name: 'Keychain', counting: 'stock', pricing: 'product' },
+    { name: GENERAL, counting: 'simple', pricing: 'product' },
+  ]);
+  assert.deepEqual(out.products.map((x) => [x.name, x.price, x.stock]), [['Mug', 20000, undefined], ['Poster Miku A4', 35000, 3], ['Poster Miku A3', 50000, 0], ['Keychain Rin', 1, 5]]);
+  assert.deepEqual(out.history.map((x) => x.name), ['Old', 'Poster Miku A4']);
+  assert.deepEqual(out.renamed, []);
+});
+
+test('update: a stock product with no type gets General (stock), name unchanged', () => {
+  const out = migrateToCategories({ ...empty, stockProducts: [p({ name: 'Sticker', stock: 2 })] });
+  assert.equal(out.products[0].type, 'General (stock)');
+  assert.equal(out.products[0].name, 'Sticker');
+  assert.deepEqual(out.categories, [{ name: 'General (stock)', counting: 'stock', pricing: 'product' }]);
+});
+
+test('update: a clashing simple name gets 2, then 3', () => {
+  const out = migrateToCategories({ ...empty, products: [p({ id: 's', name: 'mug' }), p({ id: 't', name: 'Mug 2' })], stockProducts: [p({ name: 'Mug', stock: 1 }), p({ name: 'MUG 2', stock: 1 })] });
+  assert.deepEqual(out.renamed, [{ from: 'mug', to: 'mug 3' }, { from: 'Mug 2', to: 'Mug 2 2' }]);
+  assert.equal(out.products.length, 4);
+});
+
+test('update: merged output goes through unchanged', () => {
+  const first = migrateToCategories({ ...empty, products: [p({ name: 'Mug' })], history: [p({ name: 'Old' })], stockProducts: [p({ name: 'Poster A', type: 'Poster', stock: 1 })], stockHistory: [p({ name: 'Poster B', type: 'Poster', stock: 1 })] });
+  const again = migrateToCategories({ ...empty, products: first.products, history: first.history });
+  assert.deepEqual(again.products, first.products);
+  assert.deepEqual(again.history, first.history);
+  assert.deepEqual(again.renamed, []);
+  assert.deepEqual(again.categories.map((c) => [c.name, c.counting]).sort(), first.categories.map((c) => [c.name, c.counting]).sort());
+});
+
+test('category rules', () => {
+  const cats: Category[] = [{ name: 'Poster', counting: 'stock', pricing: 'category', price: 10 }, { name: GENERAL, counting: 'simple', pricing: 'product' }];
+  assert.equal(categoryOf(cats, p({ type: 'poster' }))?.name, 'Poster');
+  assert.equal(categoryOf(cats, p({}))?.name, GENERAL);
+  assert.equal(isStock(cats, p({ type: 'POSTER' })), true);
+  assert.equal(isStock(cats, p({})), false);
+  assert.deepEqual(applyCategoryPrice([p({ type: 'Poster', price: 1 }), p({ price: 2 })], cats[0]).map((x) => x.price), [10, 2]);
+  assert.deepEqual(renameCategory([p({ name: 'Poster Miku A4', type: 'Poster' }), p({ name: 'Mug' })], 'Poster', 'Print').map((x) => [x.name, x.type]), [['Print Miku A4', 'Print'], ['Mug', undefined]]);
+  assert.deepEqual(moveBlocked([p({ name: 'Poster Miku', type: 'Poster' }), p({ name: 'Print Miku', type: 'Print' })], 'Poster', 'Print'), ['Print Miku']);
+  assert.equal(withCategory(cats, { name: 'poster', counting: 'simple', pricing: 'product' }), cats);
+  assert.equal(withCategory(cats, { name: 'Print', counting: 'stock', pricing: 'product' }, 'Poster')[0].name, 'Print');
+  assert.equal(withCategory(cats, { name: 'New', counting: 'simple', pricing: 'product' }).length, 3);
+  assert.deepEqual(repairCategories(cats, [p({ type: 'Ghost' })]).at(-1), { name: 'Ghost', counting: 'simple', pricing: 'product' });
+});
