@@ -1,7 +1,7 @@
 import { initialLanguage, t } from './i18n';
 import { localStorageStore, openSqliteStore, type KvStore } from './kv';
 import { DATA_KEYS, migrateFromLegacy } from './migrate';
-import type { AppSettings, Currency, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
+import type { AppSettings, Bundle, Currency, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
 export const PRODUCT_STORAGE_KEY = 'cntrProducts';
 export const PRODUCT_HISTORY_STORAGE_KEY = 'cntrProductHistory';
@@ -233,6 +233,9 @@ export function loadProducts(): Product[] {
 }
 
 /** The mode not in use: reports still need its products' colours and ids. */
+export const loadBundles = (): Bundle[] => readArray<Bundle>('cntrStockBundles');
+export const saveBundles = (list: Bundle[]) => writeJson('cntrStockBundles', list);
+
 export function loadOtherModeProducts(): Product[] {
   const other = !loadSettings().stockMode;
   return [...readArray<Product>(historyKey(other)), ...readArray<Product>(productKey(other))];

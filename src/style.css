@@ -3883,3 +3883,97 @@ body.is-editing-event .content {
     padding-inline: 0;
   }
 }
+
+/* Products, Stock mode: one row per type to set its bundle. */
+.bundle-list {
+  margin-bottom: var(--s4);
+}
+
+button.list-row {
+  width: 100%;
+  min-height: 52px;
+  text-align: left;
+}
+
+.bundle-list .list-title {
+  flex: 1;
+}
+
+/* Bundle: the switch under the type chips, and the pick bar over the tab bar. */
+.bundle-switch {
+  margin: 0 var(--page-x, var(--s3)) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.bundle-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
+}
+
+.bundle-bar[hidden],
+.bundle-switch[hidden] {
+  display: none;
+}
+
+.bundle-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bundle-bar-head .btn {
+  min-height: 44px;
+}
+
+.bundle-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.bundle-pick {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-pill);
+  background: var(--ink-soft, var(--bg));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bundle-pay {
+  display: flex;
+  gap: var(--s3);
+}
+
+.bundle-pay .btn {
+  flex: 1;
+}
+
+body.is-picking .content {
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--bundle-h, 0px) + var(--s4));
+}
+
+body.is-picking .toast {
+  margin-bottom: var(--bundle-h, 0px);
+}
+
+body.is-picking .pay-undo {
+  visibility: hidden;
+}
+
+body.is-picking .pay-add:disabled {
+  opacity: 0.45;
+}

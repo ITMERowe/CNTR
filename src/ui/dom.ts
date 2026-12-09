@@ -7,6 +7,18 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 export const el = {
   grid: byId<HTMLDivElement>('grid'),
   typeChips: byId<HTMLDivElement>('typeChips'),
+  bundleSwitchRow: byId<HTMLLabelElement>('bundleSwitchRow'),
+  bundleSwitchText: byId<HTMLSpanElement>('bundleSwitchText'),
+  bundleToggle: byId<HTMLInputElement>('bundleToggle'),
+  bundleBar: byId<HTMLDivElement>('bundleBar'),
+  bundleList: byId<HTMLDivElement>('bundleList'),
+  bundleOverlay: byId<HTMLDivElement>('bundleOverlay'),
+  bundleTitle: byId<HTMLHeadingElement>('bundleTitle'),
+  bundleSize: byId<HTMLInputElement>('bundleSize'),
+  bundlePrice: byId<HTMLInputElement>('bundlePrice'),
+  bundleSaveBtn: byId<HTMLButtonElement>('bundleSaveBtn'),
+  bundleRemoveBtn: byId<HTMLButtonElement>('bundleRemoveBtn'),
+  bundleCloseBtn: byId<HTMLButtonElement>('bundleCloseBtn'),
   restockOverlay: byId<HTMLDivElement>('restockOverlay'),
   restockTitle: byId<HTMLHeadingElement>('restockTitle'),
   restockInput: byId<HTMLInputElement>('restockInput'),
@@ -337,6 +349,7 @@ export function openScreen(screenId: string) {
   // Focus was on something now hidden (Back, a row): keyboard and screen readers carry on from the new screen.
   if (enteringScreen && document.activeElement?.closest('.screen:not(.active)')) enteringScreen.focus({ preventScroll: true });
   if (!OPENS_FRESH.has(screenId)) enteredScreens.add(screenId);
+  document.dispatchEvent(new Event('screenchange'));
   productListOrder = screenId === 'productHistoryScreen' ? state.productHistory.map((product) => product.name) : null;
 
   const tab = document.querySelector(`.tabbar .tab[data-tab="${screenId}"]`) ? screenId : PARENT_TAB[screenId];

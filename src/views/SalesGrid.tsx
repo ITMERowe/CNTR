@@ -42,9 +42,16 @@ interface Props {
   onAddProduct: () => void;
   /** Stock mode: asks how many to add to a sold-out product. */
   onRestock: (product: Product) => void;
+  /** Set while a bundle is being picked: both halves pick the product (counts by name) instead of selling it. */
+  picking?: Picking;
 }
 
-export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, collapsed, onToggleGroup, onAddProduct, onRestock }: Props) {
+interface Picking {
+  counts: Map<string, number>;
+  onPick: (product: Product) => void;
+}
+
+export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, collapsed, onToggleGroup, onAddProduct, onRestock, picking }: Props) {
   if (!products.length) {
     return (
       <button class="grid-empty" type="button" onClick={onAddProduct}>
@@ -54,7 +61,7 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
     );
   }
 
-  const row = (product: Product) => <TilePay product={product} counts={counts} pulse={pulse} onAdd={onAdd} onUndo={onUndo} onRestock={onRestock} />;
+  const row = (product: Product) => <TilePay product={product} counts={counts} pulse={pulse} onAdd={onAdd} onUndo={onUndo} onRestock={onRestock} picking={picking} />;
   const head = (product: Product) => (
     <div class="tile-head">
       <div class="tile-meta">
@@ -152,13 +159,13 @@ function Price({ product }: { product: Product }) {
 const payMethods = (product: Product) => (product.price === 0 ? [FREE_PAYMENT] : productPayments(product));
 
 /** A product's payment buttons: one per method (or one Free counter), each with its count and undo. */
-function TilePay({ product, counts, pulse, onAdd, onUndo, onRestock }: { product: Product; counts: Props['counts']; pulse: TapPulse | null; onAdd: Props['onAdd']; onUndo: Props['onUndo']; onRestock: Props['onRestock'] }) {
+function TilePay({ product, counts, pulse, onAdd, onUndo, onRestock, picking }: { product: Product; counts: Props['counts']; pulse: TapPulse | null; onAdd: Props['onAdd']; onUndo: Props['onUndo']; onRestock: Props['onRestock']; picking?: Picking }) {
   const payments = payMethods(product);
   const out = soldOut(product);
   return (
     <div class={payments.length === 1 ? 'tile-pay tile-pay-single' : 'tile-pay'}>
       {payments.map((payment) => {
-        const count = counts.get(`${payment}\u0000${product.name}`) ?? 0;
+        const count = picking ? (picking.counts.get(product.name) ?? 0) : (counts.get(`${payment}\u0000${product.name}`) ?? 0);
         const pulsed = pulse && pulse.product === product.name && pulse.payment === payment ? pulse : null;
         return (
           <div class={`pay${count ? ' is-sold' : ''}${out ? ' is-out' : ''}`} data-payment={payment} key={payment}>
@@ -167,13 +174,14 @@ function TilePay({ product, counts, pulse, onAdd, onUndo, onRestock }: { product
               type="button"
               data-payment={payment}
               data-action="plus"
-              aria-label={out ? t('stock.restockTitle', { name: product.name }) : t('sell.addLabel', { payment, name: product.name, count })}
-              onClick={() => justToggled() || (out ? onRestock(product) : onAdd(product, payment))}
+              aria-label={picking ? t('bundle.pickLabel', { name: product.name, count }) : out ? t('stock.restockTitle', { name: product.name }) : t('sell.addLabel', { payment, name: product.name, count })}
+              disabled={Boolean(picking) && (out || product.price === 0)}
+              onClick={() => justToggled() || (picking ? picking.onPick(product) : out ? onRestock(product) : onAdd(product, payment))}
             >
               <span class="pay-label">
                 {/* A half with sales keeps its method, so its undo stays readable. */}
-                <Icon name={out && !count ? 'plus' : (PAYMENT_ICONS[payment] ?? 'banknote')} />
-                <span class="pay-name">{out && !count ? t('stock.add') : payment}</span>
+                <Icon name={out && !count && !picking ? 'plus' : (PAYMENT_ICONS[payment] ?? 'banknote')} />
+                <span class="pay-name">{out && !count && !picking ? t('stock.add') : payment}</span>
               </span>
               <span class="pay-count" aria-hidden="true">
                 {/* Re-keying on each change restarts the roll animation. */}
@@ -191,7 +199,7 @@ function TilePay({ product, counts, pulse, onAdd, onUndo, onRestock }: { product
               data-payment={payment}
               data-action="minus"
               aria-label={t('sell.undoLabel', { payment, name: product.name })}
-              disabled={count === 0}
+              disabled={Boolean(picking) || count === 0}
               onClick={() => justToggled() || onUndo(product, payment)}
             >
               <Icon name="minus" />

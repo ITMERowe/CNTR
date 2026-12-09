@@ -174,6 +174,10 @@ Motion explains what changed (a sale landed, a sheet came up, a tab switched); i
   - Adding a row while editing a form: a dashed "next empty line" with a label (Add variant).
   - An empty list you can add to: the empty space itself is the add, a dashed slot (`.grid-empty`: 1px dashed `--line-strong`, `--r-lg`, centred title `--fs-md` bold and one sentence `--text-3`; tap opens the add). Sell's empty grid and the empty Products list use it. Empty states with nothing to add (no sales yet) stay as the plain empty state above.
 
+## Bundle
+
+Switch row under the type chips (`--surface-2`, `--r-md`). While picking, `.bundle-bar` sits over the tab bar (`--surface-2`, 44px targets); tiles keep their size, hide undo, and fade sold-out or free halves to 45%.
+
 ## Exceptions
 
 Edge cases where a token doesn't fit. Each covers that element only; `tests/e2e/layout.test.mjs` allows exactly the type sizes listed here.

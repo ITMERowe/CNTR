@@ -1,7 +1,8 @@
 // Backup files: build, validate and turn into CSV. Type-only imports, so Node can test it directly.
+import { bundleFor, isBundle } from './bundle.ts';
 import { splitDays, withLinkedCosts } from './events.ts';
 import { DATA_KEYS } from './migrate.ts'; // explicit extension so `node --test` can load it
-import type { EventCost, Product, SaleRecord } from './types.ts';
+import type { Bundle, EventCost, Product, SaleRecord } from './types.ts';
 import { t } from './i18n.ts';
 
 export const BACKUP_APP = 'CNTR';
@@ -58,7 +59,11 @@ function checkProduct(item: unknown) {
 }
 
 function checkSale(item: unknown) {
-  return isObject(item) && isName(item.product) && (item.productId === undefined || isString(item.productId)) && isNumber(item.price) && isNumber(item.cost) && isString(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
+  return isObject(item) && isName(item.product) && (item.productId === undefined || isString(item.productId)) && isNumber(item.price) && isNumber(item.cost) && (item.bundleId === undefined || isString(item.bundleId)) && isString(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
+}
+
+function checkBundle(item: unknown) {
+  return isObject(item) && isName(item.type) && isNumber(item.size) && isNumber(item.price) && isBundle(item.size as number, item.price as number);
 }
 
 function checkCost(item: unknown) {
@@ -95,6 +100,7 @@ const CHECKS: Record<string, (value: unknown) => string | null> = {
   cntrProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
   cntrStockProducts: (value) => checkList(value, checkProduct, t('products')),
   cntrStockProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
+  cntrStockBundles: (value) => checkList(value, checkBundle, t('bundle.title')),
   cntrSales: (value) => checkList(value, checkSale, t('sales')),
   cntrEventCosts: (value) => checkList(value, checkCost, t('expenses')),
   cntrLiveEvent: checkLiveEvent,
@@ -201,5 +207,9 @@ export function importProducts(stored: Map<string, string>, file: Map<string, st
       changes.set(historyKey, JSON.stringify(history));
     }
   }
-  return { changes, added };
+  // Bundles: only for types that have none here.
+  const bundles = list(stored, 'cntrStockBundles') as unknown as Bundle[];
+  const fresh = (list(file, 'cntrStockBundles') as unknown as Bundle[]).filter((bundle) => !bundleFor(bundles, bundle.type));
+  if (fresh.length) changes.set('cntrStockBundles', JSON.stringify([...bundles, ...fresh]));
+  return { changes, added, bundles: fresh.length };
 }

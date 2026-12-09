@@ -1,5 +1,6 @@
 // App state and the rules for changing it. No DOM access here: screens read from `state`
 // and call these functions, then re-render.
+import { splitPrice, undoTarget } from './bundle';
 import { generateUUID } from './data';
 import { breakTime, defaultEventName, saleTime, snapshotProducts, splitDays, todaySales } from './events';
 import * as storage from './storage';
@@ -147,8 +148,8 @@ export function deleteProduct(name: string) {
   saveProducts();
 }
 
-/** Records a sale. Returns true if it started a new day (the "new day when the date changes" setting). */
-export function recordSale(product: Product, payment: string) {
+/** The time for a sale made now, starting a new day first if the "new day when the date changes" setting says so. */
+function startSale() {
   const now = new Date();
   const today = todayLiveSales();
   const last = today[today.length - 1];
@@ -157,25 +158,47 @@ export function recordSale(product: Product, payment: string) {
     state.liveEvent = { ...state.liveEvent, dayBreaks: [...state.liveEvent.dayBreaks, breakTime(now, state.sales, state.liveEvent.dayBreaks)] };
     storage.saveLiveEvent(state.liveEvent);
   }
-  state.sales.push({ product: product.name, productId: product.id, price: product.price, cost: product.cost, payment, timestamp: saleTime(now, state.liveEvent.dayBreaks) });
+  return { newDay, timestamp: saleTime(now, state.liveEvent.dayBreaks) };
+}
+
+/** Records a sale. Returns true if it started a new day. */
+export function recordSale(product: Product, payment: string) {
+  const { newDay, timestamp } = startSale();
+  state.sales.push({ product: product.name, productId: product.id, price: product.price, cost: product.cost, payment, timestamp });
   saveSales();
   addStock(product.id, -1);
   return newDay;
 }
 
-/** Removes today's most recent matching sale (never one from an ended day); returns false if there was none. */
+/** Records a bundle: one sale per pick at its part of `price`. Returns true if it started a new day. */
+export function recordBundle(picks: Product[], price: number, payment: string) {
+  const { newDay, timestamp } = startSale();
+  const shares = splitPrice(price, picks.length);
+  const bundleId = generateUUID();
+  picks.forEach((product, i) => state.sales.push({ product: product.name, productId: product.id, price: shares[i], cost: product.cost, payment, timestamp, bundleId }));
+  saveSales();
+  for (const product of picks) addStock(product.id, -1);
+  return newDay;
+}
+
+/** The sales a minus would remove now (never one from an ended day): none, one, or a whole bundle. */
+function undoSales(productName: string, payment: string) {
+  const today = todayLiveSales();
+  const target = undoTarget(today, productName, payment);
+  if (!target) return [];
+  return target.bundleId ? today.filter((sale) => sale.bundleId === target.bundleId) : [target];
+}
+
+export const undoSize = (productName: string, payment: string) => undoSales(productName, payment).length;
+
+/** Removes them and returns their stock. Returns how many were removed. */
 export function removeLastSale(productName: string, payment: string) {
-  const today = new Set(todayLiveSales());
-  for (let i = state.sales.length - 1; i >= 0; i--) {
-    const sale = state.sales[i];
-    if (today.has(sale) && sale.product === productName && sale.payment === payment) {
-      state.sales.splice(i, 1);
-      saveSales();
-      addStock(sale.productId, 1);
-      return true;
-    }
-  }
-  return false;
+  const gone = new Set(undoSales(productName, payment));
+  if (!gone.size) return 0;
+  state.sales.splice(0, state.sales.length, ...state.sales.filter((sale) => !gone.has(sale)));
+  saveSales();
+  for (const sale of gone) addStock(sale.productId, 1);
+  return gone.size;
 }
 
 // ---- Live event ----

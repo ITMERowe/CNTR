@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's built-in runner; no extra dependencies).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildBackup, parseBackup, salesCsv } from '../src/backup.ts';
+import { buildBackup, importProducts, parseBackup, salesCsv } from '../src/backup.ts';
 import type { KvStore } from '../src/kv.ts';
 import { MIGRATED_FLAG, migrateFromLegacy } from '../src/migrate.ts';
 
@@ -257,4 +257,18 @@ test('a backup of any state reads back: empty, products only, live sales only, f
     assert.ok(parsed.ok, label);
     for (const [key, value] of stored) assert.deepEqual(JSON.parse(parsed.values.get(key)!), JSON.parse(value), `${label}: ${key}`);
   }
+});
+
+test('bundles are checked in a backup and imported only for types without one', () => {
+  const file = (data: object) => parseBackup(JSON.stringify({ app: 'CNTR', format: 1, data }));
+  const good = { type: 'Poster', size: 3, price: 90000 };
+  for (const bad of [{ ...good, size: 1 }, { ...good, price: 0 }, { size: 3, price: 1 }]) assert.equal(file({ cntrStockBundles: [bad] }).ok, false);
+  assert.equal(file({ cntrSales: [{ product: 'A', price: 1, cost: 0, payment: 'Cash', timestamp: '2026-12-08T00:00:00Z', bundleId: 5 }] }).ok, false);
+  assert.equal(file({ cntrStockBundles: [good] }).ok, true);
+
+  const stored = new Map([['cntrStockBundles', JSON.stringify([good])]]);
+  const incoming = new Map([['cntrStockBundles', JSON.stringify([{ ...good, price: 1 }, { type: 'Print', size: 2, price: 5 }])]]);
+  const result = importProducts(stored, incoming, () => 'n');
+  assert.deepEqual([result.added, result.bundles], [0, 1]);
+  assert.deepEqual(JSON.parse(result.changes.get('cntrStockBundles')!), [good, { type: 'Print', size: 2, price: 5 }]);
 });
