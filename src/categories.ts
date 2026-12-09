@@ -44,15 +44,18 @@ export function placedName(product: Pick<Product, 'name' | 'type'> | null | unde
 
 /**
  * A product of `from` once its category is saved as `to`. A move (Delete into another category) follows placedName. A rename
- * (also of case only) swaps the old "<type> " prefix for the new one and keeps any other name, so renaming back restores every
- * name; a General product, or a rename into General, follows placedName. The same name: nothing changes.
+ * (also of case only) swaps the old "<type> " prefix (any case) for the new one and keeps any other name, so names that carry
+ * the prefix follow it and nothing is lost; a General product, or a rename into General, follows placedName. The same name: nothing changes.
  */
 const renamed = (product: Product, from: string, to: string, move = false): Product => {
   if (!same(product.type || GENERAL, from)) return product;
   let placed: { name: string; type?: string };
   if (from === to) placed = { name: product.name, type: product.type };
   else if (move || !product.type || same(to, GENERAL)) placed = placedName(null, to, shortName(product));
-  else placed = { name: product.name.startsWith(`${product.type} `) ? `${to} ${shortName(product)}` : product.name, type: to };
+  else {
+    const prefixed = same(product.name.slice(0, product.type.length + 1), `${product.type} `); // legacy type case may differ from the name's
+    placed = { name: prefixed ? `${to} ${product.name.slice(product.type.length + 1)}` : product.name, type: to };
+  }
   const copy = { ...product, ...placed };
   if (!copy.type) delete copy.type;
   return copy;
@@ -74,6 +77,7 @@ export function moveBlocked(products: Product[], from: string, to: string, move 
   const names = new Set(products.filter((product) => !same(product.type || GENERAL, from)).map((product) => product.name.toLowerCase()));
   const moved = products.filter((product) => same(product.type || GENERAL, from));
   const before = new Map<string, Set<string>>();
+  const exact = new Map<string, Set<string>>();
   const out: string[] = [];
   for (const product of moved) {
     const name = renamed(product, from, to, move).name;
@@ -81,7 +85,11 @@ export function moveBlocked(products: Product[], from: string, to: string, move 
     const olds = before.get(key) ?? new Set<string>();
     olds.add(product.name.toLowerCase());
     before.set(key, olds);
-    if ((names.has(key) || olds.size > 1) && !out.some((item) => same(item, name))) out.push(name);
+    // Exact too: products differing only in case must not end up exactly equal (loading keeps one per exact name).
+    const exactOlds = exact.get(name) ?? new Set<string>();
+    exactOlds.add(product.name);
+    exact.set(name, exactOlds);
+    if ((names.has(key) || olds.size > 1 || exactOlds.size > 1) && !out.some((item) => same(item, name))) out.push(name);
   }
   return out;
 }

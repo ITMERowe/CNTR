@@ -260,3 +260,18 @@ test('a rename or move that would give two of its products one name is refused, 
   assert.deepEqual(moveBlocked(ok, 'Poster', 'Badge', true), ['Badge Miku']);
   assert.deepEqual(moveBlocked(ok, 'Poster', GENERAL, true), []);
 });
+
+test('names that differ only in case are never collapsed into one exact name', () => {
+  const pair = [p({ id: 'a', name: 'Poster Miku', type: 'Poster' }), p({ id: 'b', name: 'POSTER Miku', type: 'Poster' })];
+  assert.deepEqual(moveBlocked(pair, 'Poster', 'POSTER'), ['POSTER Miku']);
+  const lower = [p({ id: 'a', name: 'poster miku', type: 'poster' }), p({ id: 'b', name: 'Poster miku', type: 'Poster' })];
+  assert.deepEqual(moveBlocked(lower, 'Poster', GENERAL, true), ['miku']);
+  // Both carry the prefix (in any case), so a rename to Print would make both "Print Miku": refused too.
+  assert.deepEqual(moveBlocked(pair, 'Poster', 'Print'), ['Print Miku']);
+  // Two identical exact names (older data) are not a new clash.
+  assert.deepEqual(moveBlocked([pair[0], { ...pair[0], id: 'c' }], 'Poster', 'POSTER'), []);
+});
+
+test('rename: a legacy type in another case still swaps the prefix', () => {
+  assert.deepEqual(renameCategory([p({ name: 'Poster Miku', type: 'poster' })], 'Poster', 'Print').map((x) => [x.name, x.type]), [['Print Miku', 'Print']]);
+});
