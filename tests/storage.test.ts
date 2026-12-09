@@ -259,16 +259,50 @@ test('a backup of any state reads back: empty, products only, live sales only, f
   }
 });
 
-test('bundles are checked in a backup and imported only for types without one', () => {
+test('bundles are checked in a backup and imported only with a category that is not here', () => {
   const file = (data: object) => parseBackup(JSON.stringify({ app: 'CNTR', format: 1, data }));
   const good = { type: 'Poster', size: 3, price: 90000 };
   for (const bad of [{ ...good, size: 1 }, { ...good, price: 0 }, { size: 3, price: 1 }]) assert.equal(file({ cntrStockBundles: [bad] }).ok, false);
   assert.equal(file({ cntrSales: [{ product: 'A', price: 1, cost: 0, payment: 'Cash', timestamp: '2026-12-08T00:00:00Z', bundleId: 5 }] }).ok, false);
   assert.equal(file({ cntrStockBundles: [good] }).ok, true);
 
-  const stored = new Map([['cntrStockBundles', JSON.stringify([good])]]);
-  const incoming = new Map([['cntrStockBundles', JSON.stringify([{ ...good, price: 1 }, { type: 'Print', size: 2, price: 5 }])]]);
+  const item = (name: string, type: string) => ({ name, type, price: 1, cost: 0, color: '#000000', stock: 1 });
+  const stored = new Map([['cntrCategories', JSON.stringify([{ name: 'Poster', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 90000 } }])]]);
+  const incoming = new Map([
+    ['cntrStockProducts', JSON.stringify([item('Poster Rin', 'Poster'), item('Print Rin', 'Print')])],
+    ['cntrStockBundles', JSON.stringify([{ ...good, price: 1 }, { type: 'Print', size: 2, price: 5 }])],
+  ]);
   const result = importProducts(stored, incoming, () => 'n');
-  assert.deepEqual([result.added, result.bundles], [0, 1]);
-  assert.deepEqual(JSON.parse(result.changes.get('cntrStockBundles')!), [good, { type: 'Print', size: 2, price: 5 }]);
+  assert.deepEqual([result.added, result.categories], [2, 1]);
+  assert.deepEqual(JSON.parse(result.changes.get('cntrCategories')!).map((c: { bundle?: object }) => c.bundle), [{ size: 3, price: 90000 }, { size: 2, price: 5 }]);
+});
+
+const backupOf = (data: object) => parseBackup(JSON.stringify({ app: 'CNTR', format: 1, data }));
+
+test('categories are checked in a backup; an old backup without them still restores', () => {
+  const poster = { name: 'Poster', counting: 'stock', pricing: 'product' };
+  assert.equal(backupOf({ cntrCategories: [poster, { ...poster, name: 'poster' }] }).ok, false);
+  assert.equal(backupOf({ cntrCategories: [{ ...poster, counting: 'x' }] }).ok, false);
+  assert.equal(backupOf({ cntrCategories: {} }).ok, false);
+  const good = backupOf({ cntrCategories: [poster, { name: 'Mug', counting: 'simple', pricing: 'category', price: 5000 }, { name: 'Print', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 9 } }] });
+  assert.ok(good.ok && good.values.has('cntrCategories'));
+  const old = backupOf({ cntrProducts: JSON.parse(PRODUCTS), cntrStockProducts: [{ name: 'Poster Rin', type: 'Poster', price: 1, cost: 0, color: '#000000', stock: 3 }], cntrStockBundles: [{ type: 'Poster', size: 3, price: 9 }] });
+  assert.ok(old.ok && old.values.has('cntrStockProducts') && !old.values.has('cntrCategories'));
+});
+
+test('import follows the stored category: a Simple one drops stock and stays; a missing one is created from the file', () => {
+  const rin = { id: 'r', name: 'Poster Rin', type: 'Poster', price: 35000, cost: 0, color: '#000000', stock: 3 };
+  const file = new Map([['cntrStockProducts', JSON.stringify([rin])], ['cntrStockProductHistory', JSON.stringify([rin])]]);
+  const simplePoster = { name: 'Poster', counting: 'simple', pricing: 'product' };
+  const stored = new Map([['cntrCategories', JSON.stringify([simplePoster])], ['cntrProducts', '[]'], ['cntrProductHistory', '[]']]);
+  const into = importProducts(stored, file, () => 'n');
+  assert.deepEqual([into.added, into.categories], [1, 0]);
+  const added = JSON.parse(into.changes.get('cntrProducts')!);
+  assert.deepEqual(added.map((x: { name: string; stock?: number }) => [x.name, x.stock]), [['Poster Rin', undefined]]);
+  assert.deepEqual(JSON.parse(into.changes.get('cntrCategories') ?? '[]'), [simplePoster]);
+
+  const fresh = importProducts(new Map([['cntrCategories', '[]']]), file, () => 'n');
+  assert.deepEqual([fresh.added, fresh.categories], [1, 1]);
+  assert.deepEqual(JSON.parse(fresh.changes.get('cntrCategories')!), [{ name: 'Poster', counting: 'stock', pricing: 'product' }]);
+  assert.equal(JSON.parse(fresh.changes.get('cntrProductHistory')!)[0].stock, 3);
 });

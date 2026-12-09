@@ -55,20 +55,19 @@ test('backup keeps the stock list and refuses a bad stock number', () => {
   assert.equal(parseBackup(file('4')).ok, false);
 });
 
-test('import adds only new names, per mode, and never reuses an id', () => {
+test('import adds only new names into the one list and never reuses an id', () => {
   const json = (list: Product[]) => JSON.stringify(list);
   const mine = product({ id: '1', name: 'Mug', price: 5 });
-  const stored = new Map([['cntrProducts', json([mine])], ['cntrProductHistory', json([mine])]]);
+  const stored = new Map([['cntrProducts', json([mine])], ['cntrProductHistory', json([mine])], ['cntrCategories', JSON.stringify([{ name: 'General', counting: 'simple', pricing: 'product' }])]]);
   const file = new Map([
     ['cntrProducts', json([product({ id: '9', name: 'mug', price: 99 }), product({ id: '1', name: 'Pin' })])],
     ['cntrProductHistory', json([product({ id: '2', name: 'Old' })])],
     ['cntrStockProductHistory', json([product({ id: '3', name: 'Poster Miku', type: 'Poster', stock: 2 })])],
   ]);
-  const { changes, added } = importProducts(stored, file, () => 'new');
+  const { changes, added, categories } = importProducts(stored, file, () => 'new');
   const read = (key: string) => JSON.parse(changes.get(key)!) as Product[];
-  assert.equal(added, 3);
+  assert.deepEqual([added, categories], [3, 1]);
   assert.deepEqual(read('cntrProducts').map((p) => [p.name, p.price, p.id]), [['Mug', 5, '1'], ['Pin', 1, 'new']]);
-  assert.deepEqual(read('cntrProductHistory').map((p) => p.name), ['Mug', 'Pin', 'Old']);
-  assert.deepEqual(read('cntrStockProducts'), []);
-  assert.equal(read('cntrStockProductHistory')[0].stock, 2);
+  assert.deepEqual(read('cntrProductHistory').map((p) => [p.name, p.stock]), [['Mug', undefined], ['Pin', undefined], ['Old', undefined], ['Poster Miku', 2]]);
+  assert.equal(changes.has('cntrStockProducts'), false);
 });

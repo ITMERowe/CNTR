@@ -373,7 +373,7 @@ function fakeNative() {
   const stuck = await playTour(page, 'sell-qris'); // one practice sale; Quit is hidden on the last step
   await page.waitForTimeout(500);
   check('B29 the tour runs on the phone', !stuck, stuck ?? '');
-  const autoDuring = await page.evaluate(() => JSON.parse(sessionStorage.__files ?? '[]').filter((f) => f.path.startsWith('CNTR/auto/')).length);
+  const autoDuring = await page.evaluate(() => JSON.parse(sessionStorage.__files ?? '[]').filter((f) => f.path.startsWith('CNTR/auto/') && !f.path.endsWith('-categories.json')).length);
   check('B26 the tour writes no automatic backup', autoDuring === 0, `${autoDuring} files`);
   await page.click('#tourQuitBtn');
   await page.waitForLoadState('load'); await page.waitForTimeout(1200);

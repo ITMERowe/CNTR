@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyCategoryPrice, categoryOf, GENERAL, isStock, migrateToCategories, moveBlocked, renameCategory, repairCategories, withCategory } from '../src/categories.ts';
+import { updatedValues } from '../src/migrate.ts';
 import type { Category, Product } from '../src/types.ts';
 
 const p = (over: Partial<Product>): Product => ({ id: over.name, price: 1, cost: 0, color: '#000000', name: 'x', ...over });
@@ -76,4 +77,24 @@ test('update: a stock product typed General does not turn the Simple General cat
   assert.equal(out.products[1].type, 'General (stock)');
   const alone = migrateToCategories({ ...empty, stockProducts: [p({ name: 'General Pin', type: 'General', stock: 1 })] });
   assert.deepEqual(alone.categories.map((c) => c.name), [GENERAL]);
+});
+
+test('stored update: an old-format map gets the three new keys; sales untouched; nothing when categories exist', () => {
+  const sales = JSON.stringify([{ product: 'Mug', price: 1, cost: 0, payment: 'Cash', timestamp: '2026-12-01T00:00:00Z' }]);
+  const stored = new Map([
+    ['cntrProducts', JSON.stringify([p({ name: 'Mug', price: 20000 })])],
+    ['cntrStockProducts', JSON.stringify([p({ name: 'Poster Rin', type: 'Poster', price: 35000, stock: 3 })])],
+    ['cntrStockBundles', JSON.stringify([{ type: 'Poster', size: 3, price: 90000 }])],
+    ['cntrSales', sales],
+  ]);
+  const out = updatedValues(stored)!;
+  assert.deepEqual([...out.keys()].sort(), ['cntrCategories', 'cntrProductHistory', 'cntrProducts']);
+  assert.deepEqual(JSON.parse(out.get('cntrCategories')!), [
+    { name: 'Poster', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 90000 } },
+    { name: GENERAL, counting: 'simple', pricing: 'product' },
+  ]);
+  assert.deepEqual(JSON.parse(out.get('cntrProducts')!).map((x: Product) => [x.name, x.price, x.stock]), [['Mug', 20000, undefined], ['Poster Rin', 35000, 3]]);
+  assert.equal(stored.get('cntrSales'), sales);
+  assert.equal(updatedValues(new Map([...stored, ['cntrCategories', '[]']])), null);
+  assert.equal(updatedValues(new Map([['cntrSales', sales]])), null);
 });

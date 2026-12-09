@@ -1,8 +1,9 @@
 // Backup files: build, validate and turn into CSV. Type-only imports, so Node can test it directly.
-import { bundleFor, isBundle } from './bundle.ts';
+import { isBundle } from './bundle.ts';
+import { GENERAL, repairCategories } from './categories.ts';
 import { splitDays, withLinkedCosts } from './events.ts';
-import { DATA_KEYS } from './migrate.ts'; // explicit extension so `node --test` can load it
-import type { Bundle, EventCost, Product, SaleRecord } from './types.ts';
+import { categoryUpdate, DATA_KEYS } from './migrate.ts'; // explicit extension so `node --test` can load it
+import type { Category, EventCost, Product, SaleRecord } from './types.ts';
 import { t } from './i18n.ts';
 
 export const BACKUP_APP = 'CNTR';
@@ -66,6 +67,23 @@ function checkBundle(item: unknown) {
   return isObject(item) && isName(item.type) && isNumber(item.size) && isNumber(item.price) && isBundle(item.size as number, item.price as number);
 }
 
+function checkCategory(item: unknown) {
+  const bundle = isObject(item) ? item.bundle : undefined;
+  const bundleOk = bundle === undefined || (isObject(bundle) && isNumber(bundle.size) && isNumber(bundle.price) && isBundle(bundle.size as number, bundle.price as number));
+  return isObject(item) && isName(item.name) && (item.counting === 'simple' || item.counting === 'stock') && (item.pricing === 'category' || item.pricing === 'product') && (item.price === undefined || isNumber(item.price)) && bundleOk;
+}
+
+// shortcut: the label is English only (no i18n key yet); add one when the Category screen brings its copy (Task 4).
+const CATEGORIES_LABEL = 'Categories';
+
+function checkCategories(value: unknown): string | null {
+  const problem = checkList(value, checkCategory, CATEGORIES_LABEL);
+  if (problem) return problem;
+  const names = (value as Category[]).map((category) => category.name.toLowerCase());
+  const repeat = names.findIndex((name, i) => names.indexOf(name) !== i);
+  return repeat >= 0 ? t('backup.badItem', { label: CATEGORIES_LABEL, n: repeat + 1 }) : null;
+}
+
 function checkCost(item: unknown) {
   // `productIds` is optional (older backups have none): the ids of the products the expense pays for.
   const ids = isObject(item) ? item.productIds : undefined;
@@ -98,6 +116,7 @@ function checkEvent(event: unknown, index: number): string | null {
 const CHECKS: Record<string, (value: unknown) => string | null> = {
   cntrProducts: (value) => checkList(value, checkProduct, t('products')),
   cntrProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
+  cntrCategories: checkCategories,
   cntrStockProducts: (value) => checkList(value, checkProduct, t('products')),
   cntrStockProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
   cntrStockBundles: (value) => checkList(value, checkBundle, t('bundle.title')),
@@ -168,48 +187,56 @@ export function salesCsv(backup: BackupFile): string {
   return '﻿' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
-/** The product lists of each mode: what is on the counter, and every product. */
-const PRODUCT_LISTS = [['cntrProducts', 'cntrProductHistory'], ['cntrStockProducts', 'cntrStockProductHistory']] as const;
-
 /**
- * Adds a backup's products to the ones already here, each mode into its own lists. A name already here (any case) is
- * kept as it is. Returns the changed stored values and how many products are new.
+ * Adds a backup's products to the ones already here. A name already here (any case) is kept as it is. A product whose
+ * category is missing brings it (from the file, else Simple); an existing category keeps its settings, and a Simple one
+ * drops the stock number. An old backup is first moved to categories the way the update does it. Returns the changed
+ * stored values, how many products are new, and how many categories are new.
  */
 export function importProducts(stored: Map<string, string>, file: Map<string, string>, newId: () => string) {
-  const list = (from: Map<string, string>, key: string): Product[] => {
+  const list = <T>(from: Map<string, string>, key: string): T[] => {
     const value: unknown = JSON.parse(from.get(key) ?? '[]');
-    return Array.isArray(value) ? (value as Product[]) : [];
+    return Array.isArray(value) ? (value as T[]) : [];
   };
   const lower = (text?: string) => (text ?? '').toLowerCase();
-  const changes = new Map<string, string>();
+  // An old file (two lists per mode) becomes one list plus categories; a new one already is.
+  const moved = categoryUpdate(file)?.values ?? file;
+  const fileActive = list<Product>(moved, 'cntrProducts');
+  const fileHistory = list<Product>(moved, 'cntrProductHistory');
+  const fileCategories = repairCategories(list<Category>(moved, 'cntrCategories'), [...fileActive, ...fileHistory]);
+  const active = list<Product>(stored, 'cntrProducts');
+  const history = list<Product>(stored, 'cntrProductHistory');
+  const categories = repairCategories(list<Category>(stored, 'cntrCategories'), history);
+  const storedCount = categories.length;
+  const names = new Set([...active, ...history].map((product) => lower(product.name)));
+  const ids = new Set([...active, ...history].map((product) => product.id));
+  const onCounter = new Set(fileActive.map((product) => lower(product.name)));
+  const categoryFor = (name: string) => categories.find((category) => lower(category.name) === lower(name));
   let added = 0;
-  for (const [activeKey, historyKey] of PRODUCT_LISTS) {
-    const active = list(stored, activeKey);
-    const history = list(stored, historyKey);
-    const names = new Set([...active, ...history].map((product) => lower(product.name)));
-    const ids = new Set([...active, ...history].map((product) => product.id));
-    const onCounter = new Set(list(file, activeKey).map((product) => lower(product.name)));
-    const before = added;
-    for (const incoming of [...list(file, activeKey), ...list(file, historyKey)]) {
-      if (names.has(lower(incoming.name))) continue;
-      names.add(lower(incoming.name));
-      // A group shares one colour and payments: a variant joining a group that is here takes them.
-      const mate = history.find((product) => incoming.group && lower(product.group) === lower(incoming.group) && lower(product.type) === lower(incoming.type));
-      const product = { ...incoming, ...(mate && { color: mate.color, payments: mate.payments }) };
-      if (!product.id || ids.has(product.id)) product.id = newId();
-      ids.add(product.id);
-      history.push(product);
-      if (onCounter.has(lower(product.name))) active.push({ ...product });
-      added++;
+  for (const incoming of [...fileActive, ...fileHistory]) {
+    if (names.has(lower(incoming.name))) continue;
+    names.add(lower(incoming.name));
+    const type = incoming.type || GENERAL;
+    let category = categoryFor(type);
+    if (!category) {
+      category = { ...(fileCategories.find((item) => lower(item.name) === lower(type)) as Category) };
+      categories.push(category);
     }
-    if (added > before) {
-      changes.set(activeKey, JSON.stringify(active));
-      changes.set(historyKey, JSON.stringify(history));
-    }
+    // A group shares one colour and payments: a variant joining a group that is here takes them.
+    const mate = history.find((product) => incoming.group && lower(product.group) === lower(incoming.group) && lower(product.type) === lower(incoming.type));
+    const product: Product = { ...incoming, ...(mate && { color: mate.color, payments: mate.payments }) };
+    if (category.counting === 'simple') delete product.stock;
+    if (!product.id || ids.has(product.id)) product.id = newId();
+    ids.add(product.id);
+    history.push(product);
+    if (onCounter.has(lower(product.name))) active.push({ ...product });
+    added++;
   }
-  // Bundles: only for types that have none here.
-  const bundles = list(stored, 'cntrStockBundles') as unknown as Bundle[];
-  const fresh = (list(file, 'cntrStockBundles') as unknown as Bundle[]).filter((bundle) => !bundleFor(bundles, bundle.type));
-  if (fresh.length) changes.set('cntrStockBundles', JSON.stringify([...bundles, ...fresh]));
-  return { changes, added, bundles: fresh.length };
+  const changes = new Map<string, string>();
+  if (added) {
+    changes.set('cntrProducts', JSON.stringify(active));
+    changes.set('cntrProductHistory', JSON.stringify(history));
+  }
+  if (added || categories.length > storedCount) changes.set('cntrCategories', JSON.stringify(categories));
+  return { changes, added, categories: categories.length - storedCount };
 }

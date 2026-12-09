@@ -1,11 +1,12 @@
-// One-time copy of the old localStorage data into the database. Type-only imports, so Node can test it directly.
+// One-time copy of the old localStorage data into the database, and the one-time move to categories. Node can test it directly.
+import { migrateToCategories } from './categories.ts';
 import type { KvStore } from './kv';
 
 /**
  * Every key the app's data lives under. Old saved reports (`cntrSavedReports`, `cntrImportedEventReport`) were
  * dropped when events replaced them: they are no longer read, backed up or restored, but never deleted.
  */
-export const DATA_KEYS = ['cntrProducts', 'cntrProductHistory', 'cntrSales', 'cntrEventCosts', 'cntrLiveEvent', 'cntrEvents', 'cntrSettings', 'cntrStockProducts', 'cntrStockProductHistory', 'cntrStockBundles'];
+export const DATA_KEYS = ['cntrProducts', 'cntrProductHistory', 'cntrSales', 'cntrEventCosts', 'cntrLiveEvent', 'cntrEvents', 'cntrSettings', 'cntrCategories', 'cntrStockProducts', 'cntrStockProductHistory', 'cntrStockBundles'];
 /** Old saved reports: no longer read or restored; kept once in an automatic backup when events arrive (main.ts). */
 export const DROPPED_KEYS = ['cntrSavedReports', 'cntrImportedEventReport'];
 export const MIGRATED_FLAG = 'cntrMeta.migratedFromLocalStorage';
@@ -36,3 +37,28 @@ export async function migrateFromLegacy(store: KvStore, legacy: Pick<Storage, 'g
   await store.write(new Map([[MIGRATED_FLAG, new Date().toISOString()]]));
   return copies.size ? 'copied' : 'nothing-to-copy';
 }
+
+/** The category update for a stored map: the three new values and the renamed products, or null when there is nothing to do. */
+export function categoryUpdate(stored: Map<string, string>) {
+  if (stored.has('cntrCategories')) return null;
+  const read = (key: string): unknown[] | null => {
+    try {
+      const value: unknown = JSON.parse(stored.get(key) ?? '[]');
+      return Array.isArray(value) ? value : [];
+    } catch {
+      return null; // damaged: never overwrite it with a list built without it
+    }
+  };
+  const lists = ['cntrProducts', 'cntrProductHistory', 'cntrStockProducts', 'cntrStockProductHistory', 'cntrStockBundles'].map(read);
+  if (lists.some((list) => list === null) || !lists.slice(0, 4).some((list) => list!.length)) return null;
+  const [products, history, stockProducts, stockHistory, bundles] = lists as never[][];
+  const out = migrateToCategories({ products, history, stockProducts, stockHistory, bundles });
+  const values = new Map([
+    ['cntrCategories', JSON.stringify(out.categories)],
+    ['cntrProducts', JSON.stringify(out.products)],
+    ['cntrProductHistory', JSON.stringify(out.history)],
+  ]);
+  return { values, renamed: out.renamed };
+}
+
+export const updatedValues = (stored: Map<string, string>): Map<string, string> | null => categoryUpdate(stored)?.values ?? null;

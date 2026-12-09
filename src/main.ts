@@ -1192,13 +1192,13 @@ async function importFromBackup() {
     showMessage(t('import.cannot'), parsed.error);
     return;
   }
-  const { changes, added, bundles } = importProducts(storedValues(), parsed.values, generateUUID);
-  if (!added && !bundles) {
+  const { changes, added, categories } = importProducts(storedValues(), parsed.values, generateUUID);
+  if (!added && !categories) {
     showMessage(t('import.title'), t('import.nothing'));
     return;
   }
   openConfirmModal(
-    t(bundles ? 'import.bundles' : 'import.message', { products: tn('count.product', added), bundles }),
+    t('import.message', { products: tn('count.product', added) }),
     t('import.button'),
     () => {
       lockForReload(true);
@@ -1426,7 +1426,7 @@ async function start() {
     await endTutorial(); // reloads, or blocks with Try again
     return;
   }
-  if (initState() && !tutorialActive()) void backUpDroppedReports();
+  if ((await initState()) && !tutorialActive()) void backUpDroppedReports();
   applyTheme(loadSettings().theme);
   hydrateIcons();
   // The installed app's version on the phone (e.g. 0.1.42 from CI); package.json in the browser.

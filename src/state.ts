@@ -4,8 +4,9 @@ import { splitPrice, undoTarget } from './bundle';
 import { generateUUID } from './data';
 import { breakTime, defaultEventName, saleTime, snapshotProducts, splitDays, todaySales } from './events';
 import * as storage from './storage';
+import { repairCategories } from './categories';
 import { changeStock } from './stock';
-import type { EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
+import type { Category, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
 // Filled by initState() once storage has loaded.
 export const state = {
@@ -13,6 +14,8 @@ export const state = {
   products: [] as Product[],
   /** Every product ever created, including deactivated ones. */
   productHistory: [] as Product[],
+  /** Every category, in the seller's order. */
+  categories: [] as Category[],
   /** The live event's sales, all days. */
   sales: [] as SaleRecord[],
   /** The live event's expenses. */
@@ -28,7 +31,8 @@ function newLiveEvent(startedAt: string): LiveEventMeta {
 }
 
 /** Loads the state from storage; call once, after initStorage(). Returns true if the live event was just created. */
-export function initState() {
+export async function initState() {
+  await storage.runCategoryUpdate();
   state.sales = storage.loadSales();
   state.eventCosts = storage.loadEventCosts();
   state.pastEvents = storage.loadPastEvents();
@@ -42,10 +46,13 @@ export function initState() {
     storage.saveLiveEvent(state.liveEvent);
   }
   loadProductLists();
+  const stored = storage.loadCategories();
+  state.categories = repairCategories(stored, state.productHistory);
+  if (state.categories.length > stored.length) storage.saveCategories(state.categories);
   return !live;
 }
 
-/** The current mode's products; again after the mode changes. */
+/** The one product list, from storage. */
 export function loadProductLists() {
   state.products = storage.loadProducts();
   state.productHistory = storage.loadProductHistory();
@@ -56,8 +63,8 @@ export function loadProductLists() {
   }
 }
 
-/** Both modes' products, the current mode's first. */
-export const everyProduct = () => [...state.products, ...state.productHistory, ...storage.loadOtherModeProducts()];
+/** Active products, then history. */
+export const everyProduct = () => [...state.products, ...state.productHistory];
 
 /** Adds to a product's stock (negative for a sale) and saves it. */
 export function addStock(id: string | undefined, delta: number) {
@@ -247,7 +254,7 @@ export function endEvent(nextName: string): PastEvent {
     startedAt: firstSale ? firstSale.toISOString() : state.liveEvent.startedAt,
     endedAt: now,
     dayBreaks,
-    products: snapshotProducts(state.sales, [...state.productHistory, ...storage.loadOtherModeProducts()]),
+    products: snapshotProducts(state.sales, state.productHistory),
     sales: state.sales.map((sale) => ({ ...sale })),
     expenses: state.eventCosts.map((cost) => ({ ...cost })),
   };
