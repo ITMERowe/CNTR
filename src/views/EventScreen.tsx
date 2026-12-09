@@ -183,92 +183,97 @@ export function EventScreen(props: Props) {
         </p>
       )}
 
-      {allEmpty && !edit ? (
-        <Card>
-          <EmptyState
-            icon="event"
-            title={t('sales.none')}
-            text={t('event.emptyText')}
-            action={props.onGoToSell && (
-              <button class="btn btn-primary btn-block" type="button" onClick={props.onGoToSell}>
-                {t('event.goToSell')}
-              </button>
-            )}
-          />
-        </Card>
-      ) : isEmpty && !edit ? (
-        <Card>
-          <EmptyState icon="event" title={t('sales.none')} text={t('event.emptyText')} />
-        </Card>
-      ) : (
-        <>
+      {!(isEmpty && !edit) && (
+        <div class="report-totals">
           <Hero label={summary.net < 0 ? t('deficit') : t('net_profit')} value={fmt(summary.net)} tone={summary.net < 0 ? 'negative' : undefined} />
           <div class="kpi-row">
             <Kpi label={t('revenue')} value={fmt(summary.revenue)} hint={tn('count.sale', summary.count)} />
             <Kpi label={t('profit')} value={fmt(summary.productProfit)} hint={t('margin', { pct: marginPercent(summary.revenue, summary.productProfit).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })} tone={summary.productProfit < 0 ? 'is-negative' : undefined} />
             <Kpi label={t('expenses')} value={fmt(summary.expenses)} hint={tn('count.item', expenses.length)} />
           </div>
-          {!live && !edit && sales.length > 0 && (
-            <Card title={t('highlights')}>
-              <Highlights h={eventHighlights({ id: '', name, startedAt: '', endedAt: '', dayBreaks, products: linkable, sales, expenses })} />
-            </Card>
-          )}
-        </>
+        </div>
       )}
 
-      {dayBreaks.length > 0 && <DayCards days={days} live={live} />}
+      <div class="report-side">
+        {allEmpty && !edit ? (
+          <Card>
+            <EmptyState
+              icon="event"
+              title={t('sales.none')}
+              text={t('event.emptyText')}
+              action={props.onGoToSell && (
+                <button class="btn btn-primary btn-block" type="button" onClick={props.onGoToSell}>
+                  {t('event.goToSell')}
+                </button>
+              )}
+            />
+          </Card>
+        ) : isEmpty && !edit ? (
+          <Card>
+            <EmptyState icon="event" title={t('sales.none')} text={t('event.emptyText')} />
+          </Card>
+        ) : null}
 
-      {edit && <CountEditor days={days} products={products} edit={edit} />}
-
-      <Card
-        title={t('expenses')}
-        action={
-          props.onAddExpense && (
-            <button class="icon-btn icon-btn-soft" id="openAddExpenseBtn" type="button" title={t('add_expense')} aria-label={t('add_expense')} onClick={props.onAddExpense}>
-              <Icon name="plus" />
-            </button>
-          )
-        }
-      >
-        {expenses.length ? (
-          <div class="list">
-            {expenses.map((cost, index) => (
-              <div class="list-row cost-item" key={cost.id} style={{ '--i': index }}>
-                <div class="list-main">
-                  <strong class="list-title">{cost.name}</strong>
-                </div>
-                <span class="list-value">{fmt(cost.amount)}</span>
-                {props.onEditExpense && props.onDeleteExpense && (
-                  <div class="list-actions">
-                    <button class="icon-btn icon-btn-sm edit-cost" type="button" data-id={cost.id} title={t('expense.edit')} aria-label={t('edit.named', { name: cost.name })} onClick={() => props.onEditExpense!(cost.id)}>
-                      <Icon name="pencil" />
-                    </button>
-                    <button
-                      class="icon-btn icon-btn-sm icon-btn-danger hold-delete delete-cost"
-                      type="button"
-                      data-id={cost.id}
-                      title={t('hold.hint')}
-                      aria-label={t('hold.deleteNamed', { name: cost.name })}
-                      {...holdToDelete(() => props.onDeleteExpense!(cost.id, false), () => props.onDeleteExpense!(cost.id, true))}
-                    >
-                      <Icon name="trash" />
-                      <span class="hold-fill" aria-hidden="true"><Icon name="trash" /></span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p class="card-note">{props.onAddExpense ? t('expenses.none') : t('expenses.noneShort')}</p>
+        {!live && !edit && sales.length > 0 && (
+          <Card title={t('highlights')}>
+            <Highlights h={eventHighlights({ id: '', name, startedAt: '', endedAt: '', dayBreaks, products: linkable, sales, expenses })} />
+          </Card>
         )}
-      </Card>
 
-      {!edit && sales.length > 0 && (
-        <Card title={t('payment_mix')}>
-          <PaymentSplit sales={sales} />
+        {dayBreaks.length > 0 && <DayCards days={days} live={live} />}
+
+        {edit && <CountEditor days={days} products={products} edit={edit} />}
+
+        <Card
+          title={t('expenses')}
+          action={
+            props.onAddExpense && (
+              <button class="icon-btn icon-btn-soft" id="openAddExpenseBtn" type="button" title={t('add_expense')} aria-label={t('add_expense')} onClick={props.onAddExpense}>
+                <Icon name="plus" />
+              </button>
+            )
+          }
+        >
+          {expenses.length ? (
+            <div class="list">
+              {expenses.map((cost, index) => (
+                <div class="list-row cost-item" key={cost.id} style={{ '--i': index }}>
+                  <div class="list-main">
+                    <strong class="list-title">{cost.name}</strong>
+                  </div>
+                  <span class="list-value">{fmt(cost.amount)}</span>
+                  {props.onEditExpense && props.onDeleteExpense && (
+                    <div class="list-actions">
+                      <button class="icon-btn icon-btn-sm edit-cost" type="button" data-id={cost.id} title={t('expense.edit')} aria-label={t('edit.named', { name: cost.name })} onClick={() => props.onEditExpense!(cost.id)}>
+                        <Icon name="pencil" />
+                      </button>
+                      <button
+                        class="icon-btn icon-btn-sm icon-btn-danger hold-delete delete-cost"
+                        type="button"
+                        data-id={cost.id}
+                        title={t('hold.hint')}
+                        aria-label={t('hold.deleteNamed', { name: cost.name })}
+                        {...holdToDelete(() => props.onDeleteExpense!(cost.id, false), () => props.onDeleteExpense!(cost.id, true))}
+                      >
+                        <Icon name="trash" />
+                        <span class="hold-fill" aria-hidden="true"><Icon name="trash" /></span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p class="card-note">{props.onAddExpense ? t('expenses.none') : t('expenses.noneShort')}</p>
+          )}
         </Card>
-      )}
+
+        {!edit && sales.length > 0 && (
+          <Card title={t('payment_mix')}>
+            <PaymentSplit sales={sales} />
+          </Card>
+        )}
+      </div>
 
       <div class="report-products">
       {!edit && soldDays > 1 && (

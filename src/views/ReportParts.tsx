@@ -171,9 +171,12 @@ export function PaymentSplit({ sales }: { sales: SaleRecord[] }) {
   );
 }
 
+let rowIds = 0;
+
 /** One ranked row: swatch + name + revenue; then units and profit beside a bar for the revenue above it. A category row opens onto its variants. */
 function ProductRow({ item, index, share, sub }: { item: ProductTotals; index: number; share: number; sub?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [listId] = useState(() => `rank-variants-${++rowIds}`);
   const color = item.color || 'var(--text-3)';
   return (
     <div class={`product-row${sub ? ' rank-sub' : ''}`} style={{ '--i': index }}>
@@ -182,7 +185,7 @@ function ProductRow({ item, index, share, sub }: { item: ProductTotals; index: n
         <span class="rank-name">{item.name}</span>
         <span class="rank-revenue">{fmt(item.revenue)}</span>
         {item.items && (
-          <button type="button" class={`icon-btn rank-toggle${open ? ' open' : ''}`} aria-expanded={open} aria-label={`${t('report.variants')}: ${item.name}`} onClick={() => setOpen(!open)}>
+          <button type="button" class={`icon-btn rank-toggle${open ? ' open' : ''}`} aria-expanded={open} aria-controls={listId} aria-label={`${t('report.variants')}: ${item.name}`} onClick={() => setOpen(!open)}>
             <Icon name="chevron-down" />
           </button>
         )}
@@ -201,7 +204,7 @@ function ProductRow({ item, index, share, sub }: { item: ProductTotals; index: n
         </span>
       </div>
       {open && item.items && (
-        <div class="rank-variants">
+        <div class="rank-variants" id={listId}>
           {item.items.map((variant, i) => (
             <ProductRow key={variant.name} item={variant} index={i} share={item.revenue ? (variant.revenue / item.revenue) * 100 : 0} sub />
           ))}
