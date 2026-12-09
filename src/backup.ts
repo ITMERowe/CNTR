@@ -1,6 +1,6 @@
 // Backup files: build, validate and turn into CSV. Type-only imports, so Node can test it directly.
 import { isBundle } from './bundle.ts';
-import { GENERAL, repairCategories } from './categories.ts';
+import { applyCategoryPrice, GENERAL, repairCategories } from './categories.ts';
 import { splitDays, withLinkedCosts } from './events.ts';
 import { categoryUpdate, DATA_KEYS } from './migrate.ts'; // explicit extension so `node --test` can load it
 import type { Category, EventCost, Product, SaleRecord } from './types.ts';
@@ -189,8 +189,8 @@ export function salesCsv(backup: BackupFile): string {
 
 /**
  * Adds a backup's products to the ones already here. A name already here (any case) is kept as it is. A product whose
- * category is missing brings it (from the file, else Simple); an existing category keeps its settings, and a Simple one
- * drops the stock number. An old backup is first moved to categories the way the update does it. Returns the changed
+ * category is missing brings it (from the file, else Simple); an existing category keeps its settings, a Simple one
+ * drops the stock number, and a One-price one sets the price. An old backup is first moved to categories the way the update does it. Returns the changed
  * stored values, how many products are new, and how many categories are new.
  */
 export function importProducts(stored: Map<string, string>, file: Map<string, string>, newId: () => string) {
@@ -218,13 +218,16 @@ export function importProducts(stored: Map<string, string>, file: Map<string, st
     names.add(lower(incoming.name));
     const type = incoming.type || GENERAL;
     let category = categoryFor(type);
+    // A category already here sets the price when it has one price; one the import brings keeps the file's prices.
+    const here = Boolean(category);
     if (!category) {
       category = { ...(fileCategories.find((item) => lower(item.name) === lower(type)) as Category) };
       categories.push(category);
     }
     // A group shares one colour and payments: a variant joining a group that is here takes them.
     const mate = history.find((product) => incoming.group && lower(product.group) === lower(incoming.group) && lower(product.type) === lower(incoming.type));
-    const product: Product = { ...incoming, ...(mate && { color: mate.color, payments: mate.payments }) };
+    const joined: Product = { ...incoming, ...(mate && { color: mate.color, payments: mate.payments }) };
+    const product = here ? applyCategoryPrice([joined], category)[0] : joined;
     if (category.counting === 'simple') delete product.stock;
     if (!product.id || ids.has(product.id)) product.id = newId();
     ids.add(product.id);

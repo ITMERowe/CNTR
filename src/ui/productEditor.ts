@@ -95,7 +95,7 @@ export function openProductEditor(index: number, historyIndex: number | null = n
 
 /** A new product in a Stock category starts with the last group's variants, prices and costs; stock stays empty. Otherwise an empty form. */
 function copyLastGroup() {
-  const last = pickedStock() ? state.products.filter((product) => (product.type ?? '') === pickedType() && product.group).at(-1) : undefined;
+  const last = pickedStock() ? state.products.filter((product) => same(product.type ?? '', pickedType()) && product.group).at(-1) : undefined;
   el.editVariants.replaceChildren(...(last ? groupMembers(state.products, last).map((member) => variantRow({ variant: variantLabel(member), price: member.price, cost: member.cost })) : []));
   setGroupMode(Boolean(last));
 }

@@ -78,6 +78,14 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await sleep(300);
   const len = (await stored('cntrProductHistory')).find((item) => item.name === 'Keychain Len');
   check(`${at} products added later get 15000`, len?.type === 'Keychain' && len.price === 15000 && len.stock === 2, len);
+  // Opened and saved with nothing changed: id, price and stock stay.
+  await tab('productHistoryScreen');
+  await page.click('.product-edit-btn[data-name="Keychain Len"]');
+  await sleep(300);
+  await page.click('#saveProductBtn');
+  await sleep(300);
+  const again = (await stored('cntrProductHistory')).find((item) => item.name === 'Keychain Len');
+  check(`${at} an unchanged save keeps id, price and stock`, again?.id === len?.id && again.price === 15000 && again.stock === 2, again);
   await tab('productHistoryScreen');
 
   // Names: required, unique without case.

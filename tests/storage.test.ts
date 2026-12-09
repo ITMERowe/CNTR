@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildBackup, importProducts, parseBackup, salesCsv } from '../src/backup.ts';
 import type { KvStore } from '../src/kv.ts';
+import type { Product } from '../src/types.ts';
 import { MIGRATED_FLAG, migrateFromLegacy } from '../src/migrate.ts';
 
 /** In-memory store; `failWrites` makes the next n writes throw, like a full disk or a killed app. */
@@ -305,6 +306,20 @@ test('import follows the stored category: a Simple one drops stock and stays; a 
   assert.deepEqual([fresh.added, fresh.categories], [1, 1]);
   assert.deepEqual(JSON.parse(fresh.changes.get('cntrCategories')!), [{ name: 'Poster', counting: 'stock', pricing: 'product' }]);
   assert.equal(JSON.parse(fresh.changes.get('cntrProductHistory')!)[0].stock, 3);
+});
+
+test('import into a stored One-price category takes its price; a category the import brings keeps the file prices', () => {
+  const cat = { id: 'c', name: 'Sticker Cat', type: 'Sticker', price: 9000, cost: 0, color: '#000000' };
+  const len = { id: 'l', name: 'Keychain Len', type: 'Keychain', price: 25000, cost: 0, color: '#000000', stock: 2 };
+  const file = new Map([
+    ['cntrProducts', JSON.stringify([cat, len])],
+    ['cntrCategories', JSON.stringify([{ name: 'Sticker', counting: 'simple', pricing: 'product' }, { name: 'Keychain', counting: 'stock', pricing: 'category', price: 20000 }])],
+  ]);
+  const stored = new Map([['cntrCategories', JSON.stringify([{ name: 'Sticker', counting: 'simple', pricing: 'category', price: 15000 }])]]);
+  const result = importProducts(stored, file, () => 'n');
+  const prices = (key: string) => JSON.parse(result.changes.get(key)!).map((x: Product) => [x.name, x.price]);
+  assert.deepEqual(prices('cntrProducts'), [['Sticker Cat', 15000], ['Keychain Len', 25000]]);
+  assert.deepEqual(prices('cntrProductHistory'), [['Sticker Cat', 15000], ['Keychain Len', 25000]]);
 });
 
 test('import into data still waiting for the category update writes no categories (the update must still run)', () => {
