@@ -178,7 +178,14 @@ function renderBundle() {
   progress.textContent = t('bundle.progress', { count: picks.length, size: bundle.size });
   el.bundleBar.replaceChildren(
     row('bundle-bar-head', progress, button('btn btn-secondary', t('cancel'), () => setPicking(false))),
-    row('bundle-picks', ...picks.map((product, i) => button('bundle-pick', `${product.name} ×`, () => dropPick(i), t('bundle.drop', { name: product.name })))),
+    // One chip per product, so repeats don't crowd the bar; the mark never gets cut with a long name.
+    row('bundle-picks', ...[...new Set(picks)].map((product) => {
+      const count = picks.filter((item) => item === product).length;
+      const chip = button('bundle-pick', '', () => dropPick(picks.lastIndexOf(product)), t('bundle.drop', { name: product.name }));
+      const part = (className: string, text: string) => Object.assign(document.createElement('span'), { className, textContent: text });
+      chip.append(part('bundle-pick-name', product.name), part('bundle-pick-x', count > 1 ? `(${count}) ×` : '×'));
+      return chip;
+    })),
     ...(picks.length === bundle.size ? [row('bundle-pay', ...sharedPayments(picks).map((payment) => button('btn btn-primary', payment, () => payBundle(payment))))] : []),
   );
   document.body.style.setProperty('--bundle-h', `${el.bundleBar.offsetHeight}px`);

@@ -2632,6 +2632,7 @@ p {
   max-height: 88dvh;
   overflow-y: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long name never widens the sheet */
   gap: var(--s4);
   padding: var(--s2) var(--s4) calc(var(--s5) + env(safe-area-inset-bottom));
   background: var(--surface-1);
@@ -3202,6 +3203,7 @@ body.is-editing-event .content {
 
 .checklist {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s2);
 }
 
@@ -3222,6 +3224,7 @@ body.is-editing-event .content {
 /* Expense sheet: a group's box, then its variants indented under it */
 .check-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s2);
 }
 
@@ -3874,9 +3877,18 @@ body.is-editing-event .content {
 
 /* Narrow phones: money columns take the room, so 1.500.000 stays whole. */
 @media (max-width: 360px) {
+  /* The name gets its own line; price, cost and stock share the next. */
   .variants.has-stock .variant-row {
-    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 0.55fr) 44px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
     column-gap: var(--s1);
+  }
+
+  .variants.has-stock .variant-row > :first-child {
+    grid-column: 1 / 4;
+  }
+
+  .variants.has-stock .variant-row > .variant-remove {
+    grid-area: 1 / 4;
   }
 
   #productEditScreen .variants.has-stock .variant-row .input {
@@ -3897,13 +3909,17 @@ button.list-row {
 
 .bundle-list .list-title {
   flex: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Bundle: the switch under the type chips, and the pick bar over the tab bar. */
 .bundle-switch {
   margin: 0 var(--page-x, var(--s3)) var(--s3);
+  width: auto;
+  border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--surface-2);
+  background: var(--surface-1);
 }
 
 .bundle-bar {
@@ -3932,25 +3948,37 @@ button.list-row {
 
 .bundle-bar-head .btn {
   min-height: 44px;
+  border: 1px solid var(--line-strong);
 }
 
 .bundle-picks {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
-  max-height: 96px;
+  max-height: 120px; /* a third row peeks, so more picks are seen to scroll */
   overflow-y: auto;
 }
 
 .bundle-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
   max-width: 100%;
   min-height: 44px;
   padding: 0 var(--s3);
   border-radius: var(--r-pill);
   background: var(--ink-soft, var(--bg));
+}
+
+.bundle-pick-name {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.bundle-pick-x {
+  flex: none;
 }
 
 .bundle-pay {
@@ -3960,6 +3988,7 @@ button.list-row {
 
 .bundle-pay .btn {
   flex: 1;
+  white-space: nowrap;
 }
 
 body.is-picking .content {
@@ -3976,4 +4005,83 @@ body.is-picking .pay-undo {
 
 body.is-picking .pay-add:disabled {
   opacity: 0.45;
+}
+
+/* While picking, a tile shows one pick count and no payment names: the method is chosen in the bar. */
+body.is-picking :is(.pay-label, .tile-group-pays),
+body.is-picking .pay:not(:first-child) .pay-count {
+  visibility: hidden;
+}
+
+@media (min-width: 720px) {
+  .bundle-bar {
+    left: var(--rail-full);
+  }
+}
+
+/* Phone landscape: the pick bar is one row, and the revenue is never the part that shrinks. */
+@media (max-height: 500px) {
+  .bundle-bar {
+    display: flex;
+    align-items: center;
+    padding-block: var(--s2);
+  }
+
+  .bundle-bar-head {
+    flex: none;
+    gap: var(--s2);
+  }
+
+  .bundle-picks {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .bundle-pick {
+    flex: none;
+    max-width: 180px;
+  }
+
+  .bundle-pay {
+    flex: none;
+  }
+
+  .hero .hero-figure {
+    flex: none;
+  }
+
+  .app:has(#salesScreen.active) .hero-meta {
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+
+/* Recent sales: with a Bundle chip the time drops to a second line instead of being cut. */
+#historyRecentSales .list-sub {
+  flex-wrap: wrap;
+}
+
+.chip-plain::before {
+  display: none;
+}
+
+@media (max-width: 360px) {
+  .rank-meta {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s1);
+  }
+}
+
+/* Exception (DESIGN.md): under 360px the two long method names drop their icon. */
+@media (max-width: 359px) {
+  :is([data-payment='Transfer'], [data-payment='E-wallet']) .pay-label .icon,
+  .pay-label:is([data-payment='Transfer'], [data-payment='E-wallet']) .icon {
+    display: none;
+  }
+
+  :is([data-payment='Transfer'], [data-payment='E-wallet']) .pay-label {
+    letter-spacing: 0;
+  }
 }
