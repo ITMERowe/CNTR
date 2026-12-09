@@ -270,6 +270,7 @@ export function EventScreen(props: Props) {
         </Card>
       )}
 
+      <div class="report-products">
       {!edit && soldDays > 1 && (
         <div class="view-switch" role="group" aria-label={t('products')} data-swap={swap} onAnimationEnd={() => setSwap(undefined)}>
           {[false, true].map((value) => (
@@ -301,6 +302,7 @@ export function EventScreen(props: Props) {
           )}
         </div>
       )}
+      </div>
 
       {live && (
         <div class="event-actions">

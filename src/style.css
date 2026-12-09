@@ -4175,3 +4175,53 @@ body.is-picking .tile-pay .pay-label {
   padding-left: var(--s3);
   border-left: 1px solid var(--line-strong);
 }
+
+/* Tablets and landscape phones: the report and list pages use the width. Their cards flow into two balanced columns;
+   the heading, totals and action rows span both. Phones keep one column. */
+@media (min-width: 720px) {
+  :is(#eventScreen, #pastEventScreen, #historyScreen, #settingsScreen, #productHistoryScreen) .page {
+    max-width: 1040px;
+  }
+
+  :is(#compareEventScreen, #aboutScreen) .page {
+    max-width: 840px;
+  }
+
+  :is(#eventCard, #pastEventCard, #historyScreen .stack, #settingsScreen .stack, #productHistoryList) {
+    display: block;
+    column-count: 2;
+    column-gap: var(--s5);
+  }
+
+  :is(#eventCard, #pastEventCard, #historyScreen .stack, #settingsScreen .stack, #productHistoryList) > * {
+    break-inside: avoid;
+    margin-bottom: var(--s3);
+  }
+
+  :is(#eventCard, #pastEventCard) > :is(.event-name-row, .event-when, .report-hero, .kpi-row, .event-actions),
+  #historyScreen .stack > .btn {
+    column-span: all;
+  }
+
+  /* A card that is mid-fold or mid-day must not split between columns. */
+  .report-products {
+    break-inside: avoid;
+  }
+
+  .category-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s5);
+  }
+}
+
+/* The Products part of a report (view switch + list), kept together; nothing in it, nothing shown (no extra gap on phones). */
+.report-products {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.report-products:empty {
+  display: none;
+}
