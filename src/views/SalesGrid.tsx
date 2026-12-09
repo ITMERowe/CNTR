@@ -49,6 +49,8 @@ interface Props {
 interface Picking {
   counts: Map<string, number>;
   onPick: (product: Product) => void;
+  /** The minus: takes one pick of the product back out. */
+  onUnpick: (product: Product) => void;
 }
 
 export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, collapsed, onToggleGroup, onAddProduct, onRestock, picking }: Props) {
@@ -160,7 +162,8 @@ const payMethods = (product: Product) => (product.price === 0 ? [FREE_PAYMENT] :
 
 /** A product's payment buttons: one per method (or one Free counter), each with its count and undo. */
 function TilePay({ product, counts, pulse, onAdd, onUndo, onRestock, picking }: { product: Product; counts: Props['counts']; pulse: TapPulse | null; onAdd: Props['onAdd']; onUndo: Props['onUndo']; onRestock: Props['onRestock']; picking?: Picking }) {
-  const payments = payMethods(product);
+  // While picking there is one button per product: the method is chosen in the bar.
+  const payments = picking ? payMethods(product).slice(0, 1) : payMethods(product);
   const out = soldOut(product);
   return (
     <div class={payments.length === 1 ? 'tile-pay tile-pay-single' : 'tile-pay'}>
@@ -199,8 +202,8 @@ function TilePay({ product, counts, pulse, onAdd, onUndo, onRestock, picking }: 
               data-payment={payment}
               data-action="minus"
               aria-label={t('sell.undoLabel', { payment, name: product.name })}
-              disabled={Boolean(picking) || count === 0}
-              onClick={() => justToggled() || onUndo(product, payment)}
+              disabled={count === 0}
+              onClick={() => justToggled() || (picking ? picking.onUnpick(product) : onUndo(product, payment))}
             >
               <Icon name="minus" />
             </button>

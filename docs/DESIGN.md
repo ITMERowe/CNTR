@@ -176,7 +176,7 @@ Motion explains what changed (a sale landed, a sheet came up, a tab switched); i
 
 ## Bundle
 
-Switch row under the type chips (`--surface-2`, `--r-md`). While picking, `.bundle-bar` sits over the tab bar (`--surface-2`, 44px targets); tiles keep their size, hide undo, and fade sold-out or free halves to 45%. They also hide payment names and show one pick count per product. Picks are one chip per product with a count; in phone landscape the bar is one row.
+Switch row under the type chips (`--surface-2`, `--r-md`). While picking, `.bundle-bar` sits over the tab bar (`--surface-2`, 44px targets); tiles keep their size, keep their undo (it takes one pick back out), and fade sold-out or free halves to 45%. Each product has one full-width button with its pick count and no method name. Picks are one chip per product with a count; in phone landscape the bar is one row.
 
 ## Exceptions
 
