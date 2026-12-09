@@ -118,7 +118,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await pick('General');
   await save();
   const movedMiku = await find('Miku');
-  check(`${at} moved to General: bare name, no type, no stock`, movedMiku && !('type' in movedMiku) && !('stock' in movedMiku), movedMiku);
+  check(`${at} moved to General: bare name, no type, stock number kept`, movedMiku && !('type' in movedMiku) && movedMiku.stock === 3, movedMiku);
   await page.close();
 }
 
