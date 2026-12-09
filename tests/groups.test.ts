@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildBackup, parseBackup } from '../src/backup.ts';
 import { eventSummary } from '../src/events.ts';
-import { categoryName, groupedName, groupTiles, nameTaken, planGroup, ungroup, variantLabel } from '../src/groups.ts';
+import { groupedName, groupTiles, nameTaken, planGroup, ungroup, variantLabel } from '../src/groups.ts';
 import type { Product, SaleRecord } from '../src/types.ts';
 
 test('report name is "Group Variant" unless the variant already starts with the group', () => {
@@ -97,18 +97,18 @@ test('an unchanged name passes even if older data holds it in another case; the 
   assert.ok(long.ok && long.save[0].name.length === 1000);
 });
 
-test('names in a category: a Stock category puts its name in front; a Simple category and General never do', () => {
-  assert.equal(categoryName('Poster', true, 'Miku'), 'Poster Miku');
-  assert.equal(categoryName('Poster', true, 'Poster Miku'), 'Poster Miku');
-  assert.equal(categoryName('Sticker', false, 'Miku'), 'Miku');
-  assert.equal(categoryName('', true, 'Miku'), 'Miku');
+test('names in a category: every named category puts its name in front, Simple or Stock; General never does', () => {
+  assert.equal(groupedName('Poster', 'Miku'), 'Poster Miku');
+  assert.equal(groupedName('Poster', 'Poster Miku'), 'Poster Miku');
+  assert.equal(groupedName('Sticker', 'Miku'), 'Sticker Miku');
+  assert.equal(groupedName('', 'Miku'), 'Miku');
   const plan = (type: string, stock: boolean, members: Product[] = []) => planGroup('Miku', [{ ...row('A4', 30000, members[0]?.id), stock: 2 }], { ...shared, type, stock }, members, []);
   const stock = plan('Poster', true);
   assert.ok(stock.ok);
   assert.deepEqual([stock.save[0].name, stock.save[0].type, stock.save[0].stock], ['Poster Miku A4', 'Poster', 2]);
   const simple = plan('Sticker', false);
   assert.ok(simple.ok);
-  assert.deepEqual([simple.save[0].name, simple.save[0].type, simple.save[0].stock], ['Miku A4', 'Sticker', undefined]);
+  assert.deepEqual([simple.save[0].name, simple.save[0].type, simple.save[0].stock], ['Sticker Miku A4', 'Sticker', undefined]);
   // General holds no type, even when it counts stock; a product moved out of a Stock category loses its stock number.
   const general = plan('', true);
   assert.ok(general.ok);

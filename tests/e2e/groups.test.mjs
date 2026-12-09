@@ -20,7 +20,7 @@ for (const width of [412, 1280]) {
   const tiles = () => page.evaluate(() => [...document.querySelectorAll('.tile')].map((tile) => tile.dataset.group ?? tile.dataset.product));
   const screen = () => page.evaluate(() => document.querySelector('.screen.active').id);
   const toast = () => page.textContent('#toast');
-  const rows = () => page.evaluate(() => [...document.querySelectorAll('#editVariants .variant-row')].map((row) => [...row.querySelectorAll('input')].map((i) => i.value).join('|')));
+  const rows = () => page.evaluate(() => [...document.querySelectorAll('#editVariants .variant-row')].map((row) => [...row.querySelectorAll('input')].filter((i) => !i.hidden).map((i) => i.value).join('|')));
   const fillRow = async (i, variant, price, cost = '') => {
     while ((await page.locator('#editVariants .variant-row').count()) <= i) await page.click('#addVariantBtn');
     const row = page.locator('#editVariants .variant-row').nth(i);

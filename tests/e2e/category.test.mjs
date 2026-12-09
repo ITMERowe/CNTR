@@ -195,8 +195,8 @@ await page.click('#saveCategoryBtn');
 await sleep(300);
 check('fresh install: category stored', await page.evaluate(() => JSON.parse(localStorage.cntrCategories || '[]').some((item) => item.name === 'Poster')));
 
-// The only category with products: nowhere to move them.
-await page.evaluate((list) => { localStorage.clear(); localStorage.cntrSettings = JSON.stringify({ stockMode: true, language: 'en', currency: 'IDR' }); localStorage.cntrStockProducts = localStorage.cntrStockProductHistory = list; localStorage['cntrMeta.tutorialDone'] = '1'; }, JSON.stringify([STOCK[0]]));
+// Every other category blocked (General, which always exists, already has a Miku): nowhere to move them.
+await page.evaluate(([list, simple]) => { localStorage.clear(); localStorage.cntrSettings = JSON.stringify({ stockMode: true, language: 'en', currency: 'IDR' }); localStorage.cntrStockProducts = localStorage.cntrStockProductHistory = list; localStorage.cntrProducts = localStorage.cntrProductHistory = simple; localStorage['cntrMeta.tutorialDone'] = '1'; }, [JSON.stringify([STOCK[0]]), JSON.stringify([product('m', 'Miku', undefined, 5000)])]);
 await page.reload();
 await sleep(900);
 await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');

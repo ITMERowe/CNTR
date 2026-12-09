@@ -26,7 +26,7 @@ src/
   types.ts             Shared types
   ui/
     dom.ts             Element refs, toast, confirm dialog, scroll lock, openScreen()
-    productEditor.ts   Add / edit / remove product screen (colour field = live tile preview); Category chips decide Price/Stock fields and the name prefix (`categoryName` in groups.ts); Group switch = a whole group with its variant rows
+    productEditor.ts   Add / edit / remove product screen (colour field = live tile preview); Category chips decide the Price/Stock fields and the "<type> " name prefix (every category but General); Group switch = a whole group with its variant rows
     categoryEditor.ts  Category screen (name, counting, pricing, bundle; save, delete with a move sheet); the Products tab's category rows read `allCategories()`
     colorPicker.ts     HSV colour picker
     icons.ts           Bundled Lucide SVG icons; hydrateIcons() fills <i data-icon> in index.html
@@ -51,7 +51,7 @@ Dependencies point one way: `views/` and `ui/` read `state.ts`; `state.ts` never
 |---|---|
 | `Product` | `name`, `price`, `cost`, `color`, `payments` (1–2 of `PAYMENT_METHODS` in `src/payments.ts`; missing on older data = Cash + QRIS). Optional `group`: products sharing it are one Sell tile (one row per variant) and share the group's colour and payments; the name is the full "Group Variant" and reports ignore the group. Products have an `id`; new sales store it as `productId`, and older sales (before ids) match by name, so names stay unique (case-insensitive). |
 | `SaleRecord` | One sell tap: product name and `productId`, price and cost *at the time*, payment (one of `PAYMENT_METHODS`, or `Free` for price 0), timestamp, and `bundleId` on bundle sales (`price` is then the item's part). |
-| `Category` | `{ name, counting: 'simple' \| 'stock', pricing: 'category' \| 'product', price?, bundle?: { size, price } }`. A product's `type` names its category (none = `General`); names are unique without case. `stock` exists only on products of Stock categories. Rules in `categories.ts`. |
+| `Category` | `{ name, counting: 'simple' \| 'stock', pricing: 'category' \| 'product', price?, bundle?: { size, price } }`. A product's `type` names its category (none = `General`, which always exists: `loadedCategories` adds it in memory, and saves it only when `cntrCategories` is already stored); names are unique without case. `stock` exists only on products of Stock categories. Rules in `categories.ts`. |
 | `Bundle` | Old Stock mode: `{ type, size, price }`, one per type; categories hold bundles after the update. |
 | `EventCost` | An event expense: `id`, `name`, `amount`, optional `productIds` (the products it pays for: in that event their per-item cost counts as 0, see `withLinkedCosts()`). |
 | `LiveEventMeta` | The live event's `id`, `name` (null = default "Event <date>"), `startedAt` and `dayBreaks` (times End day was pressed). Its sales and expenses are the live `cntrSales` / `cntrEventCosts`. |

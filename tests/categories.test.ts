@@ -117,6 +117,16 @@ test('a damaged old list: no update, and the repaired categories are kept in mem
   assert.equal(loadedCategories(new Map([['cntrCategories', JSON.stringify([{ name: GENERAL, counting: 'simple', pricing: 'product' }])]]), [p({ name: 'Mug' })]).save, false);
 });
 
+test('fresh data gets General: in memory only while nothing is stored, saved once categories are stored', () => {
+  const general = { name: GENERAL, counting: 'simple', pricing: 'product' };
+  const fresh = loadedCategories(new Map(), []);
+  assert.deepEqual(fresh.categories, [general]);
+  assert.equal(fresh.save, false);
+  const stored = loadedCategories(new Map([['cntrCategories', JSON.stringify([{ name: 'Poster', counting: 'stock', pricing: 'product' }])]]), []);
+  assert.deepEqual(stored.categories.map((category) => category.name), ['Poster', GENERAL]);
+  assert.equal(stored.save, true);
+});
+
 test('saving a category: a rename carries its products, then one price covers them; a move does the same', () => {
   const list = [p({ name: 'Poster Miku', type: 'Poster', price: 30000, stock: 2 }), p({ name: 'Badge Rin', type: 'Badge', price: 20000 }), p({ name: 'Mug', price: 9000 })];
   const print: Category = { name: 'Print', counting: 'stock', pricing: 'category', price: 35000 };

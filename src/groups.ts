@@ -19,10 +19,7 @@ export function variantLabel(product: Product) {
   return product.group && rest.startsWith(`${product.group} `) ? rest.slice(product.group.length + 1) : rest;
 }
 
-/** A product's real name in its category: "<type> <name>" in a typed Stock category only; Simple categories and General add nothing. */
-export const categoryName = (type: string, stock: boolean, name: string) => (stock && type ? groupedName(type, name) : name);
-
-/** The name without the type a Stock category puts in front. */
+/** The name without the type its category puts in front (every category but General, whose type is empty). */
 export const shortName = (product: Product) => (product.type && product.name.startsWith(`${product.type} `) ? product.name.slice(product.type.length + 1) : product.name);
 
 /** A group's identity: its name, within its type in Stock mode. '' for an ungrouped product. */
@@ -60,7 +57,7 @@ export interface VariantRow {
 }
 
 const filled = (rows: VariantRow[]) => rows.filter((row) => row.id || row.variant.trim() || row.price || row.cost || row.stock);
-const realName = (group: string, row: VariantRow, type = '', stock = false) => categoryName(type, stock, groupedName(group, row.variant.trim())).slice(0, MAX_NAME);
+const realName = (group: string, row: VariantRow, type = '') => groupedName(type, groupedName(group, row.variant.trim())).slice(0, MAX_NAME);
 
 export type GroupPlan = { ok: true; save: Product[]; remove: Product[] } | { ok: false; error: 'groupName' | 'noVariant' | 'twice' | 'nameTaken' | 'groupTaken'; name?: string };
 
@@ -77,7 +74,7 @@ export function planGroup(groupName: string, rows: VariantRow[], shared: { color
   if (others.some((product) => groupKey(product) === key)) return { ok: false, error: 'groupTaken', name: group };
   const save: Product[] = [];
   for (const row of kept) {
-    const name = realName(group, row, shared.type, shared.stock);
+    const name = realName(group, row, shared.type);
     if (save.some((product) => same(product.name, name))) return { ok: false, error: 'twice', name };
     const before = members.find((product) => product.id === row.id);
     // Only a changed name is checked: older data may hold names differing only in case, and those must stay editable.

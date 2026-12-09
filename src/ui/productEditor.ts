@@ -10,7 +10,7 @@ import { activeScreenId, el, openConfirmModal, openScreen, showToast, wireHold }
 import { createIconElement } from './icons';
 import { t } from '../i18n';
 import { MAX_NAME } from '../backup';
-import { categoryName, groupedName, groupMembers, planGroup, shortName, ungroup, variantLabel, type VariantRow } from '../groups';
+import { groupedName, groupMembers, planGroup, shortName, ungroup, variantLabel, type VariantRow } from '../groups';
 import { GENERAL } from '../categories';
 import { soldOut, stockView } from '../stock';
 import type { Product } from '../types';
@@ -120,12 +120,12 @@ function showCells(row: Element) {
   stock.hidden = !pickedStock();
 }
 
-/** One chip per category; with none, a button that adds one. */
+/** One chip per category; with none (General is always loaded, so only damaged state), a button that adds one. */
 function renderCategoryOptions() {
   const categories = allCategories();
   if (!categories.length) {
     const add = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-secondary', textContent: t('category.add') });
-    add.addEventListener('click', () => openCategoryEditor(null));
+    add.addEventListener('click', () => guardProductEditor(() => openCategoryEditor(null)));
     el.typeOptions.replaceChildren(add);
     return;
   }
@@ -373,7 +373,7 @@ function saveEditedProduct() {
     return;
   }
   const typed = el.editName.value.trim() || t('product.defaultName', { n: state.products.length + 1 });
-  const name = categoryName(type, stock, typed).slice(0, MAX_NAME);
+  const name = groupedName(type, typed).slice(0, MAX_NAME);
   // `undefined` (not left out) so a product moved to General or a Simple category drops them; JSON drops it.
   const stockFields = { type: type || undefined, stock: stock ? count(el.editStock.value) : undefined };
   const price = onePrice() ?? (parseCurrencyInput(el.editPrice.value, currency()) || 0);

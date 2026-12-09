@@ -82,8 +82,8 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await pick('Sticker');
   await page.fill('#editName', 'Cat');
   await save();
-  const cat = await find('Cat');
-  check(`${at} one-price product saved at the category price, no prefix, no stock`, cat?.type === 'Sticker' && cat.price === 15000 && !('stock' in cat), cat);
+  const cat = await find('Sticker Cat');
+  check(`${at} one-price product saved at the category price, prefixed, no stock`, cat?.type === 'Sticker' && cat.price === 15000 && !('stock' in cat), cat);
   await add();
   await pick('Sticker');
   if (!(await page.isChecked('#editGroupToggle'))) await page.click('label[for="editGroupToggle"]');
@@ -96,7 +96,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} one-price rows fit`, (await overflow()) === 0);
   if (process.env.CNTR_SHOTS) await page.screenshot({ path: `${process.env.CNTR_SHOTS}/editor-oneprice-${width}.png` });
   await save();
-  const a6 = await find('Holo A6');
+  const a6 = await find('Sticker Holo A6');
   check(`${at} one-price variant saved at the category price`, a6?.price === 15000 && a6.cost === 2000 && a6.type === 'Sticker' && !('stock' in a6), a6);
 
   // Stock category, single product: Stock is required as before (empty is 0, sold out).
@@ -122,7 +122,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await page.close();
 }
 
-// No categories at all: the picker offers Add category, and Save asks for a category first.
+// A fresh install: General exists, is picked, and a product saves at once (nothing stored yet).
 {
   const page = await browser.newPage({ viewport: { width: 320, height: 700 } });
   page.on('pageerror', (error) => errors.push(error.message));
@@ -132,15 +132,14 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await sleep(900);
   await page.click('#openProductEdit');
   await sleep(200);
-  const button = page.locator('#typeOptions button');
-  check('no categories: the picker shows Add category', (await button.count()) === 1 && (await button.textContent()).trim() === 'Add category');
+  const chips = await page.locator('#typeOptions .type-chip[aria-pressed="true"]').allTextContents();
+  check('fresh install: General is there and picked', chips.join() === 'General', chips);
   await page.fill('#editName', 'Mug');
+  await page.fill('#editPrice', '40000');
   await page.click('#saveProductBtn');
   await sleep(300);
-  check('no categories: Save writes nothing', (await page.evaluate(() => localStorage.getItem('cntrProducts'))) === null && (await page.evaluate(() => document.querySelector('.screen.active').id)) === 'productEditScreen');
-  await button.click();
-  await sleep(300);
-  check('no categories: Add category opens the Category screen', (await page.evaluate(() => document.querySelector('.screen.active').id)) === 'categoryEditScreen');
+  const mug = await page.evaluate(() => JSON.parse(localStorage.getItem('cntrProducts') ?? '[]')[0]);
+  check('fresh install: the first product saves in General', mug?.name === 'Mug' && !('type' in mug), mug);
   await page.close();
 }
 
