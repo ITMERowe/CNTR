@@ -70,7 +70,7 @@ function checkBundle(item: unknown) {
 function checkCategory(item: unknown) {
   const bundle = isObject(item) ? item.bundle : undefined;
   const bundleOk = bundle === undefined || (isObject(bundle) && isNumber(bundle.size) && isNumber(bundle.price) && isBundle(bundle.size as number, bundle.price as number));
-  return isObject(item) && isName(item.name) && (item.counting === 'simple' || item.counting === 'stock') && (item.pricing === 'category' || item.pricing === 'product') && (item.price === undefined || isNumber(item.price)) && bundleOk;
+  return isObject(item) && isName(item.name) && (item.counting === 'simple' || item.counting === 'stock') && (item.pricing === 'category' || item.pricing === 'product') && (item.price === undefined || isNumber(item.price)) && (item.cost === undefined || isNumber(item.cost)) && (item.default === undefined || item.default === true) && bundleOk;
 }
 
 // shortcut: the label is English only (no i18n key yet); add one when the Category screen brings its copy (Task 4).

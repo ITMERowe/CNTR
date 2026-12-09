@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 import { fmt, splitFigure } from '../formatters';
 import { FREE_PAYMENT, paymentClass, paymentsInUse } from '../payments';
 import { roundedShares, type ProductTotals } from '../reports';
@@ -170,36 +171,54 @@ export function PaymentSplit({ sales }: { sales: SaleRecord[] }) {
   );
 }
 
-/** Ranked product rows, two lines each: swatch + name + revenue; then units and profit beside a bar for the revenue above it. */
+/** One ranked row: swatch + name + revenue; then units and profit beside a bar for the revenue above it. A category row opens onto its variants. */
+function ProductRow({ item, index, share, sub }: { item: ProductTotals; index: number; share: number; sub?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const color = item.color || 'var(--text-3)';
+  return (
+    <div class={`product-row${sub ? ' rank-sub' : ''}`} style={{ '--i': index }}>
+      <div class="rank-main">
+        <span class="swatch" style={{ background: color }} aria-hidden="true" />
+        <span class="rank-name">{item.name}</span>
+        <span class="rank-revenue">{fmt(item.revenue)}</span>
+        {item.items && (
+          <button type="button" class={`icon-btn rank-toggle${open ? ' open' : ''}`} aria-expanded={open} aria-label={`${t('report.variants')}: ${item.name}`} onClick={() => setOpen(!open)}>
+            <Icon name="chevron-down" />
+          </button>
+        )}
+      </div>
+      <div class="rank-meta">
+        <span class="rank-count">
+          {tn('count.sale', item.count)}
+          {/* Always shown, even when it equals revenue (no item cost, e.g. paid by a linked expense): owner, 0.1.2. */}
+          <span class="rank-profit-part">
+            {' · '}
+            <span class={`rank-profit ${profitClass(item.profit)}`}>{t('profit.amount', { amount: fmt(item.profit) })}</span>
+          </span>
+        </span>
+        <span class="rank-track" aria-hidden="true">
+          <span class="rank-fill" style={{ width: `${share > 0 ? Math.max(2, share) : 0}%`, background: color }} />
+        </span>
+      </div>
+      {open && item.items && (
+        <div class="rank-variants">
+          {item.items.map((variant, i) => (
+            <ProductRow key={variant.name} item={variant} index={i} share={item.revenue ? (variant.revenue / item.revenue) * 100 : 0} sub />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Ranked product rows (a Stock category is one row with its variants inside). */
 export function ProductRows({ rows }: { rows: ProductTotals[] }) {
   const totalRevenue = rows.reduce((sum, row) => sum + row.revenue, 0);
   return (
     <div class="rank">
-      {rows.map((item, index) => {
-        const share = totalRevenue ? (item.revenue / totalRevenue) * 100 : 0;
-        return (
-          <div class="product-row" key={item.name} style={{ '--i': index }}>
-            <div class="rank-main">
-              <span class="swatch" style={{ background: item.color || 'var(--text-3)' }} aria-hidden="true" />
-              <span class="rank-name">{item.name}</span>
-              <span class="rank-revenue">{fmt(item.revenue)}</span>
-            </div>
-            <div class="rank-meta">
-              <span class="rank-count">
-                {tn('count.sale', item.count)}
-                {/* Always shown, even when it equals revenue (no item cost, e.g. paid by a linked expense): owner, 0.1.2. */}
-                <span class="rank-profit-part">
-                  {' · '}
-                  <span class={`rank-profit ${profitClass(item.profit)}`}>{t('profit.amount', { amount: fmt(item.profit) })}</span>
-                </span>
-              </span>
-              <span class="rank-track" aria-hidden="true">
-                <span class="rank-fill" style={{ width: `${share > 0 ? Math.max(2, share) : 0}%`, background: item.color || 'var(--text-3)' }} />
-              </span>
-            </div>
-          </div>
-        );
-      })}
+      {rows.map((item, index) => (
+        <ProductRow key={item.name} item={item} index={index} share={totalRevenue ? (item.revenue / totalRevenue) * 100 : 0} />
+      ))}
     </div>
   );
 }

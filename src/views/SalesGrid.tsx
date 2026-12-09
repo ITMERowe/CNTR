@@ -155,6 +155,8 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
 /** "Sold out" takes the price's place (compact tiles keep it), so selling the last one never grows the tile. */
 function Price({ product, out }: { product: Product; out: boolean }) {
   if (out) return <span class="tile-stock">{t('stock.soldOut')}</span>;
+  // A Stock category shows what is left, not the price.
+  if (product.stock !== undefined) return <span class="product-price">{t('stock.left', { count: product.stock })}</span>;
   return <span class="product-price">{product.price === 0 ? FREE_PAYMENT : fmt(product.price)}</span>;
 }
 

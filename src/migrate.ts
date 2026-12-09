@@ -1,5 +1,5 @@
 // One-time copy of the old localStorage data into the database, and the one-time move to categories. Node can test it directly.
-import { GENERAL, migrateToCategories, repairCategories } from './categories.ts';
+import { GENERAL, migrateToCategories, repairCategories, useDefaultName } from './categories.ts';
 import type { KvStore } from './kv';
 import type { Category, Product } from './types.ts';
 
@@ -97,7 +97,8 @@ export function loadedCategories(stored: Map<string, string>, products: Product[
   const list = (read ?? []) as Category[];
   // Damaged or not a list: never saved over here (storage.loadCategories keeps a copy aside and tells the seller).
   const healthy = read !== null && (raw === undefined || Array.isArray(JSON.parse(raw)));
-  // General always exists, so a fresh install can add a product at once.
+  // The default category (General unless renamed) always exists, so a fresh install can add a product at once.
+  useDefaultName(list);
   const categories = repairCategories(list, products);
   if (!categories.some((category) => category.name.toLowerCase() === GENERAL.toLowerCase())) categories.push({ name: GENERAL, counting: 'simple', pricing: 'product' });
   return { categories, save: raw !== undefined && healthy && categories.length > list.length };

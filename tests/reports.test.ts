@@ -1,8 +1,8 @@
 // Report maths. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildProductBreakdown, marginPercent, roundedShares, totals } from '../src/reports.ts';
-import type { Product, SaleRecord } from '../src/types.ts';
+import { buildProductBreakdown, buildReportRows, marginPercent, roundedShares, totals } from '../src/reports.ts';
+import type { Category, Product, SaleRecord } from '../src/types.ts';
 
 const sale = (product: string, price: number, cost: number): SaleRecord => ({ product, price, cost, payment: 'Cash', timestamp: '2026-10-25T03:00:00.000Z' });
 const poster: Product = { id: 'a', name: 'Poster', price: 50000, cost: 10000, color: '#111111' };
@@ -36,4 +36,17 @@ test('rounded shares always total 100', () => {
 test('rounded shares of nothing are all 0', () => {
   assert.deepEqual(roundedShares([0, 0]), [0, 0]);
   assert.deepEqual(roundedShares([]), []);
+});
+
+test('report rows: a Stock category is one row with its variants; its bundle sales are a separate row; Simple products stay single', () => {
+  const stock: Category = { name: 'Poster', counting: 'stock', pricing: 'product' };
+  const simple: Category = { name: 'General', counting: 'simple', pricing: 'product' };
+  const a: Product = { id: 'a', name: 'Poster Nangong 1', type: 'Poster', price: 50000, cost: 0, color: '#aa0000' };
+  const b: Product = { id: 'b', name: 'Poster Blanc 2', type: 'Poster', price: 50000, cost: 0, color: '#bb0000' };
+  const mug: Product = { id: 'm', name: 'Mug', price: 9000, cost: 4000, color: '#00aa00' };
+  const inBundle = (name: string, price: number): SaleRecord => ({ ...sale(name, price, 0), bundleId: 'x1' });
+  const sales = [sale(a.name, 50000, 0), sale(a.name, 50000, 0), sale(b.name, 50000, 0), inBundle(a.name, 40000), inBundle(b.name, 40000), sale('Mug', 9000, 4000)];
+  const rows = buildReportRows(sales, [a, b, mug], () => '', [stock, simple], (c) => `${c} bundles`);
+  assert.deepEqual(rows.map((r) => [r.name, r.count, r.revenue]), [['Poster', 3, 150000], ['Poster bundles', 1, 80000], ['Mug', 1, 9000]]);
+  assert.deepEqual(rows[0].items?.map((r) => [r.name, r.count]), [['Poster Nangong 1', 2], ['Poster Blanc 2', 1]]);
 });

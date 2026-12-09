@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCategoryPrice, categoryOf, GENERAL, inCategory, intoCategory, isStock, migrateToCategories, moveBlocked, placedName, renameCategory, repairCategories, shortName, withCategory } from '../src/categories.ts';
+import { applyCategoryPrice, categoryOf, GENERAL, inCategory, intoCategory, intoDefault, isStock, migrateToCategories, moveBlocked, placedName, renameCategory, repairCategories, shortName, withCategory } from '../src/categories.ts';
 import { categoryUpdate, loadedCategories, updateBlocked, updatedValues } from '../src/migrate.ts';
 import type { Category, Product } from '../src/types.ts';
 
@@ -274,4 +274,24 @@ test('names that differ only in case are never collapsed into one exact name', (
 
 test('rename: a legacy type in another case still swaps the prefix', () => {
   assert.deepEqual(renameCategory([p({ name: 'Poster Miku', type: 'poster' })], 'Poster', 'Print').map((x) => [x.name, x.type]), [['Print Miku', 'Print']]);
+});
+
+test('the default category can be renamed: its products keep name and type, and it is still found and kept after a reload', () => {
+  const mug = p({ name: 'Mug', price: 9000 });
+  const merch: Category = { name: 'Merch', counting: 'simple', pricing: 'category', price: 5000, default: true };
+  assert.deepEqual(intoDefault([mug], merch).map((x) => [x.name, x.type, x.price]), [['Mug', undefined, 5000]]);
+  assert.equal(GENERAL, 'General'); // only a load or save of the list changes it
+  const loaded = loadedCategories(new Map([['cntrCategories', JSON.stringify([merch])]]), [mug]);
+  assert.equal(GENERAL, 'Merch');
+  assert.deepEqual(loaded.categories, [merch]); // no second, empty General
+  assert.equal(categoryOf(loaded.categories, mug)?.name, 'Merch');
+  loadedCategories(new Map(), []); // back to the default for the tests after this one
+  assert.equal(GENERAL, 'General');
+});
+
+test('a one-price category sets cost too; one saved without a cost leaves each product its own', () => {
+  const mug = p({ name: 'Poster A', type: 'Poster', price: 1, cost: 7 });
+  const base: Category = { name: 'Poster', counting: 'simple', pricing: 'category', price: 50000 };
+  assert.deepEqual(applyCategoryPrice([mug], { ...base, cost: 20000 }).map((x) => [x.price, x.cost]), [[50000, 20000]]);
+  assert.deepEqual(applyCategoryPrice([mug], base).map((x) => [x.price, x.cost]), [[50000, 7]]);
 });

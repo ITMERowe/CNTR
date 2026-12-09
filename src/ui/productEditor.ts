@@ -30,8 +30,6 @@ let paymentPickOrder: string[] = DEFAULT_PAYMENTS;
 let openedForm = '';
 /** The picked category's name ('' when there is none); nothing is written until Save. */
 let pickedName = '';
-/** The form as the editor last filled it: a new product left like that refills when another category is picked. */
-let filledForm = '';
 
 const currency = () => loadSettings().currency;
 const money = (value: number) => (value ? formatInputNumber(value, currency()) : '');
@@ -45,6 +43,11 @@ const pickedStock = () => picked()?.counting === 'stock';
 const onePrice = () => {
   const category = picked();
   return category?.pricing === 'category' ? (category.price ?? 0) : undefined;
+};
+/** The category's one cost; undefined when each product has its own (or the category predates cost). */
+const oneCost = () => {
+  const category = picked();
+  return category?.pricing === 'category' ? category.cost : undefined;
 };
 /** The stored type: '' for General. */
 const pickedType = () => (pickedName && !same(pickedName, GENERAL) ? pickedName : '');
@@ -80,7 +83,10 @@ export function openProductEditor(index: number, historyIndex: number | null = n
   if (source) {
     el.editVariants.replaceChildren(...members.map((member) => variantRow({ id: member.id, variant: variantLabel(member), price: member.price, cost: member.cost, stock: member.stock })));
     setGroupMode(members.length > 0);
-  } else copyLastGroup();
+  } else {
+    el.editVariants.replaceChildren();
+    setGroupMode(false);
+  }
   showCategoryFields();
   setPickerColor(source?.color ?? chooseUniqueColor(state.products, '#F76495'));
   selectedPayments = source ? productPayments(source) : DEFAULT_PAYMENTS;
@@ -89,15 +95,8 @@ export function openProductEditor(index: number, historyIndex: number | null = n
   updatePreview();
   for (const input of [el.editGroup, el.editName]) input.removeAttribute('aria-invalid');
   el.editPrice.placeholder = t('product.freePlaceholder');
-  openedForm = filledForm = groupForm();
+  openedForm = groupForm();
   openScreen('productEditScreen');
-}
-
-/** A new product in a Stock category starts with the last group's variants, prices and costs; stock stays empty. Otherwise an empty form. */
-function copyLastGroup() {
-  const last = pickedStock() ? state.products.filter((product) => same(product.type ?? '', pickedType()) && product.group).at(-1) : undefined;
-  el.editVariants.replaceChildren(...(last ? groupMembers(state.products, last).map((member) => variantRow({ variant: variantLabel(member), price: member.price, cost: member.cost })) : []));
-  setGroupMode(Boolean(last));
 }
 
 /** Price shows for per-product pricing only (product and each variant); Stock for Stock categories only. */
@@ -105,9 +104,15 @@ function showCategoryFields() {
   const stock = pickedStock();
   const fixed = onePrice() !== undefined;
   el.stockField.hidden = el.variantStockLabel.hidden = !stock;
+  const fixedCost = oneCost() !== undefined;
   el.editPriceField.hidden = el.variantPriceLabel.hidden = fixed;
+  el.editCost.closest('label')!.hidden = el.variantCostLabel.hidden = fixedCost;
   el.variantsField.classList.toggle('has-stock', stock);
-  el.variantsField.classList.toggle('no-price', fixed);
+  // Columns left in a variant row (name, price, cost, stock): the grid follows what is shown.
+  const hidden = Number(fixed) + Number(fixedCost);
+  el.variantsField.classList.remove('cols-1', 'cols-2', 'cols-3');
+  el.variantsField.classList.toggle('compact', hidden > 0);
+  if (hidden) el.variantsField.classList.add(`cols-${(stock ? 4 : 3) - hidden}`);
   el.groupNameLabel.textContent = t(stock ? 'stock.character' : 'product.groupName');
   // 7: the example under Character is a character, not a type.
   el.editGroup.placeholder = t(stock ? 'stock.characterPlaceholder' : 'product.groupPlaceholder');
@@ -115,8 +120,9 @@ function showCategoryFields() {
 }
 
 function showCells(row: Element) {
-  const [, price, , stock] = row.querySelectorAll('input');
+  const [, price, cost, stock] = row.querySelectorAll('input');
   price.hidden = onePrice() !== undefined;
+  cost.hidden = oneCost() !== undefined;
   stock.hidden = !pickedStock();
 }
 
@@ -143,13 +149,10 @@ function renderCategoryOptions() {
 
 /** The fields follow the picked category at once; a new product nobody has typed in yet refills for it. */
 function pickCategory(name: string) {
-  const untouched = !editedProduct() && !members.length && groupForm() === filledForm;
   pickedName = name;
   feedback('step');
   renderCategoryOptions();
-  if (untouched) copyLastGroup();
   showCategoryFields();
-  if (untouched) filledForm = groupForm();
   updatePreview();
 }
 
@@ -210,10 +213,11 @@ function variantRow(row: VariantRow = { variant: '', price: 0, cost: 0 }) {
 /** The rows as the picked category saves them: its one price, and stock only in a Stock category. */
 function readRows(): VariantRow[] {
   const fixed = onePrice();
+  const fixedCost = oneCost();
   const stocked = pickedStock();
   return [...el.editVariants.children].map((div) => {
     const [variant, price, cost, stock] = [...div.querySelectorAll('input')].map((input) => input.value);
-    return { id: (div as HTMLElement).dataset.id, variant, price: fixed ?? (parseCurrencyInput(price, currency()) || 0), cost: parseCurrencyInput(cost, currency()) || 0, ...(stocked && { stock: count(stock) }) };
+    return { id: (div as HTMLElement).dataset.id, variant, price: fixed ?? (parseCurrencyInput(price, currency()) || 0), cost: fixedCost ?? (parseCurrencyInput(cost, currency()) || 0), ...(stocked && { stock: count(stock) }) };
   });
 }
 
@@ -228,14 +232,6 @@ function onGroupToggle() {
     const cost = parseCurrencyInput(el.editCost.value, currency()) || 0;
     el.editVariants.replaceChildren(variantRow({ id: edited?.id, variant: '', price, cost, stock: count(el.editStock.value) }), variantRow());
   } else {
-    // Rows copied from the last character and nothing typed yet: nothing to lose, so the switch just goes off.
-    if (pickedStock() && !editedProduct() && !members.length && !el.editGroup.value.trim()) {
-      feedback('step');
-      setGroupMode(false);
-      openedForm = groupForm(); // Back has nothing to ask about
-      updatePreview();
-      return;
-    }
     const single = ungroup(el.editGroup.value, readRows());
     if (!single) {
       el.editGroupToggle.checked = true;
@@ -380,7 +376,7 @@ function saveEditedProduct() {
   // `type` undefined (not left out) so a product moved to General drops it; in a Simple category an existing product keeps its stock number, a new one gets none.
   const stockFields = { type: placed.type, stock: stock ? count(el.editStock.value) : editing?.stock };
   const price = onePrice() ?? (parseCurrencyInput(el.editPrice.value, currency()) || 0);
-  const cost = parseCurrencyInput(el.editCost.value, currency()) || 0;
+  const cost = oneCost() ?? (parseCurrencyInput(el.editCost.value, currency()) || 0);
   const color = pickedColor();
 
   const originalName = editing?.name ?? null;

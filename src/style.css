@@ -3743,12 +3743,16 @@ body.is-editing-event .content {
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr) minmax(0, 1.35fr) minmax(0, 0.7fr) 44px;
 }
 
-/* One price for the category: no price cell, so name | cost (| stock) | remove. */
-.variants.no-price .variant-row {
+/* One price for the category: no price cell, no cost cell, so name (| price) (| cost) (| stock) | remove. */
+.variants.cols-1 .variant-row {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+
+.variants.cols-2 .variant-row {
   grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
 }
 
-.variants.no-price.has-stock .variant-row {
+.variants.cols-3 .variant-row {
   grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
 }
 
@@ -3887,16 +3891,16 @@ body.is-editing-event .content {
 /* Narrow phones: money columns take the room, so 1.500.000 stays whole. */
 @media (max-width: 360px) {
   /* The name gets its own line; price, cost and stock share the next. */
-  .variants.has-stock:not(.no-price) .variant-row {
+  .variants.has-stock:not(.compact) .variant-row {
     grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
     column-gap: var(--s1);
   }
 
-  .variants.has-stock:not(.no-price) .variant-row > :first-child {
+  .variants.has-stock:not(.compact) .variant-row > :first-child {
     grid-column: 1 / 4;
   }
 
-  .variants.has-stock:not(.no-price) .variant-row > .variant-remove {
+  .variants.has-stock:not(.compact) .variant-row > .variant-remove {
     grid-area: 1 / 4;
   }
 
@@ -3944,13 +3948,13 @@ button.list-row {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  top: 0;
   z-index: 5;
   display: grid;
   gap: var(--s2);
-  padding: var(--s3);
+  padding: calc(var(--s3) + env(safe-area-inset-top)) var(--s3) var(--s3);
   background: var(--surface-2);
-  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .bundle-bar[hidden],
@@ -4010,11 +4014,7 @@ button.list-row {
 }
 
 body.is-picking .content {
-  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--bundle-h, 0px) + var(--s4));
-}
-
-body.is-picking .toast {
-  margin-bottom: var(--bundle-h, 0px);
+  padding-top: var(--bundle-h, 0px);
 }
 
 body.is-picking .pay-add:disabled {
@@ -4038,7 +4038,7 @@ body.is-picking .tile-pay .pay-label {
   .bundle-bar {
     display: flex;
     align-items: center;
-    padding-block: var(--s2);
+    padding-block: calc(var(--s2) + env(safe-area-inset-top)) var(--s2);
   }
 
   .bundle-bar-head {
@@ -4098,4 +4098,27 @@ body.is-picking .tile-pay .pay-label {
   :is([data-payment='Transfer'], [data-payment='E-wallet']) .pay-label {
     letter-spacing: 0;
   }
+}
+
+/* A category row in a report opens onto its variants, indented under it; a variant's bar is its share of the category. */
+.rank-toggle {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.rank-toggle .icon {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.rank-toggle.open .icon {
+  transform: rotate(180deg);
+}
+
+.rank-variants {
+  display: grid;
+  gap: var(--s3);
+  margin: var(--s2) 0 var(--s1) 18px;
+  padding-left: var(--s3);
+  border-left: 1px solid var(--line-strong);
 }

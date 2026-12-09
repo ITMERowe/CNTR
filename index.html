@@ -381,10 +381,16 @@
                   <button class="type-chip" type="button" data-value="product" data-i18n="category.perProduct">Per product</button>
                 </div>
               </div>
-              <label class="field reveal" id="categoryPriceField" hidden>
-                <span class="field-label" id="categoryPriceLabel">Price</span>
-                <input class="input" id="categoryPrice" type="text" inputmode="decimal" autocomplete="off" />
-              </label>
+              <div class="field-row reveal" id="categoryPriceField" hidden>
+                <label class="field">
+                  <span class="field-label" id="categoryPriceLabel">Price</span>
+                  <input class="input" id="categoryPrice" type="text" inputmode="decimal" autocomplete="off" />
+                </label>
+                <label class="field">
+                  <span class="field-label" id="categoryCostLabel">Cost</span>
+                  <input class="input" id="categoryCost" type="text" inputmode="decimal" autocomplete="off" />
+                </label>
+              </div>
               <div class="field reveal" id="categoryBundleField" hidden>
                 <span class="field-label" data-i18n="bundle.title">Bundle</span>
                 <div class="field-row">

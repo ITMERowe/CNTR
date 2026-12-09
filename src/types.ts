@@ -96,8 +96,11 @@ export interface Category {
   name: string;
   counting: 'simple' | 'stock';
   pricing: 'category' | 'product';
-  /** Pricing 'category': the one price. */
+  /** Pricing 'category': the one price, and the one cost. A category saved before cost existed has no cost: its products keep their own. */
   price?: number;
+  cost?: number;
   /** Stock categories only: `size` items for `price`. */
   bundle?: { size: number; price: number };
+  /** The category that holds products with no type; it may be renamed, never deleted. Missing everywhere = the one named General. */
+  default?: true;
 }

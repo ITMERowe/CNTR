@@ -1,6 +1,7 @@
 // Pure report calculations, shared by the report screens and compare views.
 import { eventSummary, withLinkedCosts } from './events.ts'; // explicit extensions so `node --test` can load it
-import type { PastEvent, Product, SaleRecord } from './types.ts';
+import { GENERAL, isStock } from './categories.ts';
+import type { Category, PastEvent, Product, SaleRecord } from './types.ts';
 
 export interface ProductTotals {
   name: string;
@@ -8,6 +9,8 @@ export interface ProductTotals {
   count: number;
   revenue: number;
   profit: number;
+  /** A Stock category's row: its variants, listed under it. */
+  items?: ProductTotals[];
 }
 
 export function totals(sales: SaleRecord[]) {
@@ -60,6 +63,45 @@ export function buildProductBreakdown(sales: SaleRecord[], products: Product[], 
     ...(productTotals.get(product.name) ?? { count: 0, revenue: 0, profit: 0 }),
   }));
 }
+
+/**
+ * Report rows: a Stock category is one row (its variants inside `items`), its bundle sales one more row of their own;
+ * everything else stays one row per product. Only what sold, most sales first.
+ */
+export function buildReportRows(sales: SaleRecord[], products: Product[], colorFor: (name: string) => string, categories: Category[], bundleLabel: (category: string) => string): ProductTotals[] {
+  const byName = new Map(products.map((product) => [product.name, product]));
+  const stockOf = (name: string) => {
+    const product = byName.get(name);
+    return product && isStock(categories, product) ? product.type || GENERAL : undefined;
+  };
+  const isBundle = (sale: SaleRecord) => Boolean(sale.bundleId) && stockOf(sale.product) !== undefined;
+  const sold = buildProductBreakdown(sales.filter((sale) => !isBundle(sale)), products, colorFor).filter((row) => row.count > 0);
+  const out: ProductTotals[] = [];
+  const groups = new Map<string, ProductTotals[]>();
+  for (const row of sold) {
+    const category = stockOf(row.name);
+    if (category === undefined) out.push(row);
+    else groups.set(category, [...(groups.get(category) ?? []), row]);
+  }
+  const sum = (rows: ProductTotals[], key: 'count' | 'revenue' | 'profit') => rows.reduce((total, row) => total + row[key], 0);
+  for (const [category, items] of groups) {
+    items.sort(byBest);
+    out.push({ name: category, color: items[0].color, count: sum(items, 'count'), revenue: sum(items, 'revenue'), profit: sum(items, 'profit'), items });
+  }
+  const bundles = new Map<string, { ids: Set<string>; revenue: number; profit: number; color: string }>();
+  for (const sale of sales.filter(isBundle)) {
+    const category = stockOf(sale.product) as string;
+    const entry = bundles.get(category) ?? { ids: new Set<string>(), revenue: 0, profit: 0, color: byName.get(sale.product)?.color ?? '' };
+    entry.ids.add(sale.bundleId as string);
+    entry.revenue += sale.price;
+    entry.profit += sale.price - sale.cost;
+    bundles.set(category, entry);
+  }
+  for (const [category, entry] of bundles) out.push({ name: bundleLabel(category), color: entry.color, count: entry.ids.size, revenue: entry.revenue, profit: entry.profit });
+  return out.sort(byBest);
+}
+
+const byBest = (a: ProductTotals, b: ProductTotals) => b.count - a.count || b.revenue - a.revenue;
 
 export function getEventSummary(event: PastEvent) {
   const { revenue, productProfit, expenses, net, count } = eventSummary(event.sales, event.expenses, event.products);

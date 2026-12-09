@@ -1,7 +1,11 @@
 // Category rules and the one-time update from Stock mode. Type-only imports plus explicit extensions, so Node can test it directly.
 import type { Bundle, Category, Product } from './types.ts';
 
-export const GENERAL = 'General';
+const DEFAULT_NAME = 'General';
+/** The default category's name (a live binding: renaming it changes every `product.type || GENERAL`). */
+export let GENERAL = DEFAULT_NAME;
+/** Takes the name from the list's `default` entry, else General. */
+export const useDefaultName = (list: Category[]) => (GENERAL = list.find((category) => category.default)?.name ?? DEFAULT_NAME);
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -17,7 +21,7 @@ export function withCategory(list: Category[], category: Category, oldName?: str
 }
 
 export const applyCategoryPrice = (products: Product[], category: Category): Product[] =>
-  products.map((product) => (category.pricing === 'category' && category.price !== undefined && same(product.type || GENERAL, category.name) ? { ...product, price: category.price } : { ...product }));
+  products.map((product) => (category.pricing === 'category' && category.price !== undefined && same(product.type || GENERAL, category.name) ? { ...product, price: category.price, ...(category.cost !== undefined && { cost: category.cost }) } : { ...product }));
 
 /** The product's real name: "Group Variant", unless the variant already starts with the group as a whole word ("POSTER set", not "Posters"). */
 export function groupedName(group: string, variant: string) {
@@ -68,6 +72,17 @@ export const inCategory = (product: Product, name: string) => same(product.type 
 
 /** The products after `category` is saved over `from` (a rename, or with `move` a delete that moves them in): renamed, then priced. */
 export const intoCategory = (products: Product[], category: Category, from = category.name, move = false) => applyCategoryPrice(renameCategory(products, from, category.name, move), category);
+
+/** Saving the default category: a rename changes no product (they have no type), only the name they are found by; prices follow as usual. */
+export function intoDefault(products: Product[], category: Category) {
+  const before = GENERAL;
+  GENERAL = category.name;
+  try {
+    return applyCategoryPrice(products, category);
+  } finally {
+    GENERAL = before;
+  }
+}
 
 /**
  * Full names that would repeat if the products of `from` moved to (or, without `move`, were renamed to) `to`: a name another

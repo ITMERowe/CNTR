@@ -3,7 +3,8 @@ import { useRef, useState } from 'preact/hooks';
 import { eventSummary, formatDay, splitDays, withLinkedCosts } from '../events';
 import { fmt } from '../formatters';
 import { paymentClass, productPayments, sortPayments } from '../payments';
-import { buildProductBreakdown, marginPercent } from '../reports';
+import { buildReportRows, marginPercent } from '../reports';
+import { state } from '../state';
 import { eventHighlights } from '../summary';
 import type { EventCost, Product, SaleRecord } from '../types';
 import { holdToDelete } from '../ui/dom';
@@ -125,8 +126,7 @@ function CountEditor({ days, products, edit }: { days: SaleRecord[][]; products:
 
 /** Per-product rows for a set of sales (only what sold). */
 function ProductBreakdown({ sales, products, colorFor }: { sales: SaleRecord[]; products: Product[]; colorFor: (name: string) => string }) {
-  const rows = buildProductBreakdown(sales, products, colorFor).sort((a, b) => b.count - a.count || b.revenue - a.revenue);
-  return <ProductRows rows={rows.filter((row) => row.count > 0)} />;
+  return <ProductRows rows={buildReportRows(sales, products, colorFor, state.categories, (category) => t('report.bundleRow', { category }))} />;
 }
 
 export function EventScreen(props: Props) {
