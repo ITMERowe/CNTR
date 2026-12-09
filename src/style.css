@@ -3999,17 +3999,13 @@ body.is-picking .toast {
   margin-bottom: var(--bundle-h, 0px);
 }
 
-body.is-picking .pay-undo {
-  visibility: hidden;
-}
-
 body.is-picking .pay-add:disabled {
   opacity: 0.45;
 }
 
-/* While picking, a tile shows one pick count and no payment names: the method is chosen in the bar. */
-body.is-picking :is(.pay-label, .tile-group-pays),
-body.is-picking .pay:not(:first-child) .pay-count {
+/* While picking, a tile has one button, with no method name (the payment is chosen in the bar). The label keeps its space, so nothing moves. */
+body.is-picking .tile-group-pays,
+body.is-picking .tile-pay .pay-label {
   visibility: hidden;
 }
 

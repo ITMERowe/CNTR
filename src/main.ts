@@ -198,7 +198,7 @@ function setPicking(on: boolean) {
 }
 
 function dropPick(index: number) {
-  picking?.picks.splice(index, 1);
+  if (index >= 0) picking?.picks.splice(index, 1);
   feedback('step');
   render();
 }
@@ -305,7 +305,7 @@ function render() {
   renderView(
     h(SalesGrid, {
       products: shown,
-      picking: picking ? { counts: pickCounts(), onPick: pick } : undefined,
+      picking: picking ? { counts: pickCounts(), onPick: pick, onUnpick: (product: Product) => dropPick(picking!.picks.map((item) => item.id).lastIndexOf(product.id)) } : undefined,
       counts: salesCounts(),
       pulse,
       onAdd: addSale,

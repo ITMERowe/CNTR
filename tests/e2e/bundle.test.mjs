@@ -46,6 +46,9 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await half(A).click();
   await half(A).click();
   check(`${at} cannot pick more than the stock`, (await picked()) === 2 && (await stored('cntrSales')).length === 0);
+  await page.locator(`.tile[data-product="${A}"] .pay-undo`).click();
+  check(`${at} minus takes one pick back`, (await picked()) === 1);
+  await half(A).click();
   check(`${at} tiles keep their size while picking`, (await heights()) === before, [before, await heights()]);
   await half(B).click();
   await sleep(300);
