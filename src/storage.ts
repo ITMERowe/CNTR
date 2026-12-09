@@ -3,7 +3,7 @@ import { saveAutoBackup } from './files';
 import { initialLanguage, t } from './i18n';
 import { localStorageStore, openSqliteStore, type KvStore } from './kv';
 import { categoryUpdate, DATA_KEYS, migrateFromLegacy } from './migrate';
-import type { AppSettings, Bundle, Category, Currency, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
+import type { AppSettings, Category, Currency, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
 export const PRODUCT_STORAGE_KEY = 'cntrProducts';
 export const PRODUCT_HISTORY_STORAGE_KEY = 'cntrProductHistory';
@@ -18,7 +18,6 @@ export const CURRENCIES: Currency[] = ['IDR', 'USD', 'EUR', 'SGD', 'AUD', 'GBP',
 
 export const DEFAULT_SETTINGS: AppSettings = {
   currency: 'IDR',
-  stockMode: false, // no longer used (categories decide stock); kept until its screens go
   compactMoney: false,
   newDayOnDateChange: false,
   autoSort: false,
@@ -232,10 +231,6 @@ export function loadProducts(): Product[] {
   return readArray<Product>(PRODUCT_STORAGE_KEY);
 }
 
-/** Old Stock mode bundles; categories hold them after the update. */
-export const loadBundles = (): Bundle[] => readArray<Bundle>('cntrStockBundles');
-export const saveBundles = (list: Bundle[]) => writeJson('cntrStockBundles', list);
-
 export function saveProducts(products: Product[]) {
   writeJson(PRODUCT_STORAGE_KEY, products);
 }
@@ -333,7 +328,6 @@ export function loadSettings(): AppSettings {
   cachedSettings = {
     currency: CURRENCIES.includes(stored.currency as Currency) ? (stored.currency as Currency) : DEFAULT_SETTINGS.currency,
     compactMoney: stored.compactMoney === true,
-    stockMode: false, // old settings carrying it are ignored
     // Settings saved before this option (or a damaged value) get the default.
     newDayOnDateChange: typeof stored.newDayOnDateChange === 'boolean' ? stored.newDayOnDateChange : DEFAULT_SETTINGS.newDayOnDateChange,
     autoSort: stored.autoSort === true,

@@ -48,6 +48,8 @@ interface ProductListProps {
   onEdit: (name: string) => void;
   onToggle: (name: string) => void;
   onAdd: () => void;
+  /** The product's category counts stock (only those show `N left` / `Sold out`). */
+  stocked: (product: Product) => boolean;
 }
 
 /** Payment methods as small labelled dots (a group shows them once, on its header). */
@@ -64,7 +66,7 @@ function PayDots({ methods }: { methods: string[] }) {
 }
 
 /** One product: tap the row to edit; the switch puts it on or takes it off the Sell tab. A variant leaves its colour and payments to the group header. */
-function ProductRow({ product, active, index, variant, onEdit, onToggle }: { product: Product; active: boolean; index: number; variant: boolean; onEdit: (name: string) => void; onToggle: (name: string) => void }) {
+function ProductRow({ product, active, index, variant, stocked, onEdit, onToggle }: { product: Product; active: boolean; index: number; variant: boolean; stocked: boolean; onEdit: (name: string) => void; onToggle: (name: string) => void }) {
   const free = product.price === 0;
   return (
     <div class="product-item" style={{ '--i': index, '--bar': variant ? undefined : product.color }}>
@@ -75,7 +77,7 @@ function ProductRow({ product, active, index, variant, onEdit, onToggle }: { pro
           <span>
             {free ? FREE_PAYMENT : fmt(product.price)}
             {free && !product.cost ? '' : ` · ${t('product.profitEach', { amount: fmt(product.price - product.cost) })}`}
-            {product.stock !== undefined && <> · <span class="nowrap">{t(product.stock ? 'stock.left' : 'stock.soldOut', { count: product.stock })}</span></>}
+            {stocked && product.stock !== undefined && <> · <span class="nowrap">{t(product.stock ? 'stock.left' : 'stock.soldOut', { count: product.stock })}</span></>}
           </span>
           {!variant && !free && <PayDots methods={productPayments(product)} />}
         </span>
@@ -95,7 +97,7 @@ function ProductRow({ product, active, index, variant, onEdit, onToggle }: { pro
   );
 }
 
-export function ProductList({ products, activeNames, onEdit, onToggle, onAdd }: ProductListProps) {
+export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, stocked }: ProductListProps) {
   if (!products.length) {
     // Same dashed slot as Sell's empty grid: the empty space itself is the add.
     return (
@@ -125,7 +127,7 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd }: 
             {groupTiles(section.items).map((tile) => {
               const grouped = Boolean(tile[0].group);
               const rows = tile.map((product) => (
-                <ProductRow key={product.name} product={product} active={section.key === 'counter'} index={section.items.indexOf(product)} variant={grouped} onEdit={onEdit} onToggle={onToggle} />
+                <ProductRow key={product.name} product={product} active={section.key === 'counter'} index={section.items.indexOf(product)} variant={grouped} stocked={stocked(product)} onEdit={onEdit} onToggle={onToggle} />
               ));
               if (!grouped) return rows;
               // Variants share colour and payments; a Free variant has none of its own, so the header reads a paid one.

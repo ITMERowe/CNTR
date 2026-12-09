@@ -1,7 +1,6 @@
 import { fmt, needsDarkText } from '../formatters';
 import { FREE_PAYMENT, productPayments } from '../payments';
 import { groupKey, groupTiles, shortName, variantLabel } from '../groups';
-import { soldOut } from '../stock';
 import type { Product } from '../types';
 import type { IconName } from '../ui/icons';
 import { Icon } from './Icon';
@@ -40,8 +39,10 @@ interface Props {
   collapsed: string[];
   onToggleGroup: (group: string) => void;
   onAddProduct: () => void;
-  /** Stock mode: asks how many to add to a sold-out product. */
+  /** Asks how many to add to a sold-out product. */
   onRestock: (product: Product) => void;
+  /** Sold out: a Stock category's product at 0 (Simple categories never are). */
+  isOut: (product: Product) => boolean;
   /** Set while a bundle is being picked: both halves pick the product (counts by name) instead of selling it. */
   picking?: Picking;
 }
@@ -53,7 +54,7 @@ interface Picking {
   onUnpick: (product: Product) => void;
 }
 
-export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, collapsed, onToggleGroup, onAddProduct, onRestock, picking }: Props) {
+export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, collapsed, onToggleGroup, onAddProduct, onRestock, isOut, picking }: Props) {
   if (!products.length) {
     return (
       <button class="grid-empty" type="button" onClick={onAddProduct}>
@@ -63,12 +64,12 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
     );
   }
 
-  const row = (product: Product) => <TilePay product={product} counts={counts} pulse={pulse} onAdd={onAdd} onUndo={onUndo} onRestock={onRestock} picking={picking} />;
+  const row = (product: Product) => <TilePay product={product} counts={counts} pulse={pulse} onAdd={onAdd} onUndo={onUndo} onRestock={onRestock} out={isOut(product)} picking={picking} />;
   const head = (product: Product) => (
     <div class="tile-head">
       <div class="tile-meta">
         <h2 class={nameClass(shortName(product))}>{shortName(product)}</h2>
-        <Price product={product} />
+        <Price product={product} out={isOut(product)} />
       </div>
       <button class="tile-edit settings-btn" type="button" aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product)}>
         <Icon name="pencil" />
@@ -113,7 +114,7 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
                     }}
                   >
                     <span class={`${nameClass(first.group)} group-name`}>{first.group}</span>
-                    {folded && <span class="tile-group-sold">{t('sell.groupSold', { count: sold })}{tile.some(soldOut) && ` · ${t('stock.soldOut')}`}</span>}
+                    {folded && <span class="tile-group-sold">{t('sell.groupSold', { count: sold })}{tile.some(isOut) && ` · ${t('stock.soldOut')}`}</span>}
                     <Icon name="chevron-down" />
                   </button>
                 </h2>
@@ -138,7 +139,7 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
                 <section class="variant" key={variant.name} data-variant={variant.name}>
                   <div class="variant-meta">
                     <h3 class={nameClass(label)} title={label}>{label}</h3>
-                    <Price product={variant} />
+                    <Price product={variant} out={isOut(variant)} />
                   </div>
                   {row(variant)}
                 </section>
@@ -152,8 +153,8 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, coll
 }
 
 /** "Sold out" takes the price's place (compact tiles keep it), so selling the last one never grows the tile. */
-function Price({ product }: { product: Product }) {
-  if (soldOut(product)) return <span class="tile-stock">{t('stock.soldOut')}</span>;
+function Price({ product, out }: { product: Product; out: boolean }) {
+  if (out) return <span class="tile-stock">{t('stock.soldOut')}</span>;
   return <span class="product-price">{product.price === 0 ? FREE_PAYMENT : fmt(product.price)}</span>;
 }
 
@@ -161,10 +162,9 @@ function Price({ product }: { product: Product }) {
 const payMethods = (product: Product) => (product.price === 0 ? [FREE_PAYMENT] : productPayments(product));
 
 /** A product's payment buttons: one per method (or one Free counter), each with its count and undo. */
-function TilePay({ product, counts, pulse, onAdd, onUndo, onRestock, picking }: { product: Product; counts: Props['counts']; pulse: TapPulse | null; onAdd: Props['onAdd']; onUndo: Props['onUndo']; onRestock: Props['onRestock']; picking?: Picking }) {
+function TilePay({ product, counts, pulse, onAdd, onUndo, onRestock, out, picking }: { product: Product; counts: Props['counts']; pulse: TapPulse | null; onAdd: Props['onAdd']; onUndo: Props['onUndo']; onRestock: Props['onRestock']; out: boolean; picking?: Picking }) {
   // While picking there is one button per product: the method is chosen in the bar.
   const payments = picking ? payMethods(product).slice(0, 1) : payMethods(product);
-  const out = soldOut(product);
   return (
     <div class={payments.length === 1 ? 'tile-pay tile-pay-single' : 'tile-pay'}>
       {payments.map((payment) => {

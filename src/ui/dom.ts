@@ -39,7 +39,6 @@ export const el = {
   restockCancelBtn: byId<HTMLButtonElement>('restockCancelBtn'),
   restockCloseBtn: byId<HTMLButtonElement>('restockCloseBtn'),
   importProductsBtn: byId<HTMLButtonElement>('importProductsBtn'),
-  stockModeToggle: byId<HTMLInputElement>('stockModeToggle'),
   typeField: byId<HTMLDivElement>('typeField'),
   typeOptions: byId<HTMLDivElement>('typeOptions'),
   stockField: byId<HTMLLabelElement>('stockField'),

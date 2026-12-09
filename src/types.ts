@@ -74,8 +74,6 @@ export interface PastEvent {
 
 export interface AppSettings {
   currency: Currency;
-  /** Stock mode: its own product list, with stock per product. */
-  stockMode: boolean;
   compactMoney: boolean;
   /** The first sale on a new calendar date starts a new day by itself (as if End day had been pressed). */
   newDayOnDateChange: boolean;

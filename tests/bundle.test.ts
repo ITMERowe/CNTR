@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bundleFor, sharedPayments, splitPrice, undoTarget, withBundle } from '../src/bundle.ts';
+import { isBundle, sharedPayments, splitPrice, undoTarget } from '../src/bundle.ts';
 
-const poster = { type: 'Poster', size: 3, price: 90000 };
 const item = (payments: string[]) => ({ name: 'x', price: 1, cost: 0, color: '', payments });
 const sale = (bundleId?: string, payment = 'Cash') => ({ product: 'A', price: 1, cost: 0, payment, timestamp: new Date(), ...(bundleId && { bundleId }) });
 
@@ -12,10 +11,11 @@ test('shares sum to the bundle price', () => {
   assert.deepEqual(splitPrice(10.5, 4), [2.63, 2.63, 2.62, 2.62]);
 });
 
-test('one bundle per type, any case; an unusable one is removed', () => {
-  assert.equal(bundleFor([poster], 'poster')?.size, 3);
-  assert.deepEqual(withBundle([poster], 'POSTER', 1, 5), []);
-  assert.deepEqual(withBundle([poster], 'Poster', 2, 50000), [{ type: 'Poster', size: 2, price: 50000 }]);
+test('a bundle needs 2+ whole items and a price above 0', () => {
+  assert.equal(isBundle(3, 90000), true);
+  assert.equal(isBundle(1, 5), false);
+  assert.equal(isBundle(2.5, 5), false);
+  assert.equal(isBundle(2, 0), false);
 });
 
 test('only methods every pick accepts', () => {

@@ -5,7 +5,8 @@ import { Capacitor } from '@capacitor/core';
 import { h, render as renderView } from 'preact';
 import { generateUUID } from './data';
 import { splitDays } from './events';
-import { bundleFor, sharedPayments, undoTarget } from './bundle';
+import { sharedPayments, undoTarget } from './bundle';
+import { GENERAL, inCategory, isStock } from './categories';
 import { fmt, formatInputNumber, parseCurrencyInput } from './formatters';
 import { version as packageVersion } from '../package.json';
 import { buildBackup, importProducts, parseBackup, salesCsv } from './backup';
@@ -16,7 +17,6 @@ import { feedback } from './feedback';
 import { totals } from './reports';
 import {
   addExpense,
-  loadProductLists,
   everyProduct,
   addStock,
   expenseRecord,
@@ -44,7 +44,6 @@ import {
   endTutorialData,
   initStorage,
   loadLastBackup,
-  loadBundles,
   loadSettings,
   markTutorialOffered,
   onStorageProblem,
@@ -81,7 +80,7 @@ import { hydrateIcons } from './ui/icons';
 import { editProductByName, guardProductEditor, initProductEditor, openProductEditor } from './ui/productEditor';
 import { allCategories, categoryCount, guardCategoryEditor, initCategoryEditor, openCategoryEditor } from './ui/categoryEditor';
 import { groupKey, groupTiles } from './groups';
-import { productTypes, stockView, tilePlace } from './stock';
+import { soldOut, stockView, tilePlace } from './stock';
 import { initTileDrag } from './ui/tileDrag';
 import { initMasonry } from './ui/masonry';
 import { initSwitches } from './ui/switches';
@@ -135,8 +134,14 @@ function removeSale(product: Product, payment: string) {
   showToast(removed > 1 ? t('bundle.undone') : t('toast.removedOne', { name: product.name }));
 }
 
-/** The picked type's bundle, if any. */
-const activeBundle = () => (loadSettings().stockMode ? bundleFor(loadBundles(), stockView.type) : undefined);
+/** The picked category's bundle; one kept on a category that became Simple stays hidden. */
+function activeBundle() {
+  const category = allCategories().find((item) => item.name.toLowerCase() === stockView.type.toLowerCase());
+  return category?.counting === 'stock' ? category.bundle : undefined;
+}
+
+/** Stock behaviour (sold out, restock) only for products of Stock categories. */
+const isOut = (product: Product) => isStock(state.categories, product) && soldOut(product);
 
 /** Shows the switch and the pick bar; drops picks once their type is no longer on screen. */
 function renderBundle() {
@@ -315,6 +320,7 @@ function render() {
       onToggleGroup: toggleGroup,
       onAddProduct: () => openProductEditor(-1),
       onRestock: openRestock,
+      isOut,
     }),
     el.grid,
   );
@@ -390,12 +396,12 @@ function renderPastEvent() {
   );
 }
 
-/** Stock mode's type chips above the tiles; returns the products of the chosen type (all of them in Simple mode). */
+/** The category chips above the tiles (hidden when there is one); returns the products of the chosen category. */
 function renderTypeChips(products: Product[]) {
-  const stock = loadSettings().stockMode;
-  const types = stock ? productTypes(products) : [];
-  if (!types.includes(stockView.type)) stockView.type = types[0] ?? '';
-  el.typeChips.hidden = !types.length;
+  const types = allCategories().map((category) => category.name);
+  const current = types.find((type) => type.toLowerCase() === stockView.type.toLowerCase());
+  stockView.type = current ?? types[0] ?? GENERAL;
+  el.typeChips.hidden = types.length < 2;
   const focused = [...el.typeChips.children].indexOf(document.activeElement!);
   el.typeChips.replaceChildren(
     ...types.map((type) => {
@@ -410,7 +416,7 @@ function renderTypeChips(products: Product[]) {
     }),
   );
   if (focused >= 0) (el.typeChips.children[focused] as HTMLElement | undefined)?.focus();
-  return stock ? products.filter((product) => (product.type ?? '') === stockView.type) : products;
+  return products.filter((product) => inCategory(product, stockView.type));
 }
 
 let restockId: string | undefined;
@@ -440,17 +446,6 @@ function submitRestock() {
   showToast(t('toast.restocked', { count: amount }));
 }
 
-/** Settings switch: the other mode's product list takes over; sales and events stay. */
-function setStockMode(on: boolean) {
-  saveSettings({ ...loadSettings(), stockMode: on });
-  loadProductLists();
-  sellOrder = null;
-  pulse = null;
-  stockView.type = '';
-  feedback('step');
-  render();
-}
-
 /** Re-renders after products, prices or currency changed. */
 function productsChanged() {
   render();
@@ -475,6 +470,7 @@ function renderProductList() {
       activeNames: new Set(state.products.map((product) => product.name)),
       onEdit: editProductByName,
       onToggle: toggleProduct,
+      stocked: (product: Product) => isStock(state.categories, product),
       onAdd: () => openProductEditor(-1),
     }),
     el.productHistoryList,
@@ -920,8 +916,6 @@ function wireSettings() {
     saveSettings({ ...loadSettings(), compactMoney: el.compactMoneyToggle.checked });
     productsChanged();
   });
-  el.stockModeToggle.checked = loadSettings().stockMode;
-  el.stockModeToggle.addEventListener('change', () => setStockMode(el.stockModeToggle.checked));
   el.newDayToggle.checked = loadSettings().newDayOnDateChange;
   el.newDayToggle.addEventListener('change', () => {
     saveSettings({ ...loadSettings(), newDayOnDateChange: el.newDayToggle.checked });
@@ -1135,7 +1129,7 @@ async function importFromBackup() {
     return;
   }
   openConfirmModal(
-    t('import.message', { products: tn('count.product', added) }),
+    t('import.message', { products: categories ? (added ? t('import.both', { products: tn('count.product', added), categories: tn('count.category', categories) }) : tn('count.category', categories)) : tn('count.product', added) }),
     t('import.button'),
     () => {
       lockForReload(true);
@@ -1363,7 +1357,8 @@ async function start() {
     await endTutorial(); // reloads, or blocks with Try again
     return;
   }
-  if ((await initState()) && !tutorialActive()) void backUpDroppedReports();
+  const { created, renamed } = await initState();
+  if (created && !tutorialActive()) void backUpDroppedReports();
   applyTheme(loadSettings().theme);
   hydrateIcons();
   // The installed app's version on the phone (e.g. 0.1.42 from CI); package.json in the browser.
@@ -1384,6 +1379,9 @@ async function start() {
     runTour(TOUR_STEPS, () => void endTutorial());
   } else if (!tutorialOffered() && !hasOwnData()) {
     offerTutorial();
+  } else if (renamed.length) {
+    // The update runs once, so this shows once; the stale-event check waits for the next start (one dialog at a time).
+    showMessage(t('update.renamedTitle'), t('update.renamedText', { names: renamed.map(({ from, to }) => `${from} → ${to}`).join(', ') }));
   } else {
     checkStaleEvent();
   }

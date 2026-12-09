@@ -367,7 +367,7 @@ function saveEditedProduct() {
   }
   const type = pickedType();
   const stock = pickedStock();
-  stockView.type = type;
+  stockView.type = pickedName;
   if (el.editGroupToggle.checked) {
     saveGroup(type, stock);
     return;

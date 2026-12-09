@@ -1,4 +1,4 @@
-// Bundles: set up per type in Products, pick on Sell, pay once, undo the whole bundle.
+// Bundles: kept on a Stock category, picked on Sell, paid once, undone whole.
 import { URL, checks, launch, sleep } from './lib.mjs';
 
 const { check, done } = checks();
@@ -14,8 +14,13 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await page.goto(URL);
   await page.evaluate((list) => {
     localStorage.clear();
-    localStorage.cntrSettings = JSON.stringify({ stockMode: true, language: 'en', currency: 'IDR' });
-    localStorage.cntrStockProducts = localStorage.cntrStockProductHistory = list;
+    localStorage.cntrSettings = JSON.stringify({ language: 'en', currency: 'IDR' });
+    localStorage.cntrProducts = localStorage.cntrProductHistory = list;
+    localStorage.cntrCategories = JSON.stringify([
+      { name: 'Poster', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 100000 } },
+      { name: 'Keychain', counting: 'stock', pricing: 'product' },
+      { name: 'General', counting: 'simple', pricing: 'product' },
+    ]);
     localStorage['cntrMeta.tutorialDone'] = '1';
   }, JSON.stringify(PRODUCTS));
   await page.reload();
@@ -24,17 +29,8 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const tab = async (name) => { await page.click(`.tabbar .tab[data-tab="${name}"]`); await sleep(300); };
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-  await tab('productHistoryScreen');
-  await page.click('#bundleList .list-row >> text=Bundle Poster');
-  check(`${at} Save waits for both values`, await page.isDisabled('#bundleSaveBtn'));
-  await page.fill('#bundleSize', '3');
-  await page.fill('#bundlePrice', '100000');
-  await page.click('#bundleSaveBtn');
-  await sleep(400);
-  check(`${at} bundle stored`, JSON.stringify(await stored('cntrStockBundles')) === '[{"type":"Poster","size":3,"price":100000}]');
-  check(`${at} setup fits`, (await overflow()) === 0);
-
-  await tab('salesScreen');
+  check(`${at} the Poster category's bundle shows on Sell`, (await page.isVisible('#bundleSwitchRow')) && (await page.textContent('#bundleSwitchText')).startsWith('Bundle 3'));
+  check(`${at} Sell fits`, (await overflow()) === 0);
   const half = (name) => page.locator(`.tile[data-product="${name}"] .pay-add`).first();
   const [A, B] = [PRODUCTS[0].name, PRODUCTS[1].name];
   const heights = () => page.evaluate(() => [...document.querySelectorAll('.tile')].map((t) => Math.round(t.getBoundingClientRect().height)).join());
@@ -62,7 +58,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} taps right after paying are ignored`, !(await page.locator('#restockOverlay').evaluate((n) => n.classList.contains('open'))));
   await sleep(500);
   const sales = await stored('cntrSales');
-  const stock = async () => (await stored('cntrStockProducts')).map((p) => p.stock).join();
+  const stock = async () => (await stored('cntrProducts')).map((p) => p.stock).join();
   check(`${at} one bundle, shares add up`, sales.length === 3 && new Set(sales.map((s) => s.bundleId)).size === 1 && sales.reduce((n, s) => n + s.price, 0) === 100000, sales);
   check(`${at} each pick lowers its stock`, (await stock()) === '0,4,3', await stock());
   check(`${at} switch turns off`, !(await page.isChecked('#bundleToggle')) && !(await page.isVisible('#bundleBar')));
@@ -99,9 +95,15 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} leaving Sell drops the picks`, !(await page.isChecked('#bundleToggle')) && (await picked()) === 0);
   await on();
   await half(B).click();
-  await page.click('#typeChips .type-chip:last-child');
+  await page.click('#typeChips .type-chip:nth-child(2)');
   await sleep(300);
-  check(`${at} changing type drops the picks`, (await picked()) === 0 && !(await page.isVisible('#bundleSwitchRow')));
+  check(`${at} changing category drops the picks`, (await picked()) === 0 && !(await page.isVisible('#bundleSwitchRow')));
+
+  // A bundle kept on a category that became Simple stays hidden.
+  await page.evaluate(() => { const list = JSON.parse(localStorage.cntrCategories); list[0].counting = 'simple'; localStorage.cntrCategories = JSON.stringify(list); });
+  await page.reload();
+  await sleep(900);
+  check(`${at} a Simple category's kept bundle is hidden`, !(await page.isVisible('#bundleSwitchRow')) && (await page.locator('#typeChips .type-chip[aria-pressed="true"]').textContent()) === 'Poster');
   await page.close();
 }
 

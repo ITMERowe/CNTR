@@ -5,6 +5,7 @@ import { generateUUID } from './data';
 import { breakTime, defaultEventName, saleTime, snapshotProducts, splitDays, todaySales } from './events';
 import * as storage from './storage';
 import { loadedCategories } from './migrate';
+import { isStock } from './categories';
 import { changeStock } from './stock';
 import type { Category, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
@@ -30,9 +31,9 @@ function newLiveEvent(startedAt: string): LiveEventMeta {
   return { id: generateUUID(), name: null, startedAt, dayBreaks: [] };
 }
 
-/** Loads the state from storage; call once, after initStorage(). Returns true if the live event was just created. */
+/** Loads the state from storage; call once, after initStorage(). `created`: the live event was just created; `renamed`: products the category update renamed (only on the load that ran it). */
 export async function initState() {
-  await storage.runCategoryUpdate();
+  const update = await storage.runCategoryUpdate();
   state.sales = storage.loadSales();
   state.eventCosts = storage.loadEventCosts();
   state.pastEvents = storage.loadPastEvents();
@@ -49,11 +50,11 @@ export async function initState() {
   const { categories, save } = loadedCategories(storage.storedValues([storage.CATEGORIES_KEY]), state.productHistory);
   state.categories = categories;
   if (save) storage.saveCategories(categories);
-  return !live;
+  return { created: !live, renamed: update?.renamed ?? [] };
 }
 
 /** The one product list, from storage. */
-export function loadProductLists() {
+function loadProductLists() {
   state.products = storage.loadProducts();
   state.productHistory = storage.loadProductHistory();
   syncProductState();
@@ -66,8 +67,10 @@ export function loadProductLists() {
 /** Active products, then history. */
 export const everyProduct = () => [...state.products, ...state.productHistory];
 
-/** Adds to a product's stock (negative for a sale) and saves it. */
+/** Adds to a product's stock (negative for a sale) and saves it. A Simple category's kept number is left alone. */
 export function addStock(id: string | undefined, delta: number) {
+  const product = everyProduct().find((item) => item.id === id);
+  if (!product || !isStock(state.categories, product)) return;
   if (!changeStock([state.products, state.productHistory], id, delta)) return;
   storage.saveProducts(state.products);
   storage.saveProductHistory(state.productHistory);

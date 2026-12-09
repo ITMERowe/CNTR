@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { importProducts, parseBackup } from '../src/backup.ts';
 import { groupTiles, planGroup, variantLabel } from '../src/groups.ts';
-import { changeStock, productTypes, soldOut, tilePlace } from '../src/stock.ts';
+import { changeStock, soldOut, tilePlace } from '../src/stock.ts';
 import type { Product } from '../src/types.ts';
 
 const product = (over: Partial<Product>): Product => ({ id: over.name, name: 'x', price: 1, cost: 0, color: '#000000', ...over });
@@ -40,9 +40,8 @@ test('a group is its type and its name', () => {
   assert.equal(again.ok, false);
 });
 
-test('types in counter order; a drag moves a tile among its own type only', () => {
+test('a drag moves a tile among its own type only', () => {
   const list = [product({ name: 'p1', type: 'Poster' }), product({ name: 'k1', type: 'Keychain' }), product({ name: 'p2', type: 'Poster' })];
-  assert.deepEqual(productTypes(list), ['Poster', 'Keychain']);
   assert.deepEqual(tilePlace(groupTiles(list), 'p2', 0), ['p2', 'k1', 'p1']);
 });
 
