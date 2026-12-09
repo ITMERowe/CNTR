@@ -27,6 +27,11 @@ const renamed = (product: Product, from: string, to: string): Product => {
 
 export const renameCategory = (products: Product[], from: string, to: string): Product[] => products.map((product) => renamed(product, from, to));
 
+export const inCategory = (product: Product, name: string) => same(product.type || GENERAL, name);
+
+/** The products after `category` is saved over `from` (a rename, or a delete that moves them in): renamed, then priced. */
+export const intoCategory = (products: Product[], category: Category, from = category.name) => applyCategoryPrice(renameCategory(products, from, category.name), category);
+
 /** Full names that would repeat if the products of `from` moved to `to`. */
 export function moveBlocked(products: Product[], from: string, to: string): string[] {
   const names = new Set(products.filter((product) => !same(product.type || GENERAL, from)).map((product) => product.name.toLowerCase()));

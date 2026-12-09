@@ -1,0 +1,209 @@
+// The Category screen: name, counting, pricing (one price or per product), bundle (Stock only), save and delete.
+import { isBundle } from '../bundle';
+import { GENERAL, inCategory, intoCategory, moveBlocked, repairCategories, withCategory } from '../categories';
+import { feedback } from '../feedback';
+import { CURRENCY_SYMBOLS, fmt, formatInputNumber, parseCurrencyInput } from '../formatters';
+import { t, tn } from '../i18n';
+import { renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
+import { loadSettings, saveCategories } from '../storage';
+import type { Category } from '../types';
+import { activeScreenId, closeSheet, el, openConfirmModal, openScreen, openSheet, showMessage, showToast } from './dom';
+
+/** The category's name when the screen opened; null while adding one. */
+let editing: string | null = null;
+/** The form as it opened, so Back can tell whether there is anything to lose. */
+let openedForm = '';
+let onChange: () => void = () => {};
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const currency = () => loadSettings().currency;
+const money = (value: number | undefined) => (value === undefined ? '' : formatInputNumber(value, currency()));
+
+/** Every category, plus one for a product type that has none (as on load), in the seller's order. */
+export const allCategories = () => repairCategories(state.categories, state.productHistory);
+export const categoryCount = (name: string) => state.productHistory.filter((product) => inCategory(product, name)).length;
+
+const picked = (group: HTMLElement) => group.querySelector<HTMLElement>('[aria-pressed="true"]')?.dataset.value;
+
+function pick(group: HTMLElement, value: string) {
+  for (const chip of group.querySelectorAll<HTMLElement>('.type-chip')) chip.setAttribute('aria-pressed', String(chip.dataset.value === value));
+}
+
+/** The price shows for one price only; the bundle for Stock only (a Simple category keeps its bundle, hidden). */
+function showFields() {
+  el.categoryPriceField.hidden = picked(el.categoryPricing) !== 'category';
+  el.categoryBundleField.hidden = picked(el.categoryCounting) !== 'stock';
+}
+
+const form = () => JSON.stringify([el.categoryName.value, picked(el.categoryCounting), picked(el.categoryPricing), el.categoryPrice.value, el.categoryBundleSize.value, el.categoryBundlePrice.value]);
+
+/** Opens the Category screen for `name`, or to add one (null). */
+export function openCategoryEditor(name: string | null) {
+  const category = name === null ? undefined : allCategories().find((item) => same(item.name, name));
+  editing = category?.name ?? null;
+  // Products without a type belong to General, so it keeps its name and stays.
+  const general = Boolean(category && same(category.name, GENERAL));
+  el.categoryEditTitle.textContent = t(category ? 'category.edit' : 'category.add');
+  el.categoryName.value = category?.name ?? '';
+  el.categoryName.disabled = general;
+  pick(el.categoryCounting, category?.counting ?? 'simple');
+  pick(el.categoryPricing, category?.pricing ?? 'product');
+  el.categoryPriceLabel.textContent = t('product.priceLabel', { symbol: CURRENCY_SYMBOLS[currency()] });
+  el.categoryPrice.value = money(category?.price);
+  el.categoryBundleSize.value = category?.bundle ? String(category.bundle.size) : '';
+  el.categoryBundlePrice.value = money(category?.bundle?.price);
+  el.deleteCategoryBtn.hidden = !category || general;
+  for (const input of [el.categoryName, el.categoryPrice, el.categoryBundleSize]) input.removeAttribute('aria-invalid');
+  showFields();
+  openedForm = form();
+  openScreen('categoryEditScreen');
+}
+
+function closeCategoryEditor() {
+  editing = null;
+  openScreen('productHistoryScreen');
+  onChange();
+}
+
+const askDiscard = (leave: () => void) => openConfirmModal(t('discard.categoryMessage'), t('discard.button'), leave, { title: t('discard.title'), cancelLabel: t('discard.keep') });
+
+/** A tab switch from the Category screen: unsaved changes ask first; otherwise `leave` runs at once. */
+export function guardCategoryEditor(leave: () => void) {
+  if (activeScreenId() !== 'categoryEditScreen' || form() === openedForm) leave();
+  else askDiscard(leave);
+}
+
+function refuse(input: HTMLInputElement, message: string) {
+  feedback('warn');
+  showToast(message);
+  input.setAttribute('aria-invalid', 'true');
+  input.focus();
+}
+
+/** How many products' prices `next` changes. */
+const priceChanges = (next: typeof state.productHistory) => next.filter((product, i) => product.price !== state.productHistory[i].price).length;
+
+/** Writes the categories and both product lists in one tick; live sales follow renamed products (past events keep theirs). */
+function commit(categories: Category[], category: Category, from: string) {
+  const before = state.productHistory.map((product) => product.name);
+  for (const list of [state.products, state.productHistory]) list.splice(0, list.length, ...intoCategory(list, category, from));
+  state.productHistory.forEach((product, i) => product.name !== before[i] && renameSales(before[i], product));
+  state.categories = categories;
+  saveCategories(categories);
+  saveProducts();
+  saveProductHistory();
+  saveSales();
+}
+
+function saveCategory() {
+  const name = el.categoryName.value.trim().slice(0, 100);
+  if (!name) return refuse(el.categoryName, t('category.nameNeeded'));
+  const counting = picked(el.categoryCounting) === 'stock' ? 'stock' : 'simple';
+  const pricing = picked(el.categoryPricing) === 'category' ? 'category' : 'product';
+  const price = parseCurrencyInput(el.categoryPrice.value, currency());
+  if (pricing === 'category' && !(el.categoryPrice.value.trim() && price >= 0)) return refuse(el.categoryPrice, t('category.priceNeeded'));
+  const size = Number(el.categoryBundleSize.value);
+  const bundlePrice = parseCurrencyInput(el.categoryBundlePrice.value, currency());
+  const filled = Boolean(el.categoryBundleSize.value || el.categoryBundlePrice.value);
+  if (counting === 'stock' && filled && !(isBundle(size, bundlePrice) && size <= 99)) return refuse(el.categoryBundleSize, t('category.bundleNeeded'));
+  const old = editing === null ? undefined : allCategories().find((item) => item.name === editing);
+  const bundle = counting === 'stock' ? (filled ? { size, price: bundlePrice } : undefined) : old?.bundle;
+  const category: Category = { name, counting, pricing, ...(pricing === 'category' && { price }), ...(bundle && { bundle }) };
+  const list = allCategories();
+  const next = withCategory(list, category, editing ?? undefined);
+  if (next === list) return refuse(el.categoryName, t('category.nameTaken', { name }));
+  const from = editing ?? name;
+  const clash = from === name ? [] : moveBlocked(state.productHistory, from, name);
+  if (clash.length) {
+    feedback('warn');
+    showMessage(t('category.clashTitle'), t('category.clashText', { names: clash.join(', ') }));
+    return;
+  }
+  const write = () => {
+    commit(next, category, from);
+    feedback('success');
+    showToast(t(editing === null ? 'toast.added' : 'toast.saved', { name }));
+    closeCategoryEditor();
+  };
+  const changed = priceChanges(intoCategory(state.productHistory, category, from));
+  if (!changed) return write();
+  openConfirmModal(t('category.priceMessage', { products: tn('count.product', changed), name, price: fmt(price) }), t('category.priceButton'), write, { title: t('category.priceTitle'), danger: false });
+}
+
+function removeCategory(name: string, categories: Category[]) {
+  state.categories = categories;
+  saveCategories(categories);
+  feedback('remove');
+  showToast(t('toast.deleted', { name }));
+  closeCategoryEditor();
+}
+
+/** No products: a plain confirm. With products: pick the category they move to (a name clash blocks that one), then confirm. */
+function deleteCategory() {
+  const name = editing;
+  if (name === null) return;
+  const others = () => allCategories().filter((category) => !same(category.name, name));
+  const count = categoryCount(name);
+  if (!count) {
+    openConfirmModal(t('category.deleteMessage', { name }), t('delete'), () => removeCategory(name, others()), { title: t('category.deleteTitle') });
+    return;
+  }
+  el.moveCategoryText.textContent = t('category.moveText', { products: tn('count.product', count), name });
+  el.moveCategoryList.replaceChildren(
+    ...others().map((target, index) => {
+      const clash = moveBlocked(state.productHistory, name, target.name);
+      const row = Object.assign(document.createElement('button'), { type: 'button', className: 'list-row list-row-link', disabled: clash.length > 0 });
+      row.style.setProperty('--i', String(index));
+      const main = Object.assign(document.createElement('span'), { className: 'list-main' });
+      main.append(
+        Object.assign(document.createElement('strong'), { className: 'list-title', textContent: target.name }),
+        Object.assign(document.createElement('span'), { className: 'list-sub', textContent: clash.length ? t('category.clash', { names: clash.join(', ') }) : t(target.counting === 'stock' ? 'category.stock' : 'category.simple') }),
+      );
+      row.append(main);
+      row.addEventListener('click', () => confirmMove(name, target, count));
+      return row;
+    }),
+  );
+  openSheet(el.moveCategoryOverlay);
+}
+
+function confirmMove(from: string, target: Category, count: number) {
+  closeSheet(el.moveCategoryOverlay);
+  const changed = priceChanges(intoCategory(state.productHistory, target, from));
+  const prices = changed ? ` ${t('category.movePrices', { products: tn('count.product', changed), price: fmt(target.price ?? 0) })}` : '';
+  openConfirmModal(
+    t('category.moveMessage', { products: tn('count.product', count), target: target.name, name: from }) + prices,
+    t('delete'),
+    () => {
+      const categories = allCategories().filter((category) => !same(category.name, from));
+      commit(categories, target, from);
+      removeCategory(from, categories);
+    },
+    { title: t('category.deleteTitle') },
+  );
+}
+
+/** Wires the screen's static controls once. `changed` runs after any save, delete or close. */
+export function initCategoryEditor(changed: () => void) {
+  onChange = changed;
+  el.addCategoryBtn.addEventListener('click', () => openCategoryEditor(null));
+  for (const group of [el.categoryCounting, el.categoryPricing]) {
+    group.addEventListener('click', (event) => {
+      const value = (event.target as HTMLElement).closest<HTMLElement>('.type-chip')?.dataset.value;
+      if (!value) return;
+      pick(group, value);
+      feedback('step');
+      showFields();
+    });
+  }
+  for (const input of [el.categoryPrice, el.categoryBundlePrice]) input.addEventListener('input', () => (input.value = formatInputNumber(input.value, currency())));
+  el.categoryBundleSize.addEventListener('input', () => (el.categoryBundleSize.value = el.categoryBundleSize.value.replace(/\D/g, '')));
+  for (const input of [el.categoryName, el.categoryPrice, el.categoryBundleSize, el.categoryBundlePrice]) input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+  el.saveCategoryBtn.addEventListener('click', saveCategory);
+  el.deleteCategoryBtn.addEventListener('click', deleteCategory);
+  el.closeCategoryBtn.addEventListener('click', () => (form() === openedForm ? closeCategoryEditor() : askDiscard(closeCategoryEditor)));
+  const closeMove = () => closeSheet(el.moveCategoryOverlay);
+  for (const button of [el.moveCategoryCloseBtn, el.moveCategoryCancelBtn]) button.addEventListener('click', closeMove);
+  el.moveCategoryOverlay.addEventListener('click', (event) => event.target === el.moveCategoryOverlay && closeMove());
+  document.addEventListener('keydown', (event) => event.key === 'Escape' && el.moveCategoryOverlay.classList.contains('open') && closeMove());
+}

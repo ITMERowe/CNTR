@@ -3896,8 +3896,8 @@ body.is-editing-event .content {
   }
 }
 
-/* Products, Stock mode: one row per type to set its bundle. */
-.bundle-list {
+/* Products: the categories above the products; the same rows in the move sheet. */
+.category-section {
   margin-bottom: var(--s4);
 }
 
@@ -3907,10 +3907,19 @@ button.list-row {
   text-align: left;
 }
 
-.bundle-list .list-title {
-  flex: 1;
+.category-list .list-title,
+.category-list .list-sub {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.category-list .list-row:disabled {
+  cursor: default;
+  color: var(--text-3);
+}
+
+#moveCategoryList {
+  margin-bottom: var(--s4);
 }
 
 /* Bundle: the switch under the type chips, and the pick bar over the tab bar. */

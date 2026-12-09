@@ -27,6 +27,7 @@ src/
   ui/
     dom.ts             Element refs, toast, confirm dialog, scroll lock, openScreen()
     productEditor.ts   Add / edit / remove product screen (colour field = live tile preview); Group switch = a whole group with its variant rows
+    categoryEditor.ts  Category screen (name, counting, pricing, bundle; save, delete with a move sheet); the Products tab's category rows read `allCategories()`
     colorPicker.ts     HSV colour picker
     icons.ts           Bundled Lucide SVG icons; hydrateIcons() fills <i data-icon> in index.html
     tileDrag.ts        Hold a Sell tile, then drag to reorder
@@ -78,10 +79,10 @@ Data is a set of JSON values under these keys. On the phone they live in an SQLi
 |---|---|
 | `cntrProducts` | Active products (the tiles on the sales screen) |
 | `cntrProductHistory` | Every product ever created, including deactivated ones |
-| `cntrCategories` | Every category (`Category[]`), in the seller's order |
+| `cntrCategories` | Every category (`Category[]`), in the seller's order. The Category screen (`categoryEditor.ts`) writes it on every change, with the product lists and live sales in the same tick, also on a fresh install where nothing was stored yet |
 | `cntrStockProducts` | Old Stock mode's active products: read only by the category update and old backups |
 | `cntrStockProductHistory` | Old Stock mode's every product: same |
-| `cntrStockBundles` | Old Stock mode bundles: same (still read by `loadBundles` until the Stock screens go) |
+| `cntrStockBundles` | Old Stock mode bundles: same (Sell's Bundle switch still reads `loadBundles` until it moves to `Category.bundle`; nothing writes it any more) |
 | `cntrSales` | The live event's sales (all days) |
 | `cntrEventCosts` | The live event's expenses |
 | `cntrLiveEvent` | The live event's name, start and day breaks (`LiveEventMeta`); created on first launch from the existing sales |

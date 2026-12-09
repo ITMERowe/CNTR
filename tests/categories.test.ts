@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCategoryPrice, categoryOf, GENERAL, isStock, migrateToCategories, moveBlocked, renameCategory, repairCategories, withCategory } from '../src/categories.ts';
+import { applyCategoryPrice, categoryOf, GENERAL, inCategory, intoCategory, isStock, migrateToCategories, moveBlocked, renameCategory, repairCategories, withCategory } from '../src/categories.ts';
 import { loadedCategories, updatedValues } from '../src/migrate.ts';
 import type { Category, Product } from '../src/types.ts';
 
@@ -115,4 +115,16 @@ test('a damaged old list: no update, and the repaired categories are kept in mem
   // Once stored, a repair is saved.
   assert.equal(loadedCategories(new Map([['cntrCategories', '[]']]), [p({ name: 'Mug' })]).save, true);
   assert.equal(loadedCategories(new Map([['cntrCategories', JSON.stringify([{ name: GENERAL, counting: 'simple', pricing: 'product' }])]]), [p({ name: 'Mug' })]).save, false);
+});
+
+test('saving a category: a rename carries its products, then one price covers them; a move does the same', () => {
+  const list = [p({ name: 'Poster Miku', type: 'Poster', price: 30000, stock: 2 }), p({ name: 'Badge Rin', type: 'Badge', price: 20000 }), p({ name: 'Mug', price: 9000 })];
+  const print: Category = { name: 'Print', counting: 'stock', pricing: 'category', price: 35000 };
+  assert.deepEqual(intoCategory(list, print, 'Poster').map((x) => [x.name, x.type, x.price, x.stock]), [['Print Miku', 'Print', 35000, 2], ['Badge Rin', 'Badge', 20000, undefined], ['Mug', undefined, 9000, undefined]]);
+  // No rename: only the price.
+  assert.deepEqual(intoCategory(list, { name: 'poster', counting: 'stock', pricing: 'product' }).map((x) => x.price), [30000, 20000, 9000]);
+  // A delete moving Badge into Print.
+  assert.deepEqual(intoCategory(list, print, 'Badge').map((x) => [x.name, x.price]), [['Poster Miku', 30000], ['Print Rin', 35000], ['Mug', 9000]]);
+  assert.equal(list[0].name, 'Poster Miku'); // the input is not changed
+  assert.ok(inCategory(list[2], GENERAL) && inCategory(list[0], 'poster') && !inCategory(list[0], GENERAL));
 });

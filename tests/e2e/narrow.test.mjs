@@ -42,7 +42,7 @@ for (const [width, height] of [[320, 700], [640, 360], [780, 360]]) {
   await page.click('#bundleBar .bundle-bar-head .btn');
 
   await tab('productHistoryScreen');
-  await none('bundle type name wraps', '#bundleList .list-title');
+  await none('category name wraps', '#categoryList .list-title');
   await tab('historyScreen');
   await none('recent sale line keeps the time', '#historyRecentSales .list-sub');
   await page.click('#compareEventsBtn');

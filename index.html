@@ -220,7 +220,13 @@
               <h1 class="page-title" data-i18n="products">Products</h1>
               <button class="icon-btn icon-btn-soft" id="productsAddBtn" type="button" title="Add product" data-i18n-title="add_product" aria-label="Add product" data-i18n-aria="add_product"><i data-icon="plus"></i></button>
             </div>
-            <div class="list list-card bundle-list" id="bundleList" hidden></div>
+            <section class="category-section">
+              <div class="card-head">
+                <h2 class="card-title" data-i18n="category.categories">Categories</h2>
+                <button class="icon-btn icon-btn-soft" id="addCategoryBtn" type="button" title="Add category" data-i18n-title="category.add" aria-label="Add category" data-i18n-aria="category.add"><i data-icon="plus"></i></button>
+              </div>
+              <div class="list list-card category-list" id="categoryList" hidden></div>
+            </section>
             <div class="stack" id="productHistoryList"></div>
           </div>
         </section>
@@ -357,6 +363,54 @@
             </div>
           </div>
         </section>
+
+        <section class="screen" tabindex="-1" id="categoryEditScreen">
+          <div class="page">
+            <div class="page-header">
+              <button class="icon-btn back-btn" id="closeCategoryBtn" type="button" title="Back" data-i18n-title="back" aria-label="Back" data-i18n-aria="back"><i data-icon="arrow-left"></i></button>
+              <h1 class="page-title" id="categoryEditTitle">Category</h1>
+            </div>
+            <div class="form">
+              <label class="field">
+                <span class="field-label" data-i18n="name">Name</span>
+                <input class="input input-lg" id="categoryName" maxlength="100" type="text" placeholder="e.g. Poster" data-i18n-placeholder="category.namePlaceholder" autocomplete="off" />
+              </label>
+              <div class="field">
+                <span class="field-label" id="categoryCountingLabel" data-i18n="category.counting">Counting</span>
+                <div class="type-chips type-chips-wrap" id="categoryCounting" role="group" aria-labelledby="categoryCountingLabel">
+                  <button class="type-chip" type="button" data-value="simple" data-i18n="category.simple">Simple</button>
+                  <button class="type-chip" type="button" data-value="stock" data-i18n="category.stock">Stock</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="field-label" id="categoryPricingLabel" data-i18n="category.pricing">Pricing</span>
+                <div class="type-chips type-chips-wrap" id="categoryPricing" role="group" aria-labelledby="categoryPricingLabel">
+                  <button class="type-chip" type="button" data-value="category" data-i18n="category.onePrice">One price</button>
+                  <button class="type-chip" type="button" data-value="product" data-i18n="category.perProduct">Per product</button>
+                </div>
+              </div>
+              <label class="field reveal" id="categoryPriceField" hidden>
+                <span class="field-label" id="categoryPriceLabel">Price</span>
+                <input class="input" id="categoryPrice" type="text" inputmode="decimal" autocomplete="off" />
+              </label>
+              <div class="field reveal" id="categoryBundleField" hidden>
+                <span class="field-label" data-i18n="bundle.title">Bundle</span>
+                <div class="field-row">
+                  <label class="field">
+                    <span class="field-label" data-i18n="bundle.size">How many items</span>
+                    <input class="input" id="categoryBundleSize" type="text" inputmode="numeric" autocomplete="off" placeholder="3" />
+                  </label>
+                  <label class="field">
+                    <span class="field-label" id="categoryBundlePriceLabel" data-i18n="bundle.price">Price for all</span>
+                    <input class="input" id="categoryBundlePrice" type="text" inputmode="decimal" autocomplete="off" />
+                  </label>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-block" id="saveCategoryBtn" type="button" data-i18n="save">Save</button>
+              <button class="btn btn-block btn-delete" id="deleteCategoryBtn" type="button"><i data-icon="trash"></i><span data-i18n="category.delete">Delete category</span></button>
+            </div>
+          </div>
+        </section>
       </main>
 
       <nav class="tabbar" aria-label="Main" data-i18n-aria="main">
@@ -386,24 +440,19 @@
 
       <div class="bundle-bar" id="bundleBar" role="region" aria-label="Bundle" data-i18n-aria="bundle.title" hidden></div>
 
-      <div class="sheet-overlay" id="bundleOverlay">
-        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bundleTitle">
+      <div class="sheet-overlay" id="moveCategoryOverlay">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="moveCategoryTitle" aria-describedby="moveCategoryText">
           <div class="sheet-header">
-            <h2 class="sheet-title" id="bundleTitle">Bundle</h2>
-            <button type="button" class="icon-btn" id="bundleCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
+            <h2 class="sheet-title" id="moveCategoryTitle" data-i18n="category.moveTitle">Move products</h2>
+            <button type="button" class="icon-btn" id="moveCategoryCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
           </div>
-          <label class="field">
-            <span class="field-label" data-i18n="bundle.size">How many items</span>
-            <input class="input input-lg" id="bundleSize" type="text" inputmode="numeric" autocomplete="off" placeholder="3" />
-          </label>
-          <label class="field">
-            <span class="field-label" data-i18n="bundle.price">Price for all</span>
-            <input class="input input-lg" id="bundlePrice" type="text" inputmode="decimal" autocomplete="off" />
-          </label>
+          <p class="sheet-text" id="moveCategoryText"></p>
+          <div class="list list-card category-list" id="moveCategoryList"></div>
           <div class="sheet-actions">
-            <button type="button" class="btn btn-secondary" id="bundleRemoveBtn" data-i18n="bundle.remove">Remove</button>
-            <button type="button" class="btn btn-primary" id="bundleSaveBtn" data-i18n="bundle.save">Save</button>
+            <button type="button" class="btn btn-secondary" id="moveCategoryCancelBtn" data-i18n="cancel">Cancel</button>
           </div>
+        </div>
+      </div>
         </div>
       </div>
 

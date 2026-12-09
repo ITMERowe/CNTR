@@ -2,7 +2,7 @@ import { eventSummary, formatDay, lastSaleAt } from '../events';
 import { fmt } from '../formatters';
 import { groupKey, groupTiles, variantLabel } from '../groups';
 import { FREE_PAYMENT, paymentClass, productPayments } from '../payments';
-import type { PastEvent, Product, SaleRecord } from '../types';
+import type { Category, PastEvent, Product, SaleRecord } from '../types';
 import { Icon } from './Icon';
 import { EmptyState, profitClass } from './ReportParts';
 import { locale, t, tn } from '../i18n';
@@ -153,6 +153,25 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd }: 
             })}
           </div>
         </section>
+      ))}
+    </>
+  );
+}
+
+/** Products tab: one row per category (name, counting, how many products); tap to open the Category screen. */
+export function CategoryList({ categories, count, onOpen }: { categories: Category[]; count: (name: string) => number; onOpen: (name: string) => void }) {
+  return (
+    <>
+      {categories.map((category, index) => (
+        <button class="list-row list-row-link" type="button" key={category.name} style={{ '--i': index }} onClick={() => onOpen(category.name)}>
+          <span class="list-main">
+            <strong class="list-title">{category.name}</strong>
+            <span class="list-sub">
+              {t(category.counting === 'stock' ? 'category.stock' : 'category.simple')} · {tn('count.product', count(category.name))}
+            </span>
+          </span>
+          <Icon name="chevron-right" />
+        </button>
       ))}
     </>
   );

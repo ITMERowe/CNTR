@@ -11,14 +11,27 @@ export const el = {
   bundleSwitchText: byId<HTMLSpanElement>('bundleSwitchText'),
   bundleToggle: byId<HTMLInputElement>('bundleToggle'),
   bundleBar: byId<HTMLDivElement>('bundleBar'),
-  bundleList: byId<HTMLDivElement>('bundleList'),
-  bundleOverlay: byId<HTMLDivElement>('bundleOverlay'),
-  bundleTitle: byId<HTMLHeadingElement>('bundleTitle'),
-  bundleSize: byId<HTMLInputElement>('bundleSize'),
-  bundlePrice: byId<HTMLInputElement>('bundlePrice'),
-  bundleSaveBtn: byId<HTMLButtonElement>('bundleSaveBtn'),
-  bundleRemoveBtn: byId<HTMLButtonElement>('bundleRemoveBtn'),
-  bundleCloseBtn: byId<HTMLButtonElement>('bundleCloseBtn'),
+  // Categories (Products tab) and the Category screen
+  categoryList: byId<HTMLDivElement>('categoryList'),
+  addCategoryBtn: byId<HTMLButtonElement>('addCategoryBtn'),
+  categoryEditTitle: byId<HTMLHeadingElement>('categoryEditTitle'),
+  closeCategoryBtn: byId<HTMLButtonElement>('closeCategoryBtn'),
+  categoryName: byId<HTMLInputElement>('categoryName'),
+  categoryCounting: byId<HTMLDivElement>('categoryCounting'),
+  categoryPricing: byId<HTMLDivElement>('categoryPricing'),
+  categoryPriceField: byId<HTMLLabelElement>('categoryPriceField'),
+  categoryPriceLabel: byId<HTMLSpanElement>('categoryPriceLabel'),
+  categoryPrice: byId<HTMLInputElement>('categoryPrice'),
+  categoryBundleField: byId<HTMLDivElement>('categoryBundleField'),
+  categoryBundleSize: byId<HTMLInputElement>('categoryBundleSize'),
+  categoryBundlePrice: byId<HTMLInputElement>('categoryBundlePrice'),
+  saveCategoryBtn: byId<HTMLButtonElement>('saveCategoryBtn'),
+  deleteCategoryBtn: byId<HTMLButtonElement>('deleteCategoryBtn'),
+  moveCategoryOverlay: byId<HTMLDivElement>('moveCategoryOverlay'),
+  moveCategoryText: byId<HTMLParagraphElement>('moveCategoryText'),
+  moveCategoryList: byId<HTMLDivElement>('moveCategoryList'),
+  moveCategoryCloseBtn: byId<HTMLButtonElement>('moveCategoryCloseBtn'),
+  moveCategoryCancelBtn: byId<HTMLButtonElement>('moveCategoryCancelBtn'),
   restockOverlay: byId<HTMLDivElement>('restockOverlay'),
   restockTitle: byId<HTMLHeadingElement>('restockTitle'),
   restockInput: byId<HTMLInputElement>('restockInput'),
@@ -319,12 +332,13 @@ const PARENT_TAB: Record<string, string> = {
   pastEventScreen: 'historyScreen',
   compareEventScreen: 'historyScreen',
   aboutScreen: 'settingsScreen',
+  categoryEditScreen: 'productHistoryScreen',
 };
 
 // The entrance animation plays once per screen, not on every tab switch back to it.
 const enteredScreens = new Set<string>([document.querySelector('.screen.active')?.id ?? 'salesScreen']);
 // Screens that show new content each time they open (another event, another product): their entrances play every time.
-const OPENS_FRESH = new Set(['pastEventScreen', 'compareEventScreen', 'productEditScreen']);
+const OPENS_FRESH = new Set(['pastEventScreen', 'compareEventScreen', 'productEditScreen', 'categoryEditScreen']);
 
 let productListOrder: string[] | null = null;
 

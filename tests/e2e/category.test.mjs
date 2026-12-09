@@ -1,0 +1,174 @@
+// Categories: the list in Products and the Category screen (counting, pricing, bundle, rename, delete), on data from Stock mode.
+import { URL, checks, launch, sleep } from './lib.mjs';
+
+const { check, done } = checks();
+const browser = await launch();
+const errors = [];
+const product = (id, name, type, price, stock) => ({ id, name, ...(type && { type }), price, cost: 7000, color: '#ff4d4d', ...(stock !== undefined && { stock }) });
+const SIMPLE = [product('s', 'Sticker', undefined, 5000)];
+const STOCK = [product('a', 'Poster Miku', 'Poster', 30000, 2), product('b', 'Poster Rin', 'Poster', 30000, 5), product('c', 'Badge Miku', 'Badge', 20000, 3), product('d', 'Badge Rin', 'Badge', 20000, 1)];
+const now = new Date().toISOString();
+const SALES = [{ product: 'Poster Miku', productId: 'a', price: 30000, cost: 7000, payment: 'Cash', timestamp: now }];
+const EVENTS = [{ id: 'e1', name: 'Old con', startedAt: '2026-10-01T03:00:00Z', endedAt: '2026-10-01T09:00:00Z', dayBreaks: [], products: [STOCK[0]], sales: [{ ...SALES[0], timestamp: '2026-10-01T04:00:00Z' }], expenses: [] }];
+
+for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
+  const at = `${width}px:`;
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(URL);
+  await page.evaluate((data) => {
+    localStorage.clear();
+    for (const [key, value] of Object.entries(data)) localStorage[key] = JSON.stringify(value);
+    localStorage['cntrMeta.tutorialDone'] = '1';
+  }, {
+    cntrSettings: { stockMode: true, language: 'en', currency: 'IDR' },
+    cntrProducts: SIMPLE,
+    cntrProductHistory: SIMPLE,
+    cntrStockProducts: STOCK,
+    cntrStockProductHistory: STOCK,
+    cntrSales: SALES,
+    cntrEvents: EVENTS,
+  });
+  await page.reload();
+  await sleep(900);
+  const stored = (key) => page.evaluate((k) => JSON.parse(localStorage[k] || '[]'), key);
+  const category = async (name) => (await stored('cntrCategories')).find((item) => item.name === name);
+  const typed = async (type) => (await stored('cntrProductHistory')).filter((item) => item.type === type);
+  const tab = async (name) => { await page.click(`.tabbar .tab[data-tab="${name}"]`); await sleep(300); };
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const screen = () => page.evaluate(() => document.querySelector('.screen.active')?.id);
+  const open = async (name) => { await page.locator('#categoryList .list-row', { hasText: name }).first().click(); await sleep(300); };
+  const chip = (group, value) => page.click(`#${group} [data-value="${value}"]`);
+  const save = async () => { await page.click('#saveCategoryBtn'); await sleep(300); };
+  const confirmOpen = () => page.evaluate(() => document.querySelector('#confirmModalOverlay').classList.contains('open'));
+  const shot = async (name) => process.env.CNTR_SHOTS && page.screenshot({ path: `${process.env.CNTR_SHOTS}/category-${name}-${width}.png` });
+
+  await tab('productHistoryScreen');
+  const rows = await page.locator('#categoryList .list-row .list-title').allTextContents();
+  check(`${at} Products lists General and Poster`, rows.includes('General') && rows.includes('Poster'), rows);
+  check(`${at} a row says counting and products`, (await page.locator('#categoryList .list-row', { hasText: 'Poster' }).textContent()).includes('2 products'));
+  check(`${at} Products fits`, (await overflow()) === 0);
+  await shot('list');
+
+  // Add Keychain: Stock, one price.
+  await page.click('#addCategoryBtn');
+  await sleep(300);
+  check(`${at} + opens the Category screen`, (await screen()) === 'categoryEditScreen');
+  await page.fill('#categoryName', 'Keychain');
+  await chip('categoryCounting', 'stock');
+  await chip('categoryPricing', 'category');
+  await page.fill('#categoryPrice', '15000');
+  check(`${at} Category screen fits`, (await overflow()) === 0);
+  await shot('edit');
+  await save();
+  const keychain = await category('Keychain');
+  check(`${at} Keychain stored`, keychain?.counting === 'stock' && keychain.pricing === 'category' && keychain.price === 15000, keychain);
+  check(`${at} Save goes back to Products`, (await screen()) === 'productHistoryScreen');
+
+  // Names: required, unique without case.
+  await page.click('#addCategoryBtn');
+  await sleep(300);
+  await save();
+  check(`${at} an empty name is refused`, (await screen()) === 'categoryEditScreen' && (await page.getAttribute('#categoryName', 'aria-invalid')) === 'true');
+  await page.fill('#categoryName', 'poster');
+  await save();
+  check(`${at} a taken name is refused`, (await screen()) === 'categoryEditScreen' && (await stored('cntrCategories')).length === 4);
+  await page.click('#closeCategoryBtn');
+  await sleep(200);
+  check(`${at} Back with changes asks`, await confirmOpen());
+  await page.click('#confirmModalConfirmBtn');
+  await sleep(300);
+  check(`${at} Discard goes back`, (await screen()) === 'productHistoryScreen');
+
+  // Poster to one price: asks how many change; Cancel writes nothing.
+  await open('Poster');
+  await chip('categoryPricing', 'category');
+  await page.fill('#categoryPrice', '35000');
+  await save();
+  const message = await page.textContent('#confirmModalMessage');
+  check(`${at} the confirm says how many change`, (await confirmOpen()) && message.includes('2 products'), message);
+  await page.click('#confirmModalCancelBtn');
+  await sleep(300);
+  check(`${at} Cancel writes nothing`, (await typed('Poster')).every((item) => item.price === 30000) && (await category('Poster')).pricing === 'product');
+  await save();
+  await page.click('#confirmModalConfirmBtn');
+  await sleep(300);
+  const prices = async (type) => [...(await stored('cntrProducts')), ...(await stored('cntrProductHistory'))].filter((item) => item.type === type).map((item) => item.price);
+  check(`${at} Confirm sets every Poster price`, (await prices('Poster')).join() === '35000,35000,35000,35000', await prices('Poster'));
+
+  // Rename Poster to Print: products and live sales follow, the past event keeps Poster.
+  await open('Poster');
+  await page.fill('#categoryName', 'Print');
+  await save();
+  const names = (await stored('cntrProductHistory')).map((item) => item.name);
+  check(`${at} product names follow`, names.includes('Print Miku') && names.includes('Print Rin') && !names.some((name) => name.startsWith('Poster')), names);
+  check(`${at} live sales follow`, (await stored('cntrSales'))[0].product === 'Print Miku');
+  const past = (await stored('cntrEvents'))[0];
+  check(`${at} the past event keeps Poster`, past.products[0].name === 'Poster Miku' && past.sales[0].product === 'Poster Miku');
+
+  // Bundle: Stock only.
+  await open('Print');
+  check(`${at} bundle shown for Stock`, await page.isVisible('#categoryBundleField'));
+  await page.fill('#categoryBundleSize', '3');
+  await page.fill('#categoryBundlePrice', '100000');
+  await save();
+  check(`${at} bundle stored`, JSON.stringify((await category('Print')).bundle) === '{"size":3,"price":100000}', await category('Print'));
+  await open('General');
+  check(`${at} bundle hidden for Simple`, !(await page.isVisible('#categoryBundleField')));
+  check(`${at} General cannot be renamed or deleted`, (await page.isDisabled('#categoryName')) && !(await page.isVisible('#deleteCategoryBtn')));
+  await page.click('#closeCategoryBtn');
+  await sleep(300);
+
+  // Delete with products: pick where they go; a name clash blocks that one.
+  await open('Badge');
+  await page.click('#deleteCategoryBtn');
+  await sleep(300);
+  check(`${at} delete asks where the products go`, await page.evaluate(() => document.querySelector('#moveCategoryOverlay').classList.contains('open')));
+  const blocked = page.locator('#moveCategoryList .list-row', { hasText: 'Print' });
+  check(`${at} a clash is shown and blocked`, (await blocked.isDisabled()) && (await blocked.textContent()).includes('Print Miku'), await blocked.textContent());
+  check(`${at} move sheet fits`, (await overflow()) === 0);
+  await shot('move');
+  await page.locator('#moveCategoryList .list-row', { hasText: 'Keychain' }).click();
+  await sleep(300);
+  check(`${at} moving asks first`, await confirmOpen());
+  await page.click('#confirmModalConfirmBtn');
+  await sleep(300);
+  const moved = await typed('Keychain');
+  check(`${at} products move and take the one price`, !(await category('Badge')) && moved.map((item) => `${item.name}:${item.price}:${item.stock}`).join() === 'Keychain Miku:15000:3,Keychain Rin:15000:1', moved);
+  check(`${at} back on Products`, (await screen()) === 'productHistoryScreen');
+
+  // Delete without products: a plain confirm.
+  await page.click('#addCategoryBtn');
+  await sleep(300);
+  await page.fill('#categoryName', 'Spare');
+  await save();
+  await open('Spare');
+  await page.click('#deleteCategoryBtn');
+  await sleep(300);
+  check(`${at} an empty category asks plainly`, await confirmOpen());
+  await page.click('#confirmModalConfirmBtn');
+  await sleep(300);
+  check(`${at} empty category deleted`, !(await category('Spare')));
+  await page.close();
+}
+
+// A fresh install has nothing stored: the screen still writes the categories.
+const page = await browser.newPage({ viewport: { width: 412, height: 892 } });
+page.on('pageerror', (error) => errors.push(error.message));
+await page.goto(URL);
+await page.evaluate(() => { localStorage.clear(); localStorage.cntrSettings = JSON.stringify({ language: 'en', currency: 'IDR' }); localStorage['cntrMeta.tutorialDone'] = '1'; });
+await page.reload();
+await sleep(900);
+await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
+await sleep(300);
+await page.click('#addCategoryBtn');
+await sleep(300);
+await page.fill('#categoryName', 'Poster');
+await page.click('#saveCategoryBtn');
+await sleep(300);
+check('fresh install: category stored', await page.evaluate(() => JSON.parse(localStorage.cntrCategories || '[]').some((item) => item.name === 'Poster')));
+await page.close();
+
+check('no page errors', errors.length === 0, errors);
+await browser.close();
+done();
