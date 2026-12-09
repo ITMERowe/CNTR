@@ -312,14 +312,16 @@ test('import into a stored One-price category takes its price; a category the im
   const cat = { id: 'c', name: 'Sticker Cat', type: 'Sticker', price: 9000, cost: 0, color: '#000000' };
   const len = { id: 'l', name: 'Keychain Len', type: 'Keychain', price: 25000, cost: 0, color: '#000000', stock: 2 };
   const file = new Map([
-    ['cntrProducts', JSON.stringify([cat, len])],
+    ['cntrProducts', JSON.stringify([cat, len, { ...cat, id: 'd', name: 'Sticker Dog', price: 8000 }, { ...len, id: 'r', name: 'Keychain Rin', price: 30000 }])],
     ['cntrCategories', JSON.stringify([{ name: 'Sticker', counting: 'simple', pricing: 'product' }, { name: 'Keychain', counting: 'stock', pricing: 'category', price: 20000 }])],
   ]);
   const stored = new Map([['cntrCategories', JSON.stringify([{ name: 'Sticker', counting: 'simple', pricing: 'category', price: 15000 }])]]);
   const result = importProducts(stored, file, () => 'n');
   const prices = (key: string) => JSON.parse(result.changes.get(key)!).map((x: Product) => [x.name, x.price]);
-  assert.deepEqual(prices('cntrProducts'), [['Sticker Cat', 15000], ['Keychain Len', 25000]]);
-  assert.deepEqual(prices('cntrProductHistory'), [['Sticker Cat', 15000], ['Keychain Len', 25000]]);
+  // Two products each: the stored category reprices both; the one the import created keeps both file prices.
+  const expected = [['Sticker Cat', 15000], ['Keychain Len', 25000], ['Sticker Dog', 15000], ['Keychain Rin', 30000]];
+  assert.deepEqual(prices('cntrProducts'), expected);
+  assert.deepEqual(prices('cntrProductHistory'), expected);
 });
 
 test('import into data still waiting for the category update writes no categories (the update must still run)', () => {

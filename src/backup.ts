@@ -218,8 +218,8 @@ export function importProducts(stored: Map<string, string>, file: Map<string, st
     names.add(lower(incoming.name));
     const type = incoming.type || GENERAL;
     let category = categoryFor(type);
-    // A category already here sets the price when it has one price; one the import brings keeps the file's prices.
-    const here = Boolean(category);
+    // A category stored before the import sets the price when it has one price; one the import brings keeps the file's prices.
+    const here = category !== undefined && categories.indexOf(category) < storedCount;
     if (!category) {
       category = { ...(fileCategories.find((item) => lower(item.name) === lower(type)) as Category) };
       categories.push(category);
