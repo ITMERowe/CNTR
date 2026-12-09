@@ -1,6 +1,6 @@
 import { eventSummary, formatDay, lastSaleAt } from '../events';
 import { fmt } from '../formatters';
-import { groupTiles, variantLabel } from '../groups';
+import { groupKey, groupTiles, variantLabel } from '../groups';
 import { FREE_PAYMENT, paymentClass, productPayments } from '../payments';
 import type { PastEvent, Product, SaleRecord } from '../types';
 import { Icon } from './Icon';
@@ -18,7 +18,7 @@ function DateBlock({ value }: { value: Date | string }) {
   );
 }
 
-const formatTime = (date: Date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const formatTime = (date: Date) => date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 export function RecentSales({ sales, colorFor }: { sales: SaleRecord[]; colorFor: (name: string) => string }) {
   if (!sales.length) return <EmptyState icon="inbox" title={t('sales.none')} text={t('recent.emptyText')} />;
@@ -74,6 +74,7 @@ function ProductRow({ product, active, index, variant, onEdit, onToggle }: { pro
           <span>
             {free ? FREE_PAYMENT : fmt(product.price)}
             {free && !product.cost ? '' : ` · ${t('product.profitEach', { amount: fmt(product.price - product.cost) })}`}
+            {product.stock !== undefined && <> · <span class="nowrap">{t(product.stock ? 'stock.left' : 'stock.soldOut', { count: product.stock })}</span></>}
           </span>
           {!variant && !free && <PayDots methods={productPayments(product)} />}
         </span>
@@ -130,11 +131,11 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd }: 
               const paid = tile.find((product) => product.price > 0);
               return (
                 // Open by default; a tap on the name folds it (re-renders keep what the user chose).
-                <details class="product-group" key={`group:${tile[0].group!.toLowerCase()}`} style={{ '--bar': tile[0].color }} open>
+                <details class="product-group" key={`group:${groupKey(tile[0])}`} style={{ '--bar': tile[0].color }} open>
                   <summary class="product-group-title">
                     <span class="product-group-main">
                       <span class="product-group-name">
-                        <strong>{tile[0].group}</strong>
+                        <strong>{[tile[0].type, tile[0].group].filter(Boolean).join(' ')}</strong>
                         <span class="product-group-count">{tile.length}</span>
                       </span>
                       {paid && (

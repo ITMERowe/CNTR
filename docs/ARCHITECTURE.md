@@ -54,6 +54,8 @@ Dependencies point one way: `views/` and `ui/` read `state.ts`; `state.ts` never
 | `LiveEventMeta` | The live event's `id`, `name` (null = default "Event <date>"), `startedAt` and `dayBreaks` (times End day was pressed). Its sales and expenses are the live `cntrSales` / `cntrEventCosts`. |
 | `PastEvent` | A finished event: name, dates, `dayBreaks`, a `products` snapshot (colours and prices for edits), `sales`, `expenses`. |
 
+**Stock mode** (`stock.ts`, `AppSettings.stockMode`): its own product lists. Its products add `type` (the level above `group`) and `stock`. A group is its type and name (`groupKey`); the full name is "Type Character Variant". A sale takes 1 from stock, undo on Sell gives it back (`addStock`); past-event edits never touch stock. Sales, events and expenses are shared between modes, so reports read both modes' products (`everyProduct`). `importProducts` (`backup.ts`) adds a backup's products to the matching mode, keeping existing names.
+
 Event maths live in `src/events.ts` (pure, Node-tested): `splitDays()` (a sale belongs to the first day whose break is after it), `todaySales()`, `eventSummary()` (net = product profit − expenses), `adjustCount()` (History edits), `snapshotProducts()`. Every screen, Compare and the CSV use them, so totals always agree.
 
 Because older sales match by name, the product editor refuses a name that collides with another product, ignoring case (it would merge them). Renaming a product also renames its recorded sales.
@@ -74,11 +76,13 @@ Data is a set of JSON values under these keys. On the phone they live in an SQLi
 |---|---|
 | `cntrProducts` | Active products (the tiles on the sales screen) |
 | `cntrProductHistory` | Every product ever created, including deactivated ones |
+| `cntrStockProducts` | Stock mode's active products |
+| `cntrStockProductHistory` | Every Stock mode product ever created |
 | `cntrSales` | The live event's sales (all days) |
 | `cntrEventCosts` | The live event's expenses |
 | `cntrLiveEvent` | The live event's name, start and day breaks (`LiveEventMeta`); created on first launch from the existing sales |
 | `cntrEvents` | Past events (`PastEvent[]`), oldest first |
-| `cntrSettings` | Currency, compact money, new day on date change, sort by best sellers, compact tiles, `collapsedGroups` (folded Sell groups, lowercased), sound effects, `theme` (light/dark, resolved from the phone once), `language` (en/id; saved on first launch: `id` only for a fresh install on an Indonesian phone) |
+| `cntrSettings` | Currency, compact money, new day on date change, sort by best sellers, compact tiles, `collapsedGroups` (folded Sell groups, lowercased), sound effects, `stockMode`, `theme` (light/dark, resolved from the phone once), `language` (en/id; saved on first launch: `id` only for a fresh install on an Indonesian phone) |
 
 - List loaders only accept arrays, so corrupt data falls back to empty instead of crashing startup.
 - Settings are cached in memory (`fmt()` runs for every amount on screen); `saveSettings()` invalidates the cache.

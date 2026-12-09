@@ -41,6 +41,7 @@
       <main class="content">
         <p class="storage-alert" id="storageAlert" role="alert" hidden></p>
         <section class="screen active" tabindex="-1" id="salesScreen">
+          <div class="type-chips" id="typeChips" role="group" aria-label="Product type" data-i18n-aria="stock.types" hidden></div>
           <div class="sales-grid" id="grid"></div>
         </section>
 
@@ -104,6 +105,13 @@
               <section class="group" data-group="event">
                 <h2 class="group-title" data-i18n="event">Event</h2>
                 <div class="group-body">
+                  <label class="group-row" for="stockModeToggle">
+                    <span class="group-row-label"><span data-i18n="settings.stockMode">Stock mode</span><small data-i18n="settings.stockModeText">Its own products, with stock counted</small></span>
+                    <span class="switch">
+                      <input type="checkbox" id="stockModeToggle" role="switch" />
+                      <span class="switch-track" aria-hidden="true"></span>
+                    </span>
+                  </label>
                   <label class="group-row" for="newDayToggle">
                     <span class="group-row-label"><span data-i18n="settings.newDay">New day when the date changes</span><small data-i18n="settings.newDayText">On the first sale of a new date</small></span>
                     <span class="switch">
@@ -185,6 +193,7 @@
                   <div class="group-row"><span class="group-row-label" data-i18n="last_backup">Last backup</span><span class="about-value" id="lastBackupText">Never</span></div>
                   <button class="group-row group-link" id="exportBackupBtn" type="button"><span class="group-icon"><i data-icon="backup"></i></span><span class="group-row-label"><span data-i18n="export_backup">Export backup</span></span><i data-icon="chevron-right"></i></button>
                   <button class="group-row group-link" id="restoreBackupBtn" type="button"><span class="group-icon"><i data-icon="restore"></i></span><span class="group-row-label"><span data-i18n="restore_from_backup">Restore from backup</span><small data-i18n="replaces_all_data_on_this_phone">Replaces all data on this phone</small></span><i data-icon="chevron-right"></i></button>
+                  <button class="group-row group-link" id="importProductsBtn" type="button"><span class="group-icon"><i data-icon="package"></i></span><span class="group-row-label"><span data-i18n="import.title">Import products</span><small data-i18n="import.hint">Adds products from a backup file</small></span><i data-icon="chevron-right"></i></button>
                 </div>
                 <input type="file" id="restoreFileInput" hidden />
               </section>
@@ -283,6 +292,11 @@
                   </div>
                 </div>
               </div>
+              <div class="field" id="typeField" hidden>
+                <span class="field-label" id="typeLabel" data-i18n="stock.type">Type</span>
+                <div class="type-chips type-chips-wrap" id="typeOptions" role="group" aria-labelledby="typeLabel"></div>
+                <input class="input" id="editType" maxlength="100" type="text" placeholder="e.g. Poster" data-i18n-placeholder="product.groupPlaceholder" aria-labelledby="typeLabel" autocomplete="off" hidden />
+              </div>
               <div class="group-body">
                 <label class="group-row" for="editGroupToggle">
                   <span class="group-row-label" data-i18n="product.group">Group with variants</span>
@@ -307,9 +321,13 @@
                     <input class="input" id="editCost" type="text" inputmode="decimal" autocomplete="off" />
                   </label>
                 </div>
+                <label class="field" id="stockField" hidden>
+                  <span class="field-label" data-i18n="stock.stock">Stock</span>
+                  <input class="input" id="editStock" type="text" inputmode="numeric" autocomplete="off" />
+                </label>
               </div>
               <label class="field reveal" id="groupNameField" hidden>
-                <span class="field-label" data-i18n="product.groupName">Group name</span>
+                <span class="field-label" id="groupNameLabel">Group name</span>
                 <input class="input input-lg" id="editGroup" maxlength="1000" type="text" placeholder="e.g. Poster" data-i18n-placeholder="product.groupPlaceholder" autocomplete="off" />
               </label>
               <div class="field">
@@ -321,6 +339,7 @@
                   <span class="field-label" data-i18n="product.variant">Variant</span>
                   <span class="field-label" id="variantPriceLabel">Price</span>
                   <span class="field-label" id="variantCostLabel">Cost</span>
+                  <span class="field-label" id="variantStockLabel" data-i18n="stock.stock" hidden>Stock</span>
                 </div>
                 <div class="variant-list" id="editVariants"></div>
                 <button class="btn btn-secondary add-variant" id="addVariantBtn" type="button"><i data-icon="plus"></i><span data-i18n="product.addVariant">Add variant</span></button>
@@ -339,6 +358,23 @@
         <button class="tab" data-tab="historyScreen" type="button"><i data-icon="history"></i><span class="tab-label" data-i18n="history">History</span></button>
         <button class="tab" data-tab="settingsScreen" type="button"><i data-icon="settings"></i><span class="tab-label" data-i18n="settings">Settings</span></button>
       </nav>
+
+      <div class="sheet-overlay" id="restockOverlay">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="restockTitle">
+          <div class="sheet-header">
+            <h2 class="sheet-title" id="restockTitle">Restock</h2>
+            <button type="button" class="icon-btn" id="restockCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
+          </div>
+          <label class="field">
+            <span class="field-label" data-i18n="stock.amount">How many to add</span>
+            <input class="input input-lg" id="restockInput" type="text" inputmode="numeric" autocomplete="off" />
+          </label>
+          <div class="sheet-actions">
+            <button type="button" class="btn btn-secondary" id="restockCancelBtn" data-i18n="cancel">Cancel</button>
+            <button type="button" class="btn btn-primary" id="restockAddBtn" data-i18n="stock.add">Add</button>
+          </div>
+        </div>
+      </div>
 
       <div class="sheet-overlay" id="saveModalOverlay">
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle">

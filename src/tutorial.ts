@@ -19,7 +19,8 @@ export function practiceData(currency: Currency, settings?: string) {
     ['cntrProducts', JSON.stringify(products)],
     ['cntrProductHistory', JSON.stringify(products)],
   ]);
-  if (settings) values.set('cntrSettings', settings);
+  // The tour teaches Simple mode, whichever mode the seller uses.
+  if (settings) values.set('cntrSettings', JSON.stringify({ ...JSON.parse(settings), stockMode: false }));
   return values;
 }
 

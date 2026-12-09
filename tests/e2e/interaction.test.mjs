@@ -61,6 +61,8 @@ for (const width of [320, 360, 393, 412]) {
 
   await page.keyboard.press('Escape');
   await page.click('.tabbar .tab[data-tab="settingsScreen"]');
+  await page.click('#confirmModalConfirmBtn'); // the dragged colour is an unsaved change
+  await sleep(300);
   await page.evaluate(() => document.querySelector('.content').scrollTo(0, 99999)); // About sits at the bottom of Settings; pages scroll inside .content
   const scrolled = await page.evaluate(() => document.querySelector('.content').scrollTop);
   await page.click('#openAboutMenuBtn');

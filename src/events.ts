@@ -75,7 +75,7 @@ export function snapshotProducts(sales: SaleRecord[], known: Product[]): Product
   for (const sale of [...sales].sort((a, b) => time(a.timestamp) - time(b.timestamp))) {
     const match = known.find((product) => product.name === sale.product);
     const id = sale.productId ?? match?.id;
-    byName.set(sale.product, { ...(id && { id }), name: sale.product, price: sale.price, cost: sale.cost, color: match?.color ?? '', ...(match?.payments && { payments: [...match.payments] }), ...(match?.group && { group: match.group }) });
+    byName.set(sale.product, { ...(id && { id }), name: sale.product, price: sale.price, cost: sale.cost, color: match?.color ?? '', ...(match?.payments && { payments: [...match.payments] }), ...(match?.group && { group: match.group }), ...(match?.type && { type: match.type }) });
   }
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

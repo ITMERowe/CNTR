@@ -9,7 +9,7 @@ import type { EventCost, Product, SaleRecord } from '../types';
 import { holdToDelete } from '../ui/dom';
 import { Icon } from './Icon';
 import { Card, EmptyState, Hero, Highlights, Kpi, PaymentSplit, ProductRows, profitClass } from './ReportParts';
-import { t, tn } from '../i18n';
+import { locale, t, tn } from '../i18n';
 
 export interface EventEditHandlers {
   onAdjust: (day: number, product: string, payment: string, delta: 1 | -1) => void;
@@ -156,6 +156,7 @@ export function EventScreen(props: Props) {
   return (
     <>
       <div class="event-name-row">
+        <h1 class="event-heading">
         {props.onRename ? (
           <button class="event-name" id="eventNameBtn" type="button" onClick={props.onRename} aria-label={t('event.renameLabel', { name })}>
             <span class="event-name-text">{name}</span>
@@ -166,6 +167,7 @@ export function EventScreen(props: Props) {
             <span class="event-name-text">{name}</span>
           </span>
         )}
+        </h1>
         {live && <span class="chip chip-live">{t('live')}</span>}
       </div>
 
@@ -203,7 +205,7 @@ export function EventScreen(props: Props) {
           <Hero label={summary.net < 0 ? t('deficit') : t('net_profit')} value={fmt(summary.net)} tone={summary.net < 0 ? 'negative' : undefined} />
           <div class="kpi-row">
             <Kpi label={t('revenue')} value={fmt(summary.revenue)} hint={tn('count.sale', summary.count)} />
-            <Kpi label={t('profit')} value={fmt(summary.productProfit)} hint={t('margin', { pct: marginPercent(summary.revenue, summary.productProfit).toFixed(1) })} tone={summary.productProfit < 0 ? 'is-negative' : undefined} />
+            <Kpi label={t('profit')} value={fmt(summary.productProfit)} hint={t('margin', { pct: marginPercent(summary.revenue, summary.productProfit).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })} tone={summary.productProfit < 0 ? 'is-negative' : undefined} />
             <Kpi label={t('expenses')} value={fmt(summary.expenses)} hint={tn('count.item', expenses.length)} />
           </div>
           {!live && !edit && sales.length > 0 && (
