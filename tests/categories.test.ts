@@ -230,3 +230,33 @@ test('names: round trips come back the same', () => {
   const poster = renameCategory([mug], GENERAL, 'Poster')[0];
   assert.deepEqual(renameCategory([poster], 'Poster', GENERAL)[0], mug);
 });
+
+test('rename: only names with the old prefix change, and renaming back restores them', () => {
+  const list = [p({ id: 'a', name: 'Mug', type: 'General (stock)' }), p({ id: 'b', name: 'General (stock) Cup', type: 'General (stock)' }), p({ id: 'c', name: 'Pin' })];
+  const merch = renameCategory(list, 'General (stock)', 'Merch');
+  assert.deepEqual(merch.map((x) => [x.name, x.type]), [['Mug', 'Merch'], ['Merch Cup', 'Merch'], ['Pin', undefined]]);
+  assert.deepEqual(moveBlocked(list, 'General (stock)', 'Merch'), []);
+  assert.deepEqual(renameCategory(merch, 'Merch', 'General (stock)'), list);
+  const poster = [p({ name: 'Poster Print Miku', type: 'Poster' })];
+  assert.deepEqual(renameCategory(renameCategory(poster, 'Poster', 'Print'), 'Print', 'Poster'), poster);
+});
+
+test('a rename or move that would give two of its products one name is refused, with the names', () => {
+  // The reported pair (the update's "Mug" and the editor's "General (stock) Mug"): a rename keeps both apart
+  // ("Mug", "Merch Mug"), so it is allowed; a Delete-move would make both "Merch Mug", so it is refused.
+  const pair = [p({ id: 'a', name: 'Mug', type: 'General (stock)' }), p({ id: 'b', name: 'General (stock) Mug', type: 'General (stock)' }), p({ id: 'c', name: 'Cup' })];
+  assert.deepEqual(renameCategory(pair, 'General (stock)', 'Merch').map((x) => x.name), ['Mug', 'Merch Mug', 'Cup']);
+  assert.deepEqual(moveBlocked(pair, 'General (stock)', 'Merch'), []);
+  assert.deepEqual(moveBlocked(pair, 'General (stock)', 'Merch', true), ['Merch Mug']);
+  assert.deepEqual(moveBlocked(pair, 'General (stock)', GENERAL, true), ['Mug']);
+  // A rename into a prefix one product already carries: "Print Miku" (unprefixed in Poster) and "Poster Miku" both become "Print Miku".
+  const clash = [p({ id: 'a', name: 'Print Miku', type: 'Poster' }), p({ id: 'b', name: 'Poster Miku', type: 'Poster' })];
+  assert.deepEqual(moveBlocked(clash, 'Poster', 'Print'), ['Print Miku']);
+  // Two moved products that already shared a name (older data) are not a new clash.
+  assert.deepEqual(moveBlocked([p({ id: 'a', name: 'Poster Rin', type: 'Poster' }), p({ id: 'b', name: 'Poster Rin', type: 'Poster' })], 'Poster', 'Print'), []);
+  // Normal rename and move still allowed.
+  const ok = [p({ id: 'a', name: 'Poster Miku', type: 'Poster' }), p({ id: 'b', name: 'Poster Rin', type: 'Poster' }), p({ id: 'c', name: 'Badge Miku', type: 'Badge' })];
+  assert.deepEqual(moveBlocked(ok, 'Poster', 'Print'), []);
+  assert.deepEqual(moveBlocked(ok, 'Poster', 'Badge', true), ['Badge Miku']);
+  assert.deepEqual(moveBlocked(ok, 'Poster', GENERAL, true), []);
+});

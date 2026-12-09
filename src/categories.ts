@@ -42,25 +42,48 @@ export function placedName(product: Pick<Product, 'name' | 'type'> | null | unde
   return { name: (type ? groupedName(type, bare) : bare).slice(0, max), type };
 }
 
-/** A product of `from` once its category is saved as `to`: kept when the name stays, else moved by placedName (a case-only rename too). */
-const renamed = (product: Product, from: string, to: string): Product => {
+/**
+ * A product of `from` once its category is saved as `to`. A move (Delete into another category) follows placedName. A rename
+ * (also of case only) swaps the old "<type> " prefix for the new one and keeps any other name, so renaming back restores every
+ * name; a General product, or a rename into General, follows placedName. The same name: nothing changes.
+ */
+const renamed = (product: Product, from: string, to: string, move = false): Product => {
   if (!same(product.type || GENERAL, from)) return product;
-  const copy = { ...product, ...placedName(from === to ? product : null, to, shortName(product)) };
+  let placed: { name: string; type?: string };
+  if (from === to) placed = { name: product.name, type: product.type };
+  else if (move || !product.type || same(to, GENERAL)) placed = placedName(null, to, shortName(product));
+  else placed = { name: product.name.startsWith(`${product.type} `) ? `${to} ${shortName(product)}` : product.name, type: to };
+  const copy = { ...product, ...placed };
   if (!copy.type) delete copy.type;
   return copy;
 };
 
-export const renameCategory = (products: Product[], from: string, to: string): Product[] => (same(from, to) && same(to, GENERAL) ? products : products.map((product) => renamed(product, from, to)));
+/** `move`: Delete moving the products into another category; otherwise a rename of `from` to `to`. */
+export const renameCategory = (products: Product[], from: string, to: string, move = false): Product[] => (same(from, to) && same(to, GENERAL) ? products : products.map((product) => renamed(product, from, to, move)));
 
 export const inCategory = (product: Product, name: string) => same(product.type || GENERAL, name);
 
-/** The products after `category` is saved over `from` (a rename, or a delete that moves them in): renamed, then priced. */
-export const intoCategory = (products: Product[], category: Category, from = category.name) => applyCategoryPrice(renameCategory(products, from, category.name), category);
+/** The products after `category` is saved over `from` (a rename, or with `move` a delete that moves them in): renamed, then priced. */
+export const intoCategory = (products: Product[], category: Category, from = category.name, move = false) => applyCategoryPrice(renameCategory(products, from, category.name, move), category);
 
-/** Full names that would repeat if the products of `from` moved to `to`. */
-export function moveBlocked(products: Product[], from: string, to: string): string[] {
+/**
+ * Full names that would repeat if the products of `from` moved to (or, without `move`, were renamed to) `to`: a name another
+ * product already has, or one two of the moved products would share (two that already shared it are not new, so not listed).
+ */
+export function moveBlocked(products: Product[], from: string, to: string, move = false): string[] {
   const names = new Set(products.filter((product) => !same(product.type || GENERAL, from)).map((product) => product.name.toLowerCase()));
-  return products.filter((product) => same(product.type || GENERAL, from)).map((product) => renamed(product, from, to).name).filter((name) => names.has(name.toLowerCase()));
+  const moved = products.filter((product) => same(product.type || GENERAL, from));
+  const before = new Map<string, Set<string>>();
+  const out: string[] = [];
+  for (const product of moved) {
+    const name = renamed(product, from, to, move).name;
+    const key = name.toLowerCase();
+    const olds = before.get(key) ?? new Set<string>();
+    olds.add(product.name.toLowerCase());
+    before.set(key, olds);
+    if ((names.has(key) || olds.size > 1) && !out.some((item) => same(item, name))) out.push(name);
+  }
+  return out;
 }
 
 /** Appends a Simple category for any product type without one. */

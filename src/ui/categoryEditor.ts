@@ -82,6 +82,9 @@ function refuse(input: HTMLInputElement, message: string) {
   input.focus();
 }
 
+/** Names a rename (or with `move`, a Delete-move) would repeat, in the hidden and the active list (older data may differ). */
+const blockedNames = (from: string, to: string, move = false) => [...new Set([state.productHistory, state.products].flatMap((list) => moveBlocked(list, from, to, move)))];
+
 /** How many products' prices `next` changes. */
 const priceChanges = (next: typeof state.productHistory) => next.filter((product, i) => product.price !== state.productHistory[i].price).length;
 
@@ -94,9 +97,9 @@ function blocked() {
 }
 
 /** Writes the categories and both product lists in one tick; live sales follow renamed products (past events keep theirs). */
-function commit(categories: Category[], category: Category, from: string) {
+function commit(categories: Category[], category: Category, from: string, move = false) {
   const before = state.productHistory.map((product) => product.name);
-  for (const list of [state.products, state.productHistory]) list.splice(0, list.length, ...intoCategory(list, category, from));
+  for (const list of [state.products, state.productHistory]) list.splice(0, list.length, ...intoCategory(list, category, from, move));
   state.productHistory.forEach((product, i) => product.name !== before[i] && renameSales(before[i], product));
   state.categories = categories;
   saveCategories(categories);
@@ -124,7 +127,7 @@ function saveCategory() {
   const next = withCategory(list, category, editing ?? undefined);
   if (next === list) return refuse(el.categoryName, t('category.nameTaken', { name }));
   const from = editing ?? name;
-  const clash = from === name ? [] : moveBlocked(state.productHistory, from, name);
+  const clash = from === name ? [] : blockedNames(from, name);
   if (clash.length) {
     feedback('warn');
     showMessage(t('category.clashTitle'), t('category.clashText', { names: clash.join(', ') }));
@@ -164,7 +167,7 @@ function deleteCategory() {
   el.moveCategoryText.textContent = t('category.moveText', { products: tn('count.product', count), name });
   el.moveCategoryList.replaceChildren(
     ...others().map((target, index) => {
-      const clash = moveBlocked(state.productHistory, name, target.name);
+      const clash = blockedNames(name, target.name, true);
       const row = Object.assign(document.createElement('button'), { type: 'button', className: 'list-row list-row-link', disabled: clash.length > 0 });
       row.style.setProperty('--i', String(index));
       const main = Object.assign(document.createElement('span'), { className: 'list-main' });
@@ -186,14 +189,14 @@ function deleteCategory() {
 
 function confirmMove(from: string, target: Category, count: number) {
   closeSheet(el.moveCategoryOverlay);
-  const changed = priceChanges(intoCategory(state.productHistory, target, from));
+  const changed = priceChanges(intoCategory(state.productHistory, target, from, true));
   const prices = changed ? ` ${t('category.movePrices', { products: tn('count.product', changed), price: fmt(target.price ?? 0) })}` : '';
   openConfirmModal(
     t('category.moveMessage', { products: tn('count.product', count), target: target.name, name: from }) + prices,
     t('delete'),
     () => {
       const categories = allCategories().filter((category) => !same(category.name, from));
-      commit(categories, target, from);
+      commit(categories, target, from, true);
       removeCategory(from, categories);
     },
     { title: t('category.deleteTitle') },
