@@ -164,6 +164,10 @@ function deleteCategory() {
       return row;
     }),
   );
+  // Nowhere to move them (the only category, or every target blocked): say so; Cancel stays.
+  const rows = [...el.moveCategoryList.querySelectorAll('button')];
+  if (!rows.some((row) => !row.disabled)) el.moveCategoryText.textContent = t('category.addFirst');
+  el.moveCategoryList.hidden = !rows.length;
   openSheet(el.moveCategoryOverlay);
 }
 

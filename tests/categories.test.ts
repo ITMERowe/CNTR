@@ -128,3 +128,17 @@ test('saving a category: a rename carries its products, then one price covers th
   assert.equal(list[0].name, 'Poster Miku'); // the input is not changed
   assert.ok(inCategory(list[2], GENERAL) && inCategory(list[0], 'poster') && !inCategory(list[0], GENERAL));
 });
+
+test('moving into General drops the type and the name prefix; clashes are checked on the bare names; the round trip comes back', () => {
+  const list = [p({ id: 'a', name: 'Badge Miku', type: 'Badge', price: 20000, stock: 3 }), p({ id: 'b', name: 'Badge Rin', type: 'Badge', price: 20000, stock: 1 }), p({ id: 'c', name: 'Mug', price: 9000 })];
+  const general: Category = { name: GENERAL, counting: 'simple', pricing: 'product' };
+  const moved = intoCategory(list, general, 'Badge');
+  assert.deepEqual(moved.map((x) => [x.id, x.name, 'type' in x, x.price, x.stock]), [['a', 'Miku', false, 20000, 3], ['b', 'Rin', false, 20000, 1], ['c', 'Mug', false, 9000, undefined]]);
+  assert.deepEqual(moveBlocked([...list, p({ id: 'd', name: 'Miku' })], 'Badge', GENERAL), ['Miku']);
+  assert.deepEqual(moveBlocked(list, 'Badge', GENERAL), []);
+  // Out of General into a typed category: the prefix comes back.
+  const back = intoCategory(moved, { name: 'Badge', counting: 'stock', pricing: 'product' }, GENERAL);
+  assert.deepEqual(back.map((x) => [x.name, x.type, x.price, x.stock]), [['Badge Miku', 'Badge', 20000, 3], ['Badge Rin', 'Badge', 20000, 1], ['Badge Mug', 'Badge', 9000, undefined]]);
+  // Saving General itself changes no name.
+  assert.deepEqual(intoCategory(list, general).map((x) => x.name), ['Badge Miku', 'Badge Rin', 'Mug']);
+});

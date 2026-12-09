@@ -19,13 +19,20 @@ export function withCategory(list: Category[], category: Category, oldName?: str
 export const applyCategoryPrice = (products: Product[], category: Category): Product[] =>
   products.map((product) => (category.pricing === 'category' && category.price !== undefined && same(product.type || GENERAL, category.name) ? { ...product, price: category.price } : { ...product }));
 
+/** General holds products with no type and no name prefix: moving in drops both; moving out adds them. */
 const renamed = (product: Product, from: string, to: string): Product => {
-  if (!product.type || !same(product.type, from)) return product;
-  const prefix = `${product.type} `;
-  return { ...product, type: to, name: product.name.startsWith(prefix) ? `${to} ${product.name.slice(prefix.length)}` : product.name };
+  if (!same(product.type || GENERAL, from)) return product;
+  const prefixed = Boolean(product.type) && product.name.startsWith(`${product.type} `);
+  const bare = prefixed ? product.name.slice(product.type!.length + 1) : product.name;
+  if (same(to, GENERAL)) {
+    const copy = { ...product, name: bare };
+    delete copy.type;
+    return copy;
+  }
+  return { ...product, type: to, name: prefixed || !product.type ? `${to} ${bare}` : product.name };
 };
 
-export const renameCategory = (products: Product[], from: string, to: string): Product[] => products.map((product) => renamed(product, from, to));
+export const renameCategory = (products: Product[], from: string, to: string): Product[] => (same(from, to) && same(to, GENERAL) ? products : products.map((product) => renamed(product, from, to)));
 
 export const inCategory = (product: Product, name: string) => same(product.type || GENERAL, name);
 

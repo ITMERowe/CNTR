@@ -137,6 +137,18 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} products move and take the one price`, !(await category('Badge')) && moved.map((item) => `${item.name}:${item.price}:${item.stock}`).join() === 'Keychain Miku:15000:3,Keychain Rin:15000:1', moved);
   check(`${at} back on Products`, (await screen()) === 'productHistoryScreen');
 
+  // Into General: no type, no prefix; prices, stock and ids stay.
+  await open('Keychain');
+  await page.click('#deleteCategoryBtn');
+  await sleep(300);
+  await page.locator('#moveCategoryList .list-row', { hasText: 'General' }).click();
+  await sleep(300);
+  await page.click('#confirmModalConfirmBtn');
+  await sleep(300);
+  const general = (await stored('cntrProductHistory')).filter((item) => item.id === 'c' || item.id === 'd');
+  check(`${at} moved into General bare`, !(await category('Keychain')) && general.map((item) => `${item.name}:${'type' in item}:${item.price}:${item.stock}`).join() === 'Miku:false:15000:3,Rin:false:15000:1', general);
+  check(`${at} sheets stay inside the app`, await page.evaluate(() => ['confirmModalOverlay', 'saveModalOverlay', 'expenseModalOverlay', 'compareModalOverlay', 'toast'].every((id) => document.getElementById(id).closest('.app'))));
+
   // Delete without products: a plain confirm.
   await page.click('#addCategoryBtn');
   await sleep(300);
@@ -167,6 +179,18 @@ await page.fill('#categoryName', 'Poster');
 await page.click('#saveCategoryBtn');
 await sleep(300);
 check('fresh install: category stored', await page.evaluate(() => JSON.parse(localStorage.cntrCategories || '[]').some((item) => item.name === 'Poster')));
+
+// The only category with products: nowhere to move them.
+await page.evaluate((list) => { localStorage.clear(); localStorage.cntrSettings = JSON.stringify({ stockMode: true, language: 'en', currency: 'IDR' }); localStorage.cntrStockProducts = localStorage.cntrStockProductHistory = list; localStorage['cntrMeta.tutorialDone'] = '1'; }, JSON.stringify([STOCK[0]]));
+await page.reload();
+await sleep(900);
+await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
+await sleep(300);
+await page.locator('#categoryList .list-row', { hasText: 'Poster' }).click();
+await sleep(300);
+await page.click('#deleteCategoryBtn');
+await sleep(300);
+check('only category: says to add another first', (await page.textContent('#moveCategoryText')) === 'Add another category first' && (await page.isVisible('#moveCategoryCancelBtn')));
 await page.close();
 
 check('no page errors', errors.length === 0, errors);
