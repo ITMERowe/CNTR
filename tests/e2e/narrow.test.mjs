@@ -35,8 +35,8 @@ for (const [width, height] of [[320, 700], [640, 360], [780, 360]]) {
   for (const n of [0, 0, 1, 1, 2, 2]) await page.locator('.tile .pay-add').nth(n).click();
   await sleep(400);
   await none('Sell does not scroll sideways', '.content');
-  const room = await page.evaluate(() => document.querySelector('#bundleBar').getBoundingClientRect().top - document.querySelector('.content').getBoundingClientRect().top);
-  check(`${at} tiles keep room above the pick bar`, room >= 120, room);
+  const room = await page.evaluate(() => innerHeight - document.querySelector('#bundleBar').getBoundingClientRect().bottom);
+  check(`${at} tiles keep room below the pick bar`, room >= 120, room);
   check(`${at} each remove mark is visible`, await page.evaluate(() => [...document.querySelectorAll('.bundle-pick-x')].length === 3 && [...document.querySelectorAll('.bundle-pick')].every((n) => n.querySelector('.bundle-pick-x').getBoundingClientRect().right <= n.getBoundingClientRect().right)));
   check(`${at} one pick button per product`, await page.evaluate(() => [...document.querySelectorAll('.tile .tile-pay')].every((t) => t.querySelectorAll('.pay-add').length === 1)));
   if (process.env.CNTR_SHOTS) await page.screenshot({ path: `${process.env.CNTR_SHOTS}/narrow-pick-${width}.png` });

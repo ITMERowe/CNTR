@@ -58,11 +58,12 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await chip('categoryCounting', 'stock');
   await chip('categoryPricing', 'category');
   await page.fill('#categoryPrice', '15000');
+  await page.fill('#categoryCost', '5000');
   check(`${at} Category screen fits`, (await overflow()) === 0);
   await shot('edit');
   await save();
   const keychain = await category('Keychain');
-  check(`${at} Keychain stored`, keychain?.counting === 'stock' && keychain.pricing === 'category' && keychain.price === 15000, keychain);
+  check(`${at} Keychain stored`, keychain?.counting === 'stock' && keychain.pricing === 'category' && keychain.price === 15000 && keychain.cost === 5000, keychain);
   check(`${at} Save goes back to Products`, (await screen()) === 'productHistoryScreen');
 
   // A product added later in Keychain gets the one price, its stock and the prefix.
@@ -70,14 +71,14 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await page.click('#openProductEdit');
   await sleep(200);
   await page.click('#typeOptions .type-chip[data-value="Keychain"]');
-  check(`${at} the editor hides Price for Keychain`, !(await page.isVisible('#editPrice')) && (await page.isVisible('#editStock')));
+  check(`${at} the editor hides Price and Cost for Keychain`, !(await page.isVisible('#editPrice')) && !(await page.isVisible('#editCost')) && (await page.isVisible('#editStock')));
   if (await page.isChecked('#editGroupToggle')) await page.click('label[for="editGroupToggle"]');
   await page.fill('#editName', 'Len');
   await page.fill('#editStock', '2');
   await page.click('#saveProductBtn');
   await sleep(300);
   const len = (await stored('cntrProductHistory')).find((item) => item.name === 'Keychain Len');
-  check(`${at} products added later get 15000`, len?.type === 'Keychain' && len.price === 15000 && len.stock === 2, len);
+  check(`${at} products added later get 15000`, len?.type === 'Keychain' && len.price === 15000 && len.cost === 5000 && len.stock === 2, len);
   // Opened and saved with nothing changed: id, price and stock stay.
   await tab('productHistoryScreen');
   await page.click('.product-edit-btn[data-name="Keychain Len"]');
@@ -107,6 +108,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await open('Poster');
   await chip('categoryPricing', 'category');
   await page.fill('#categoryPrice', '35000');
+  await page.fill('#categoryCost', '7000');
   await save();
   const message = await page.textContent('#confirmModalMessage');
   check(`${at} the confirm says how many change`, (await confirmOpen()) && message.includes('2 products'), message);
