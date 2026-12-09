@@ -4120,8 +4120,7 @@ body.is-picking .tile-pay .pay-label {
     grid-column: 1 / -1;
   }
 
-  #productEditScreen :is(#typeField, .group-body, #groupNameField, #paymentsField),
-  #categoryEditScreen .form > :is(.field:nth-child(-n + 3)) {
+  #productEditScreen :is(#typeField, .group-body, #groupNameField, #paymentsField) {
     grid-column: 1 / span 3;
   }
 
@@ -4130,8 +4129,13 @@ body.is-picking .tile-pay .pay-label {
     grid-row: 2 / span 4;
   }
 
-  #categoryEditScreen :is(#categoryPriceField, #categoryBundleField) {
-    grid-column: 4 / -1;
+  /* Each half stacks on its own, so a short field is never stretched to match the one beside it. */
+  #categoryEditScreen .form-col {
+    display: grid;
+    gap: var(--s3);
+    align-content: start;
+    grid-column: span 3;
+    grid-row: 1;
   }
 
   #removeProductBtn,
@@ -4149,7 +4153,7 @@ body.is-picking .tile-pay .pay-label {
   }
 
   #categoryEditScreen :is(#deleteCategoryBtn, #saveCategoryBtn) {
-    grid-row: 4;
+    grid-row: 2;
   }
 }
 
@@ -4187,13 +4191,13 @@ body.is-picking .tile-pay .pay-label {
     max-width: 840px;
   }
 
-  :is(#eventCard, #pastEventCard, #historyScreen .stack, #settingsScreen .stack, #productHistoryList) {
+  :is(#eventCard, #pastEventCard, #historyScreen .stack, #settingsScreen .stack) {
     display: block;
     column-count: 2;
     column-gap: var(--s5);
   }
 
-  :is(#eventCard, #pastEventCard, #historyScreen .stack, #settingsScreen .stack, #productHistoryList) > * {
+  :is(#eventCard, #pastEventCard, #historyScreen .stack, #settingsScreen .stack) > * {
     break-inside: avoid;
     margin-bottom: var(--s3);
   }
@@ -4201,6 +4205,23 @@ body.is-picking .tile-pay .pay-label {
   :is(#eventCard, #pastEventCard) > :is(.event-name-row, .event-when, .report-hero, .kpi-row, .event-actions),
   #historyScreen .stack > .btn {
     column-span: all;
+  }
+
+  #eventCard > .event-actions,
+  #pastEventCard > .event-actions {
+    margin-top: var(--s4);
+  }
+
+  /* Products: groups in reading order (left to right, then down), not column by column. */
+  #productHistoryList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3) var(--s5);
+    align-items: start;
+  }
+
+  #productHistoryList > * {
+    margin-bottom: 0;
   }
 
   /* A card that is mid-fold or mid-day must not split between columns. */
@@ -4213,6 +4234,15 @@ body.is-picking .tile-pay .pay-label {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--s5);
   }
+
+  /* A divider above every row but the first line, so it works for any count and never closes a column. */
+  .category-list .list-row {
+    border-bottom: 0;
+  }
+
+  .category-list .list-row:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
 }
 
 /* The Products part of a report (view switch + list), kept together; nothing in it, nothing shown (no extra gap on phones). */
@@ -4224,4 +4254,11 @@ body.is-picking .tile-pay .pay-label {
 
 .report-products:empty {
   display: none;
+}
+
+/* Phones: the two halves of the Category form are just its fields, in one column. */
+@media (max-width: 719px) {
+  .form-col {
+    display: contents;
+  }
 }

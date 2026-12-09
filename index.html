@@ -363,6 +363,7 @@
               <h1 class="page-title" id="categoryEditTitle">Category</h1>
             </div>
             <div class="form">
+              <div class="form-col">
               <label class="field">
                 <span class="field-label" data-i18n="name">Name</span>
                 <input class="input input-lg" id="categoryName" maxlength="100" type="text" placeholder="e.g. Poster" data-i18n-placeholder="category.namePlaceholder" autocomplete="off" />
@@ -381,6 +382,8 @@
                   <button class="type-chip" type="button" data-value="product" data-i18n="category.perProduct">Per product</button>
                 </div>
               </div>
+              </div>
+              <div class="form-col">
               <div class="field-row reveal" id="categoryPriceField" hidden>
                 <label class="field">
                   <span class="field-label" id="categoryPriceLabel">Price</span>
@@ -403,6 +406,7 @@
                     <input class="input" id="categoryBundlePrice" type="text" inputmode="decimal" autocomplete="off" />
                   </label>
                 </div>
+              </div>
               </div>
               <button class="btn btn-primary btn-block" id="saveCategoryBtn" type="button" data-i18n="save">Save</button>
               <button class="btn btn-block btn-delete" id="deleteCategoryBtn" type="button"><i data-icon="trash"></i><span data-i18n="category.delete">Delete category</span></button>
