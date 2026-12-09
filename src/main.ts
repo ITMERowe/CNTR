@@ -145,9 +145,13 @@ function activeBundle() {
 /** Stock behaviour (sold out, restock) only for products of Stock categories. */
 const isOut = (product: Product) => isStock(state.categories, product) && soldOut(product);
 
+/** When the pick bar last closed: it covers the category chips, so a double tap on Pay must not land its second tap on one. */
+let pickBarClosedAt = 0;
+
 /** Shows the switch and the pick bar; drops picks once their type is no longer on screen. */
 function renderBundle() {
   const bundle = activeBundle();
+  const wasPicking = !el.bundleBar.hidden; // paying and Cancel clear `picking` before this runs
   if (picking && (!bundle || picking.type !== stockView.type || picking.picks.length > bundle.size)) picking = null;
   if (picking) {
     // Saving the list replaces the product objects: follow them by id, and drop everything if a pick changed or is gone.
@@ -158,6 +162,7 @@ function renderBundle() {
   el.bundleSwitchRow.hidden = !bundle;
   el.bundleToggle.checked = Boolean(picking);
   if (bundle) el.bundleSwitchText.textContent = t('bundle.switch', { size: bundle.size, price: fmt(bundle.price) });
+  if (wasPicking && !picking) pickBarClosedAt = Date.now();
   el.bundleBar.hidden = !picking;
   document.body.classList.toggle('is-picking', Boolean(picking));
   if (!picking || !bundle) {
@@ -410,6 +415,7 @@ function renderTypeChips(products: Product[]) {
       const chip = Object.assign(document.createElement('button'), { type: 'button', className: 'type-chip', textContent: type });
       chip.setAttribute('aria-pressed', String(type === stockView.type));
       chip.addEventListener('click', () => {
+        if (Date.now() - pickBarClosedAt < 400) return;
         stockView.type = type;
         feedback('step');
         render();

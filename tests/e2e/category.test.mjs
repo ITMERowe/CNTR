@@ -146,7 +146,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} bundle stored`, JSON.stringify((await category('Print')).bundle) === '{"size":3,"price":100000}', await category('Print'));
   await open('General');
   check(`${at} bundle hidden for Simple`, !(await page.isVisible('#categoryBundleField')));
-  check(`${at} General cannot be renamed or deleted`, (await page.isDisabled('#categoryName')) && !(await page.isVisible('#deleteCategoryBtn')));
+  check(`${at} General can be renamed but not deleted`, !(await page.isDisabled('#categoryName')) && !(await page.isVisible('#deleteCategoryBtn')));
   await page.click('#closeCategoryBtn');
   await sleep(300);
 
