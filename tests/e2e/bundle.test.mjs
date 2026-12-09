@@ -49,8 +49,8 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await half(B).click();
   await sleep(300);
   check(`${at} bar fits`, (await overflow()) === 0 && (await page.locator('.bundle-pay .btn').count()) === 2);
-  const clear = await page.evaluate(() => { const c = document.querySelector('.content'); c.scrollTo(0, 99999); const last = [...document.querySelectorAll('.tile')].pop(); return [last.getBoundingClientRect().bottom, document.querySelector('#bundleBar').getBoundingClientRect().top]; });
-  check(`${at} the last tile scrolls clear of the bar`, clear[0] <= clear[1] + 1, clear);
+  const clear = await page.evaluate(() => { document.querySelector('.content').scrollTo(0, 0); return [document.querySelector('.tile').getBoundingClientRect().top, document.querySelector('#bundleBar').getBoundingClientRect().bottom]; });
+  check(`${at} the first tile starts below the bar`, clear[0] >= clear[1] - 1, clear);
   if (process.env.CNTR_SHOTS) await page.screenshot({ path: `${process.env.CNTR_SHOTS}/bundle-${width}.png` });
   await page.locator('.bundle-pay .btn').first().dblclick();
   // The second tap of a double tap lands on the grid: no restock sheet, no undo, no sale.

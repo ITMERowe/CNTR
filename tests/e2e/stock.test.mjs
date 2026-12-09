@@ -68,13 +68,11 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const a4 = await find('Poster Miku A4');
   check(`${at} saved in its Stock category, prefixed, with stock`, a4?.type === 'Poster' && a4.stock === 1 && a4.price === 35000, await products());
 
-  // A new product in a Stock category with a group starts with that group's rows, stock empty.
+  // A new product starts empty: nothing is copied from the last group.
   await add();
   await pick('Poster');
   const copied = await page.evaluate(() => [...document.querySelectorAll('#editVariants .variant-row input')].map((i) => i.value).join('|'));
-  check(`${at} new character copies variants, not stock`, copied.startsWith('A4|') && copied.endsWith('|'), copied);
-  await page.click('label[for="editGroupToggle"]');
-  check(`${at} the group switch still turns off`, !(await page.isChecked('#editGroupToggle')));
+  check(`${at} a new character starts with no variants and Group off`, copied === '' && !(await page.isChecked('#editGroupToggle')), copied);
   await leave();
 
   // One price: no Price field, saved at the category's price; Simple: no stock.

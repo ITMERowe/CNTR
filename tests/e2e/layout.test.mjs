@@ -133,7 +133,7 @@ for (const [theme, language] of [['dark', 'en'], ['light', 'en'], ['dark', 'id']
 }
 
 // Wide screens: Sell gets 2 columns on a phone in landscape or a tablet in portrait, 3 on a big tablet; other pages stay a centred column.
-// From 720px the 88px nav rail takes the left, so columns count from the content: 2 from 808px wide, 3 from 1168px.
+// From 720px the 88px nav rail takes the left, so columns count from the content: 2 from 808px wide, 3 from 1040px; the list pages are up to 1040px wide.
 for (const [width, height, columns] of [[412, 892, 1], [915, 412, 2], [800, 1280, 1], [900, 1280, 2], [1280, 800, 3]]) {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(URL);
@@ -145,7 +145,7 @@ for (const [width, height, columns] of [[412, 892, 1], [915, 412, 2], [800, 1280
   await page.click('.tabbar .tab[data-tab="settingsScreen"]');
   const box = await page.evaluate(() => document.querySelector('#settingsScreen .page').getBoundingClientRect().toJSON());
   const rail = width >= 720 ? 88 : 0;
-  check(`${width}x${height}: Settings is at most 640px wide and centred in the content (right of the ${rail}px rail)`, box.width <= 640 && Math.abs(box.left - rail - (width - box.right)) < 1, box);
+  check(`${width}x${height}: Settings is at most ${width >= 720 ? 1040 : 640}px wide and centred in the content (right of the ${rail}px rail)`, box.width <= (width >= 720 ? 1040 : 640) && Math.abs(box.left - rail - (width - box.right)) < 1, box);
   await page.close();
 }
 
