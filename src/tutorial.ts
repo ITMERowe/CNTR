@@ -1,4 +1,5 @@
 // The hands-on tour: practice data to play with, the steps, and the hint bubble that walks through them.
+import { GENERAL } from './categories';
 import { feedback } from './feedback';
 import { t, type Key } from './i18n';
 import { todayLiveSales } from './state';
@@ -15,12 +16,13 @@ export function practiceData(currency: Currency, settings?: string) {
     { name: 'Sticker', price: 2 * unit, cost: unit, color: '#f76495', payments: ['Cash', 'QRIS'] },
     { name: 'Keychain', price: 5 * unit, cost: 2 * unit, color: '#4f6eff', payments: ['Cash', 'QRIS'] },
   ];
+  // No type: both are in General, a Simple category.
   const values = new Map([
     ['cntrProducts', JSON.stringify(products)],
     ['cntrProductHistory', JSON.stringify(products)],
+    ['cntrCategories', JSON.stringify([{ name: GENERAL, counting: 'simple', pricing: 'product' }])],
   ]);
-  // The tour teaches Simple mode, whichever mode the seller uses.
-  if (settings) values.set('cntrSettings', JSON.stringify({ ...JSON.parse(settings), stockMode: false }));
+  if (settings) values.set('cntrSettings', settings);
   return values;
 }
 

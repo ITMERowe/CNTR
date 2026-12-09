@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildBackup, importProducts, parseBackup, salesCsv } from '../src/backup.ts';
 import type { KvStore } from '../src/kv.ts';
+import type { Product } from '../src/types.ts';
 import { MIGRATED_FLAG, migrateFromLegacy } from '../src/migrate.ts';
 
 /** In-memory store; `failWrites` makes the next n writes throw, like a full disk or a killed app. */
@@ -259,16 +260,92 @@ test('a backup of any state reads back: empty, products only, live sales only, f
   }
 });
 
-test('bundles are checked in a backup and imported only for types without one', () => {
+test('bundles are checked in a backup and imported only with a category that is not here', () => {
   const file = (data: object) => parseBackup(JSON.stringify({ app: 'CNTR', format: 1, data }));
   const good = { type: 'Poster', size: 3, price: 90000 };
   for (const bad of [{ ...good, size: 1 }, { ...good, price: 0 }, { size: 3, price: 1 }]) assert.equal(file({ cntrStockBundles: [bad] }).ok, false);
   assert.equal(file({ cntrSales: [{ product: 'A', price: 1, cost: 0, payment: 'Cash', timestamp: '2026-12-08T00:00:00Z', bundleId: 5 }] }).ok, false);
   assert.equal(file({ cntrStockBundles: [good] }).ok, true);
 
-  const stored = new Map([['cntrStockBundles', JSON.stringify([good])]]);
-  const incoming = new Map([['cntrStockBundles', JSON.stringify([{ ...good, price: 1 }, { type: 'Print', size: 2, price: 5 }])]]);
+  const item = (name: string, type: string) => ({ name, type, price: 1, cost: 0, color: '#000000', stock: 1 });
+  const stored = new Map([['cntrCategories', JSON.stringify([{ name: 'Poster', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 90000 } }])]]);
+  const incoming = new Map([
+    ['cntrStockProducts', JSON.stringify([item('Poster Rin', 'Poster'), item('Print Rin', 'Print')])],
+    ['cntrStockBundles', JSON.stringify([{ ...good, price: 1 }, { type: 'Print', size: 2, price: 5 }])],
+  ]);
   const result = importProducts(stored, incoming, () => 'n');
-  assert.deepEqual([result.added, result.bundles], [0, 1]);
-  assert.deepEqual(JSON.parse(result.changes.get('cntrStockBundles')!), [good, { type: 'Print', size: 2, price: 5 }]);
+  assert.deepEqual([result.added, result.categories], [2, 1]);
+  assert.deepEqual(JSON.parse(result.changes.get('cntrCategories')!).map((c: { bundle?: object }) => c.bundle), [{ size: 3, price: 90000 }, { size: 2, price: 5 }]);
+});
+
+const backupOf = (data: object) => parseBackup(JSON.stringify({ app: 'CNTR', format: 1, data }));
+
+test('categories are checked in a backup; an old backup without them still restores', () => {
+  const poster = { name: 'Poster', counting: 'stock', pricing: 'product' };
+  assert.equal(backupOf({ cntrCategories: [poster, { ...poster, name: 'poster' }] }).ok, false);
+  assert.equal(backupOf({ cntrCategories: [{ ...poster, counting: 'x' }] }).ok, false);
+  assert.equal(backupOf({ cntrCategories: {} }).ok, false);
+  const good = backupOf({ cntrCategories: [poster, { name: 'Mug', counting: 'simple', pricing: 'category', price: 5000 }, { name: 'Print', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 9 } }] });
+  assert.ok(good.ok && good.values.has('cntrCategories'));
+  const old = backupOf({ cntrProducts: JSON.parse(PRODUCTS), cntrStockProducts: [{ name: 'Poster Rin', type: 'Poster', price: 1, cost: 0, color: '#000000', stock: 3 }], cntrStockBundles: [{ type: 'Poster', size: 3, price: 9 }] });
+  assert.ok(old.ok && old.values.has('cntrStockProducts') && !old.values.has('cntrCategories'));
+});
+
+test('import follows the stored category: a Simple one drops stock and stays; a missing one is created from the file', () => {
+  const rin = { id: 'r', name: 'Poster Rin', type: 'Poster', price: 35000, cost: 0, color: '#000000', stock: 3 };
+  const file = new Map([['cntrStockProducts', JSON.stringify([rin])], ['cntrStockProductHistory', JSON.stringify([rin])]]);
+  const simplePoster = { name: 'Poster', counting: 'simple', pricing: 'product' };
+  const stored = new Map([['cntrCategories', JSON.stringify([simplePoster])], ['cntrProducts', '[]'], ['cntrProductHistory', '[]']]);
+  const into = importProducts(stored, file, () => 'n');
+  assert.deepEqual([into.added, into.categories], [1, 0]);
+  const added = JSON.parse(into.changes.get('cntrProducts')!);
+  assert.deepEqual(added.map((x: { name: string; stock?: number }) => [x.name, x.stock]), [['Poster Rin', undefined]]);
+  assert.deepEqual(JSON.parse(into.changes.get('cntrCategories') ?? '[]'), [simplePoster]);
+
+  const fresh = importProducts(new Map([['cntrCategories', '[]']]), file, () => 'n');
+  assert.deepEqual([fresh.added, fresh.categories], [1, 1]);
+  assert.deepEqual(JSON.parse(fresh.changes.get('cntrCategories')!), [{ name: 'Poster', counting: 'stock', pricing: 'product' }]);
+  assert.equal(JSON.parse(fresh.changes.get('cntrProductHistory')!)[0].stock, 3);
+});
+
+test('import into a stored One-price category takes its price; a category the import brings keeps the file prices', () => {
+  const cat = { id: 'c', name: 'Sticker Cat', type: 'Sticker', price: 9000, cost: 0, color: '#000000' };
+  const len = { id: 'l', name: 'Keychain Len', type: 'Keychain', price: 25000, cost: 0, color: '#000000', stock: 2 };
+  const file = new Map([
+    ['cntrProducts', JSON.stringify([cat, len, { ...cat, id: 'd', name: 'Sticker Dog', price: 8000 }, { ...len, id: 'r', name: 'Keychain Rin', price: 30000 }])],
+    ['cntrCategories', JSON.stringify([{ name: 'Sticker', counting: 'simple', pricing: 'product' }, { name: 'Keychain', counting: 'stock', pricing: 'category', price: 20000 }])],
+  ]);
+  const stored = new Map([['cntrCategories', JSON.stringify([{ name: 'Sticker', counting: 'simple', pricing: 'category', price: 15000 }])]]);
+  const result = importProducts(stored, file, () => 'n');
+  const prices = (key: string) => JSON.parse(result.changes.get(key)!).map((x: Product) => [x.name, x.price]);
+  // Two products each: the stored category reprices both; the one the import created keeps both file prices.
+  const expected = [['Sticker Cat', 15000], ['Keychain Len', 25000], ['Sticker Dog', 15000], ['Keychain Rin', 30000]];
+  assert.deepEqual(prices('cntrProducts'), expected);
+  assert.deepEqual(prices('cntrProductHistory'), expected);
+});
+
+test('import into data still waiting for the category update writes no categories (the update must still run)', () => {
+  const mug = { id: 'm', name: 'Mug', price: 1, cost: 0, color: '#000000' };
+  const stored = new Map([['cntrProducts', JSON.stringify([mug])], ['cntrProductHistory', JSON.stringify([mug])], ['cntrStockProductHistory', '{damaged']]);
+  const file = new Map([['cntrProducts', JSON.stringify([{ ...mug, id: 'p', name: 'Pin' }])]]);
+  const result = importProducts(stored, file, () => 'n');
+  assert.equal(result.added, 1);
+  assert.equal(result.changes.has('cntrCategories'), false);
+  assert.equal(result.changes.has('cntrStockProductHistory'), false);
+});
+
+test('import with a readable old key still writes the file categories; an unreadable one waits', () => {
+  const pin = { id: 'p', name: 'Pin', type: 'Pin', price: 3000, cost: 0, color: '#000000' };
+  const rin = { id: 'r', name: 'Print Rin', type: 'Print', price: 1, cost: 0, color: '#000000', stock: 2 };
+  const fileCategories = [
+    { name: 'Pin', counting: 'simple', pricing: 'category', price: 3000 },
+    { name: 'Print', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 9000 } },
+  ];
+  const file = new Map([['cntrProducts', JSON.stringify([pin, rin])], ['cntrProductHistory', JSON.stringify([pin, rin])], ['cntrCategories', JSON.stringify(fileCategories)]]);
+  const readable = importProducts(new Map([['cntrStockProducts', '[]']]), file, () => 'n');
+  const written = JSON.parse(readable.changes.get('cntrCategories')!);
+  assert.deepEqual(written.filter((c: { name: string }) => c.name !== 'General'), fileCategories);
+  const damaged = importProducts(new Map([['cntrStockProducts', '{damaged']]), file, () => 'n');
+  assert.equal(damaged.added, 2);
+  assert.equal(damaged.changes.has('cntrCategories'), false);
 });

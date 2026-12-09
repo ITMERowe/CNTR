@@ -11,9 +11,9 @@ export interface Product {
   payments?: string[];
   /** Group name (e.g. "Poster"): products sharing it are one tile on Sell, with the group's colour and payments. Reports ignore it. */
   group?: string;
-  /** Stock mode only: the top level above the group (e.g. "Poster"). It starts the full name. */
+  /** The product's category name (e.g. "Poster"); none means General. A named category starts the full name. */
   type?: string;
-  /** Stock mode only: how many are left. Simple mode products have none. */
+  /** How many are left, used in Stock categories. A new product in a Simple category has none; one moved there keeps its number. */
   stock?: number;
 }
 
@@ -29,7 +29,7 @@ export interface SaleRecord {
   bundleId?: string;
 }
 
-/** Stock mode: `size` items of one type for `price`. */
+/** Old Stock mode bundle: `size` items of one type for `price`. Categories hold bundles now; read only by the update. */
 export interface Bundle {
   type: string;
   size: number;
@@ -74,8 +74,6 @@ export interface PastEvent {
 
 export interface AppSettings {
   currency: Currency;
-  /** Stock mode: its own product list, with stock per product. */
-  stockMode: boolean;
   compactMoney: boolean;
   /** The first sale on a new calendar date starts a new day by itself (as if End day had been pressed). */
   newDayOnDateChange: boolean;
@@ -91,4 +89,15 @@ export interface AppSettings {
   theme: 'light' | 'dark';
   /** App language; chosen once on first launch (see initialLanguage), then only by the user. */
   language: 'en' | 'id';
+}
+
+/** The top level above products. `counting` decides if its products have stock; `pricing` if one price covers them all. */
+export interface Category {
+  name: string;
+  counting: 'simple' | 'stock';
+  pricing: 'category' | 'product';
+  /** Pricing 'category': the one price. */
+  price?: number;
+  /** Stock categories only: `size` items for `price`. */
+  bundle?: { size: number; price: number };
 }

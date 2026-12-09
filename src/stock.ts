@@ -1,12 +1,10 @@
-// Stock mode rules. Type-only imports plus explicit extensions, so Node can test it directly.
+// Stock rules. Type-only imports plus explicit extensions, so Node can test it directly.
 import type { Product } from './types.ts';
 
 export const soldOut = (product: Product) => product.stock !== undefined && product.stock <= 0;
 
-/** The type chip Sell shows; the editor sets it to what was just saved. Not stored. */
+/** The category chip Sell shows (a category name; empty until Sell picks the first); the editor sets it to what was just saved. Not stored. */
 export const stockView = { type: '' };
-
-export const productTypes = (products: Product[]) => [...new Set(products.map((product) => product.type ?? ''))];
 
 /** Adds `delta` to the product with this id in every list that holds a copy. False when it has no stock (Simple mode, deleted). */
 export function changeStock(lists: Product[][], id: string | undefined, delta: number) {

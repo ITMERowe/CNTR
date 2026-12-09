@@ -97,10 +97,42 @@ test('an unchanged name passes even if older data holds it in another case; the 
   assert.ok(long.ok && long.save[0].name.length === 1000);
 });
 
+test('names in a category: every named category puts its name in front, Simple or Stock; General never does', () => {
+  assert.equal(groupedName('Poster', 'Miku'), 'Poster Miku');
+  assert.equal(groupedName('Poster', 'Poster Miku'), 'Poster Miku');
+  assert.equal(groupedName('Sticker', 'Miku'), 'Sticker Miku');
+  assert.equal(groupedName('', 'Miku'), 'Miku');
+  const plan = (type: string, stock: boolean, members: Product[] = []) => planGroup('Miku', [{ ...row('A4', 30000, members[0]?.id), stock: 2 }], { ...shared, type, stock }, members, []);
+  const stock = plan('Poster', true);
+  assert.ok(stock.ok);
+  assert.deepEqual([stock.save[0].name, stock.save[0].type, stock.save[0].stock], ['Poster Miku A4', 'Poster', 2]);
+  const simple = plan('Sticker', false);
+  assert.ok(simple.ok);
+  assert.deepEqual([simple.save[0].name, simple.save[0].type, simple.save[0].stock], ['Sticker Miku A4', 'Sticker', undefined]);
+  // General holds no type, even when it counts stock; a product moved into a Simple category keeps its stock number (a new one gets none).
+  const general = plan('', true);
+  assert.ok(general.ok);
+  assert.deepEqual([general.save[0].name, general.save[0].type, general.save[0].stock], ['Miku A4', undefined, 2]);
+  const moved = plan('', false, [product('Poster Miku A4', 'Miku', { id: 'm', type: 'Poster', stock: 5 })]);
+  assert.ok(moved.ok);
+  assert.deepEqual([moved.save[0].id, moved.save[0].name, moved.save[0].type, moved.save[0].stock], ['m', 'Miku A4', undefined, 5]);
+});
+
 test('switching a product to a group and back: an empty variant keeps the group name; only one variant can ungroup', () => {
   const plan = planGroup('Mug', [row('', 40000, 'm'), row('Big')], shared, [product('Mug', undefined, { id: 'm' })], []);
   assert.ok(plan.ok);
   assert.deepEqual(plan.save.map((p) => p.name), ['Mug', 'Mug Big']);
   assert.deepEqual(ungroup('Poster', [row('A3', 30000, 'a3'), { variant: '', price: 0, cost: 0 }]), { id: 'a3', name: 'Poster A3', price: 30000, cost: 10000 });
   assert.equal(ungroup('Poster', [row('A3'), row('A4')]), null);
+});
+
+test('an unchanged group save keeps names and type that do not follow the prefix rule', () => {
+  const members = [product('Mug A', 'Mug', { id: 'a', type: 'General (stock)', stock: 2 }), product('General Cup', 'Cup', { id: 'c', type: 'General', stock: 1 })];
+  const mug = planGroup('Mug', [row('A', 30000, 'a')], { ...shared, type: 'General (stock)', stock: true }, [members[0]], []);
+  assert.ok(mug.ok);
+  assert.deepEqual([mug.save[0].name, mug.save[0].type], ['Mug A', 'General (stock)']);
+  // A Stock category named General: the editor passes '' as its type.
+  const cup = planGroup('Cup', [row('', 30000, 'c')], { ...shared, type: '', stock: true }, [members[1]], []);
+  assert.ok(cup.ok);
+  assert.deepEqual([cup.save[0].name, cup.save[0].type], ['General Cup', 'General']);
 });

@@ -38,3 +38,8 @@ test('every data-i18n key in index.html has a text', () => {
   assert.ok(keys.length > 20);
   assert.deepEqual(keys.filter((key) => !(key in en)), []);
 });
+
+test('index.html opens and closes the same number of divs', () => {
+  const html = readFileSync('index.html', 'utf8');
+  assert.equal(html.match(/<div\b/g)?.length, html.match(/<\/div>/g)?.length);
+});

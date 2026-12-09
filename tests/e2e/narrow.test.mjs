@@ -15,10 +15,10 @@ for (const [width, height] of [[320, 700], [640, 360], [780, 360]]) {
     localStorage.clear();
     for (const [key, value] of Object.entries(data)) localStorage[key] = JSON.stringify(value);
   }, {
-    cntrSettings: { stockMode: true, language: 'en', currency: 'IDR', theme: 'light' },
-    cntrStockProducts: products,
-    cntrStockProductHistory: products,
-    cntrStockBundles: [{ type: products[0].type, size: 6, price: 400000 }],
+    cntrSettings: { language: 'en', currency: 'IDR', theme: 'light' },
+    cntrProducts: products,
+    cntrProductHistory: products,
+    cntrCategories: [{ name: products[0].type, counting: 'stock', pricing: 'product', bundle: { size: 6, price: 400000 } }, { name: 'General', counting: 'simple', pricing: 'product' }],
     cntrEvents: [event(1), event(2)],
     cntrSales: [1, 2, 3].map(() => ({ product: products[0].name, price: 80000, cost: 7000, payment: 'Transfer', timestamp: new Date().toISOString(), bundleId: 'b' })),
   });
@@ -30,6 +30,7 @@ for (const [width, height] of [[320, 700], [640, 360], [780, 360]]) {
 
   await none('revenue not cut', '.hero-figure');
   await none('payment names not cut', '.pay-name');
+  check(`${at} category chips fit or scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelectorAll('#typeChips .type-chip').length === 2));
   await page.click('#bundleSwitchRow');
   for (const n of [0, 0, 1, 1, 2, 2]) await page.locator('.tile .pay-add').nth(n).click();
   await sleep(400);
@@ -42,7 +43,7 @@ for (const [width, height] of [[320, 700], [640, 360], [780, 360]]) {
   await page.click('#bundleBar .bundle-bar-head .btn');
 
   await tab('productHistoryScreen');
-  await none('bundle type name wraps', '#bundleList .list-title');
+  await none('category name wraps', '#categoryList .list-title');
   await tab('historyScreen');
   await none('recent sale line keeps the time', '#historyRecentSales .list-sub');
   await page.click('#compareEventsBtn');

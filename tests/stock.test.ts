@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { importProducts, parseBackup } from '../src/backup.ts';
 import { groupTiles, planGroup, variantLabel } from '../src/groups.ts';
-import { changeStock, productTypes, soldOut, tilePlace } from '../src/stock.ts';
+import { changeStock, soldOut, tilePlace } from '../src/stock.ts';
 import type { Product } from '../src/types.ts';
 
 const product = (over: Partial<Product>): Product => ({ id: over.name, name: 'x', price: 1, cost: 0, color: '#000000', ...over });
-const shared = { color: '#000000', payments: ['Cash'], type: 'Poster' };
+const shared = { color: '#000000', payments: ['Cash'], type: 'Poster', stock: true };
 
 test('a sale and an undo change stock in every copy, never below 0', () => {
   const a = [product({ name: 'A', stock: 1 })];
@@ -40,9 +40,8 @@ test('a group is its type and its name', () => {
   assert.equal(again.ok, false);
 });
 
-test('types in counter order; a drag moves a tile among its own type only', () => {
+test('a drag moves a tile among its own type only', () => {
   const list = [product({ name: 'p1', type: 'Poster' }), product({ name: 'k1', type: 'Keychain' }), product({ name: 'p2', type: 'Poster' })];
-  assert.deepEqual(productTypes(list), ['Poster', 'Keychain']);
   assert.deepEqual(tilePlace(groupTiles(list), 'p2', 0), ['p2', 'k1', 'p1']);
 });
 
@@ -55,20 +54,19 @@ test('backup keeps the stock list and refuses a bad stock number', () => {
   assert.equal(parseBackup(file('4')).ok, false);
 });
 
-test('import adds only new names, per mode, and never reuses an id', () => {
+test('import adds only new names into the one list and never reuses an id', () => {
   const json = (list: Product[]) => JSON.stringify(list);
   const mine = product({ id: '1', name: 'Mug', price: 5 });
-  const stored = new Map([['cntrProducts', json([mine])], ['cntrProductHistory', json([mine])]]);
+  const stored = new Map([['cntrProducts', json([mine])], ['cntrProductHistory', json([mine])], ['cntrCategories', JSON.stringify([{ name: 'General', counting: 'simple', pricing: 'product' }])]]);
   const file = new Map([
     ['cntrProducts', json([product({ id: '9', name: 'mug', price: 99 }), product({ id: '1', name: 'Pin' })])],
     ['cntrProductHistory', json([product({ id: '2', name: 'Old' })])],
     ['cntrStockProductHistory', json([product({ id: '3', name: 'Poster Miku', type: 'Poster', stock: 2 })])],
   ]);
-  const { changes, added } = importProducts(stored, file, () => 'new');
+  const { changes, added, categories } = importProducts(stored, file, () => 'new');
   const read = (key: string) => JSON.parse(changes.get(key)!) as Product[];
-  assert.equal(added, 3);
+  assert.deepEqual([added, categories], [3, 1]);
   assert.deepEqual(read('cntrProducts').map((p) => [p.name, p.price, p.id]), [['Mug', 5, '1'], ['Pin', 1, 'new']]);
-  assert.deepEqual(read('cntrProductHistory').map((p) => p.name), ['Mug', 'Pin', 'Old']);
-  assert.deepEqual(read('cntrStockProducts'), []);
-  assert.equal(read('cntrStockProductHistory')[0].stock, 2);
+  assert.deepEqual(read('cntrProductHistory').map((p) => [p.name, p.stock]), [['Mug', undefined], ['Pin', undefined], ['Old', undefined], ['Poster Miku', 2]]);
+  assert.equal(changes.has('cntrStockProducts'), false);
 });

@@ -1,7 +1,9 @@
+import { buildBackup } from './backup';
+import { saveAutoBackup } from './files';
 import { initialLanguage, t } from './i18n';
 import { localStorageStore, openSqliteStore, type KvStore } from './kv';
-import { DATA_KEYS, migrateFromLegacy } from './migrate';
-import type { AppSettings, Bundle, Currency, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
+import { categoryUpdate, DATA_KEYS, migrateFromLegacy } from './migrate';
+import type { AppSettings, Category, Currency, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
 export const PRODUCT_STORAGE_KEY = 'cntrProducts';
 export const PRODUCT_HISTORY_STORAGE_KEY = 'cntrProductHistory';
@@ -10,12 +12,12 @@ export const EVENT_COST_STORAGE_KEY = 'cntrEventCosts';
 export const LIVE_EVENT_KEY = 'cntrLiveEvent';
 export const PAST_EVENTS_KEY = 'cntrEvents';
 export const SETTINGS_KEY = 'cntrSettings';
+export const CATEGORIES_KEY = 'cntrCategories';
 
 export const CURRENCIES: Currency[] = ['IDR', 'USD', 'EUR', 'SGD', 'AUD', 'GBP', 'JPY', 'MYR'];
 
 export const DEFAULT_SETTINGS: AppSettings = {
   currency: 'IDR',
-  stockMode: false,
   compactMoney: false,
   newDayOnDateChange: false,
   autoSort: false,
@@ -224,34 +226,63 @@ function serializeSales(sales: SaleRecord[]) {
   }));
 }
 
-// Each mode has its own two product lists; sales, events and expenses are shared.
-const productKey = (stock = loadSettings().stockMode) => (stock ? 'cntrStockProducts' : PRODUCT_STORAGE_KEY);
-const historyKey = (stock = loadSettings().stockMode) => (stock ? 'cntrStockProductHistory' : PRODUCT_HISTORY_STORAGE_KEY);
-
+// One product list for every category; the old Stock mode keys stay, unused, after the update below.
 export function loadProducts(): Product[] {
-  return readArray<Product>(productKey());
-}
-
-/** The mode not in use: reports still need its products' colours and ids. */
-export const loadBundles = (): Bundle[] => readArray<Bundle>('cntrStockBundles');
-export const saveBundles = (list: Bundle[]) => writeJson('cntrStockBundles', list);
-
-export function loadOtherModeProducts(): Product[] {
-  const other = !loadSettings().stockMode;
-  return [...readArray<Product>(historyKey(other)), ...readArray<Product>(productKey(other))];
+  return readArray<Product>(PRODUCT_STORAGE_KEY);
 }
 
 export function saveProducts(products: Product[]) {
-  writeJson(productKey(), products);
+  writeJson(PRODUCT_STORAGE_KEY, products);
 }
 
 export function loadProductHistory(): Product[] {
-  return readArray<Product>(historyKey());
+  return readArray<Product>(PRODUCT_HISTORY_STORAGE_KEY);
 }
 
 export function saveProductHistory(products: Product[]) {
-  writeJson(historyKey(), products);
+  writeJson(PRODUCT_HISTORY_STORAGE_KEY, products);
 }
+
+export const loadCategories = (): Category[] => readArray<Category>(CATEGORIES_KEY);
+export const saveCategories = (list: Category[]) => writeJson(CATEGORIES_KEY, list);
+
+
+const pad = (n: number) => String(n).padStart(2, '0');
+// Same as main.ts fileStamp: automatic backups are pruned by name order.
+const fileStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+/**
+ * Once, when `cntrCategories` is missing and there are products: saves an automatic backup, then writes the categories
+ * and the one product list in one all-or-nothing write. The old Stock mode keys stay. Returns null when nothing ran.
+ */
+export async function runCategoryUpdate(): Promise<{ renamed: { from: string; to: string }[] } | null> {
+  const update = categoryUpdate(storedValues());
+  if (!update) return null;
+  const now = new Date();
+  try {
+    await saveAutoBackup(`cntr-auto-${fileStamp(now)}-categories.json`, JSON.stringify(buildBackup(storedValues(), now)));
+  } catch (error) {
+    // Still update: the old keys stay in place and renames only add a number, so nothing is lost.
+    console.error('Could not save the backup before the category update', error);
+  }
+  for (const [key, value] of update.values) persist(key, value); // same tick: one batch, so all-or-nothing
+  if (update.renamed.length) persist(RENAMED_NOTICE_KEY, JSON.stringify(update.renamed)); // same batch: the notice can't be lost
+  return { renamed: update.renamed };
+}
+
+// The products the category update renamed, until the seller closes the notice. This phone's own notice, not data, so never in a backup.
+const RENAMED_NOTICE_KEY = 'cntrMeta.renamedNotice';
+
+export function loadRenamedNotice(): { from: string; to: string }[] {
+  try {
+    const list: unknown = JSON.parse(cache.get(RENAMED_NOTICE_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((item) => typeof item?.from === 'string' && typeof item?.to === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export const clearRenamedNotice = () => persist(RENAMED_NOTICE_KEY, null);
 
 export function loadSales(): SaleRecord[] {
   return reviveSales(readArray<StoredSale>(TX_STORAGE_KEY));
@@ -311,7 +342,6 @@ export function loadSettings(): AppSettings {
   cachedSettings = {
     currency: CURRENCIES.includes(stored.currency as Currency) ? (stored.currency as Currency) : DEFAULT_SETTINGS.currency,
     compactMoney: stored.compactMoney === true,
-    stockMode: stored.stockMode === true,
     // Settings saved before this option (or a damaged value) get the default.
     newDayOnDateChange: typeof stored.newDayOnDateChange === 'boolean' ? stored.newDayOnDateChange : DEFAULT_SETTINGS.newDayOnDateChange,
     autoSort: stored.autoSort === true,

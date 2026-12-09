@@ -5,7 +5,8 @@ import { Capacitor } from '@capacitor/core';
 import { h, render as renderView } from 'preact';
 import { generateUUID } from './data';
 import { splitDays } from './events';
-import { bundleFor, isBundle, sharedPayments, undoTarget, withBundle } from './bundle';
+import { sharedPayments, stockLeft, undoTarget } from './bundle';
+import { GENERAL, inCategory, isStock } from './categories';
 import { fmt, formatInputNumber, parseCurrencyInput } from './formatters';
 import { version as packageVersion } from '../package.json';
 import { buildBackup, importProducts, parseBackup, salesCsv } from './backup';
@@ -16,7 +17,6 @@ import { feedback } from './feedback';
 import { totals } from './reports';
 import {
   addExpense,
-  loadProductLists,
   everyProduct,
   addStock,
   expenseRecord,
@@ -41,12 +41,12 @@ import {
   updateExpense,
 } from './state';
 import {
+  clearRenamedNotice,
   endTutorialData,
   initStorage,
   loadLastBackup,
-  loadBundles,
+  loadRenamedNotice,
   loadSettings,
-  saveBundles,
   markTutorialOffered,
   onStorageProblem,
   replaceAllData,
@@ -80,14 +80,15 @@ import {
 import { closeColorPicker } from './ui/colorPicker';
 import { hydrateIcons } from './ui/icons';
 import { editProductByName, guardProductEditor, initProductEditor, openProductEditor } from './ui/productEditor';
+import { allCategories, categoryCount, guardCategoryEditor, initCategoryEditor, openCategoryEditor } from './ui/categoryEditor';
 import { groupKey, groupTiles } from './groups';
-import { productTypes, stockView, tilePlace } from './stock';
+import { soldOut, stockView, tilePlace } from './stock';
 import { initTileDrag } from './ui/tileDrag';
 import { initMasonry } from './ui/masonry';
 import { initSwitches } from './ui/switches';
 import { CompareView } from './views/Compare';
 import { EventScreen } from './views/EventScreen';
-import { EventChecklist, EventList, ProductChecklist, ProductList, RecentSales } from './views/Lists';
+import { CategoryList, EventChecklist, EventList, ProductChecklist, ProductList, RecentSales } from './views/Lists';
 import { SalesGrid, type TapPulse } from './views/SalesGrid';
 import { SalesHero } from './views/SalesHero';
 
@@ -135,8 +136,14 @@ function removeSale(product: Product, payment: string) {
   showToast(removed > 1 ? t('bundle.undone') : t('toast.removedOne', { name: product.name }));
 }
 
-/** The picked type's bundle, if any. */
-const activeBundle = () => (loadSettings().stockMode ? bundleFor(loadBundles(), stockView.type) : undefined);
+/** The picked category's bundle; one kept on a category that became Simple stays hidden. */
+function activeBundle() {
+  const category = allCategories().find((item) => item.name.toLowerCase() === stockView.type.toLowerCase());
+  return category?.counting === 'stock' ? category.bundle : undefined;
+}
+
+/** Stock behaviour (sold out, restock) only for products of Stock categories. */
+const isOut = (product: Product) => isStock(state.categories, product) && soldOut(product);
 
 /** Shows the switch and the pick bar; drops picks once their type is no longer on screen. */
 function renderBundle() {
@@ -210,7 +217,7 @@ function pick(product: Product) {
     feedback('warn');
     showToast(message);
   };
-  if (picking.picks.filter((item) => item.id === product.id).length >= (product.stock ?? 0)) return refuse(t('bundle.noStock', { name: product.name }));
+  if (!stockLeft(picking.picks, product)) return refuse(t('bundle.noStock', { name: product.name }));
   if (!sharedPayments([...picking.picks, product]).length) return refuse(t('bundle.noMethod'));
   picking.picks.push(product);
   feedback('step');
@@ -315,6 +322,7 @@ function render() {
       onToggleGroup: toggleGroup,
       onAddProduct: () => openProductEditor(-1),
       onRestock: openRestock,
+      isOut,
     }),
     el.grid,
   );
@@ -345,7 +353,7 @@ function render() {
   renderView(h(EventList, { events: state.pastEvents, onOpen: openPastEvent }), el.pastEventList);
   el.compareEventsBtn.hidden = state.pastEvents.length < 2;
   renderPastEvent();
-  renderBundleList();
+  renderCategoryList();
   renderProductList();
   updateHeaderActions();
 }
@@ -390,12 +398,12 @@ function renderPastEvent() {
   );
 }
 
-/** Stock mode's type chips above the tiles; returns the products of the chosen type (all of them in Simple mode). */
+/** The category chips above the tiles (hidden when there is one); returns the products of the chosen category. */
 function renderTypeChips(products: Product[]) {
-  const stock = loadSettings().stockMode;
-  const types = stock ? productTypes(products) : [];
-  if (!types.includes(stockView.type)) stockView.type = types[0] ?? '';
-  el.typeChips.hidden = !types.length;
+  const types = allCategories().map((category) => category.name);
+  const current = types.find((type) => type.toLowerCase() === stockView.type.toLowerCase());
+  stockView.type = current ?? types[0] ?? GENERAL;
+  el.typeChips.hidden = types.length < 2;
   const focused = [...el.typeChips.children].indexOf(document.activeElement!);
   el.typeChips.replaceChildren(
     ...types.map((type) => {
@@ -410,7 +418,7 @@ function renderTypeChips(products: Product[]) {
     }),
   );
   if (focused >= 0) (el.typeChips.children[focused] as HTMLElement | undefined)?.focus();
-  return stock ? products.filter((product) => (product.type ?? '') === stockView.type) : products;
+  return products.filter((product) => inCategory(product, stockView.type));
 }
 
 let restockId: string | undefined;
@@ -440,17 +448,6 @@ function submitRestock() {
   showToast(t('toast.restocked', { count: amount }));
 }
 
-/** Settings switch: the other mode's product list takes over; sales and events stay. */
-function setStockMode(on: boolean) {
-  saveSettings({ ...loadSettings(), stockMode: on });
-  loadProductLists();
-  sellOrder = null;
-  pulse = null;
-  stockView.type = '';
-  feedback('step');
-  render();
-}
-
 /** Re-renders after products, prices or currency changed. */
 function productsChanged() {
   render();
@@ -475,67 +472,18 @@ function renderProductList() {
       activeNames: new Set(state.products.map((product) => product.name)),
       onEdit: editProductByName,
       onToggle: toggleProduct,
+      stocked: (product: Product) => isStock(state.categories, product),
       onAdd: () => openProductEditor(-1),
     }),
     el.productHistoryList,
   );
 }
 
-// ---- Bundle setup (Stock mode) ----
-
-function renderBundleList() {
-  const types = loadSettings().stockMode ? productTypes(state.productHistory).filter(Boolean) : [];
-  const bundles = loadBundles();
-  el.bundleList.hidden = !types.length;
-  el.bundleList.replaceChildren(
-    ...types.map((type) => {
-      const bundle = bundleFor(bundles, type);
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'list-row';
-      const title = document.createElement('strong');
-      title.className = 'list-title';
-      title.textContent = t('bundle.of', { type });
-      const value = document.createElement('span');
-      value.className = 'list-value';
-      value.textContent = bundle ? `${bundle.size} · ${fmt(bundle.price)}` : t('bundle.none');
-      row.append(title, value);
-      row.addEventListener('click', () => openBundle(type));
-      return row;
-    }),
-  );
-}
-
-let bundleType = '';
-
-function openBundle(type: string) {
-  bundleType = type;
-  const bundle = bundleFor(loadBundles(), type);
-  el.bundleTitle.textContent = t('bundle.of', { type });
-  el.bundleSize.value = bundle ? String(bundle.size) : '';
-  el.bundlePrice.value = bundle ? formatInputNumber(bundle.price, loadSettings().currency) : '';
-  el.bundleRemoveBtn.hidden = !bundle;
-  updateBundleButton();
-  openSheet(el.bundleOverlay);
-  el.bundleSize.focus();
-}
-
-const bundleInput = () => ({ size: Number(el.bundleSize.value), price: parseCurrencyInput(el.bundlePrice.value, loadSettings().currency) });
-
-function updateBundleButton() {
-  const { size, price } = bundleInput();
-  el.bundleSaveBtn.disabled = !(isBundle(size, price) && size <= 99);
-}
-
-/** Saves the sheet's bundle, or removes the type's when `remove`. */
-function submitBundle(remove: boolean) {
-  const { size, price } = bundleInput();
-  if (!remove && el.bundleSaveBtn.disabled) return;
-  saveBundles(withBundle(loadBundles(), bundleType, remove ? 0 : size, price));
-  closeSheet(el.bundleOverlay);
-  feedback('success');
-  render();
-  showToast(t(remove ? 'bundle.removed' : 'bundle.saved'));
+/** Products tab: one row per category, above the products. */
+function renderCategoryList() {
+  const categories = allCategories();
+  el.categoryList.hidden = !categories.length;
+  renderView(h(CategoryList, { categories, count: categoryCount, onOpen: openCategoryEditor }), el.categoryList);
 }
 
 /** Deactivates an active product (keeping its history), or puts an inactive one back on the counter. */
@@ -904,7 +852,7 @@ function goTo(screenId: string) {
 
 function wireNavigation() {
   document.querySelectorAll<HTMLButtonElement>('.tabbar .tab').forEach((button) => {
-    onClick(button, () => leaveEditing(() => guardProductEditor(() => goTo(button.dataset.tab ?? 'salesScreen'))));
+    onClick(button, () => leaveEditing(() => guardProductEditor(() => guardCategoryEditor(() => goTo(button.dataset.tab ?? 'salesScreen')))));
   });
 
   onClick(el.openAboutMenuBtn, () => goTo('aboutScreen'));
@@ -970,8 +918,6 @@ function wireSettings() {
     saveSettings({ ...loadSettings(), compactMoney: el.compactMoneyToggle.checked });
     productsChanged();
   });
-  el.stockModeToggle.checked = loadSettings().stockMode;
-  el.stockModeToggle.addEventListener('change', () => setStockMode(el.stockModeToggle.checked));
   el.newDayToggle.checked = loadSettings().newDayOnDateChange;
   el.newDayToggle.addEventListener('change', () => {
     saveSettings({ ...loadSettings(), newDayOnDateChange: el.newDayToggle.checked });
@@ -1008,18 +954,6 @@ function wireDialogs() {
   el.bundleToggle.addEventListener('change', () => setPicking(el.bundleToggle.checked));
   document.addEventListener('screenchange', () => {
     if (picking && activeScreenId() !== 'salesScreen') setPicking(false);
-  });
-  onClick(el.bundleSaveBtn, () => submitBundle(false));
-  onClick(el.bundleRemoveBtn, () => submitBundle(true));
-  onClick(el.bundleCloseBtn, () => closeSheet(el.bundleOverlay));
-  onBackdropClick(el.bundleOverlay, () => closeSheet(el.bundleOverlay));
-  el.bundleSize.addEventListener('input', () => {
-    el.bundleSize.value = el.bundleSize.value.replace(/\D/g, '');
-    updateBundleButton();
-  });
-  el.bundlePrice.addEventListener('input', () => {
-    el.bundlePrice.value = formatInputNumber(el.bundlePrice.value, loadSettings().currency);
-    updateBundleButton();
   });
   onClick(el.restockAddBtn, submitRestock);
   for (const button of [el.restockCancelBtn, el.restockCloseBtn]) onClick(button, () => closeSheet(el.restockOverlay));
@@ -1098,7 +1032,6 @@ function wireDialogs() {
     if (el.saveModalOverlay.classList.contains('open')) closeSaveModal();
     if (el.compareModalOverlay.classList.contains('open')) closeCompareModal();
     if (el.restockOverlay.classList.contains('open')) closeSheet(el.restockOverlay);
-    if (el.bundleOverlay.classList.contains('open')) closeSheet(el.bundleOverlay);
     if (el.expenseModalOverlay.classList.contains('open')) closeExpenseModal();
     if (el.confirmModalOverlay.classList.contains('open')) el.confirmModalCloseBtn.click();
   });
@@ -1192,13 +1125,19 @@ async function importFromBackup() {
     showMessage(t('import.cannot'), parsed.error);
     return;
   }
-  const { changes, added, bundles } = importProducts(storedValues(), parsed.values, generateUUID);
-  if (!added && !bundles) {
+  const { changes, added, categories } = importProducts(storedValues(), parsed.values, generateUUID);
+  if (!added && !categories) {
     showMessage(t('import.title'), t('import.nothing'));
     return;
   }
+  // What the file adds: products, categories, or both.
+  const what = () => {
+    if (!categories) return tn('count.product', added);
+    if (!added) return tn('count.category', categories);
+    return t('import.both', { products: tn('count.product', added), categories: tn('count.category', categories) });
+  };
   openConfirmModal(
-    t(bundles ? 'import.bundles' : 'import.message', { products: tn('count.product', added), bundles }),
+    t('import.message', { products: what() }),
     t('import.button'),
     () => {
       lockForReload(true);
@@ -1426,7 +1365,9 @@ async function start() {
     await endTutorial(); // reloads, or blocks with Try again
     return;
   }
-  if (initState() && !tutorialActive()) void backUpDroppedReports();
+  const { created } = await initState();
+  const renamed = loadRenamedNotice();
+  if (created && !tutorialActive()) void backUpDroppedReports();
   applyTheme(loadSettings().theme);
   hydrateIcons();
   // The installed app's version on the phone (e.g. 0.1.42 from CI); package.json in the browser.
@@ -1438,6 +1379,7 @@ async function start() {
   wireSheetFade();
   wireBackup();
   initProductEditor(productsChanged);
+  initCategoryEditor(productsChanged);
   onClick(el.startTutorialBtn, confirmStartTutorial);
   openScreen(activeScreenId());
   render();
@@ -1446,6 +1388,12 @@ async function start() {
     runTour(TOUR_STEPS, () => void endTutorial());
   } else if (!tutorialOffered() && !hasOwnData()) {
     offerTutorial();
+  } else if (renamed.length) {
+    // Stored with the update, so it shows until closed (even if the app was killed first); then the stale-event check, one dialog at a time.
+    showMessage(t('update.renamedTitle'), t('update.renamedText', { names: renamed.map(({ from, to }) => `${from} → ${to}`).join(', ') }), () => {
+      clearRenamedNotice();
+      checkStaleEvent();
+    });
   } else {
     checkStaleEvent();
   }

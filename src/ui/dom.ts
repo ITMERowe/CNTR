@@ -11,14 +11,27 @@ export const el = {
   bundleSwitchText: byId<HTMLSpanElement>('bundleSwitchText'),
   bundleToggle: byId<HTMLInputElement>('bundleToggle'),
   bundleBar: byId<HTMLDivElement>('bundleBar'),
-  bundleList: byId<HTMLDivElement>('bundleList'),
-  bundleOverlay: byId<HTMLDivElement>('bundleOverlay'),
-  bundleTitle: byId<HTMLHeadingElement>('bundleTitle'),
-  bundleSize: byId<HTMLInputElement>('bundleSize'),
-  bundlePrice: byId<HTMLInputElement>('bundlePrice'),
-  bundleSaveBtn: byId<HTMLButtonElement>('bundleSaveBtn'),
-  bundleRemoveBtn: byId<HTMLButtonElement>('bundleRemoveBtn'),
-  bundleCloseBtn: byId<HTMLButtonElement>('bundleCloseBtn'),
+  // Categories (Products tab) and the Category screen
+  categoryList: byId<HTMLDivElement>('categoryList'),
+  addCategoryBtn: byId<HTMLButtonElement>('addCategoryBtn'),
+  categoryEditTitle: byId<HTMLHeadingElement>('categoryEditTitle'),
+  closeCategoryBtn: byId<HTMLButtonElement>('closeCategoryBtn'),
+  categoryName: byId<HTMLInputElement>('categoryName'),
+  categoryCounting: byId<HTMLDivElement>('categoryCounting'),
+  categoryPricing: byId<HTMLDivElement>('categoryPricing'),
+  categoryPriceField: byId<HTMLLabelElement>('categoryPriceField'),
+  categoryPriceLabel: byId<HTMLSpanElement>('categoryPriceLabel'),
+  categoryPrice: byId<HTMLInputElement>('categoryPrice'),
+  categoryBundleField: byId<HTMLDivElement>('categoryBundleField'),
+  categoryBundleSize: byId<HTMLInputElement>('categoryBundleSize'),
+  categoryBundlePrice: byId<HTMLInputElement>('categoryBundlePrice'),
+  saveCategoryBtn: byId<HTMLButtonElement>('saveCategoryBtn'),
+  deleteCategoryBtn: byId<HTMLButtonElement>('deleteCategoryBtn'),
+  moveCategoryOverlay: byId<HTMLDivElement>('moveCategoryOverlay'),
+  moveCategoryText: byId<HTMLParagraphElement>('moveCategoryText'),
+  moveCategoryList: byId<HTMLDivElement>('moveCategoryList'),
+  moveCategoryCloseBtn: byId<HTMLButtonElement>('moveCategoryCloseBtn'),
+  moveCategoryCancelBtn: byId<HTMLButtonElement>('moveCategoryCancelBtn'),
   restockOverlay: byId<HTMLDivElement>('restockOverlay'),
   restockTitle: byId<HTMLHeadingElement>('restockTitle'),
   restockInput: byId<HTMLInputElement>('restockInput'),
@@ -26,10 +39,8 @@ export const el = {
   restockCancelBtn: byId<HTMLButtonElement>('restockCancelBtn'),
   restockCloseBtn: byId<HTMLButtonElement>('restockCloseBtn'),
   importProductsBtn: byId<HTMLButtonElement>('importProductsBtn'),
-  stockModeToggle: byId<HTMLInputElement>('stockModeToggle'),
   typeField: byId<HTMLDivElement>('typeField'),
   typeOptions: byId<HTMLDivElement>('typeOptions'),
-  editType: byId<HTMLInputElement>('editType'),
   stockField: byId<HTMLLabelElement>('stockField'),
   editStock: byId<HTMLInputElement>('editStock'),
   variantStockLabel: byId<HTMLSpanElement>('variantStockLabel'),
@@ -57,6 +68,7 @@ export const el = {
   addVariantBtn: byId<HTMLButtonElement>('addVariantBtn'),
   variantPriceLabel: byId<HTMLElement>('variantPriceLabel'),
   variantCostLabel: byId<HTMLElement>('variantCostLabel'),
+  editPriceField: byId<HTMLLabelElement>('editPriceField'),
   editPriceLabel: byId<HTMLElement>('editPriceLabel'),
   editPrice: byId<HTMLInputElement>('editPrice'),
   editCostLabel: byId<HTMLElement>('editCostLabel'),
@@ -246,8 +258,8 @@ export function closeSheet(overlay: HTMLElement) {
   sheetReturnFocus = null;
 }
 
-/** Asks before a destructive action; `onConfirm` runs only if the user confirms. */
-export function openConfirmModal(message: string, confirmLabel: string, onConfirm: () => void, { title, danger = true, cancelLabel = t('cancel') }: { title: string; danger?: boolean; cancelLabel?: string }) {
+/** Asks before a destructive action; `onConfirm` runs only if the user confirms. `onClose` runs however it closes (before `onConfirm`). */
+export function openConfirmModal(message: string, confirmLabel: string, onConfirm: () => void, { title, danger = true, cancelLabel = t('cancel'), onClose }: { title: string; danger?: boolean; cancelLabel?: string; onClose?: () => void }) {
   const { confirmModalOverlay: overlay, confirmModalConfirmBtn: confirmBtn } = el;
   el.confirmModalTitle.textContent = title;
   el.confirmModalMessage.textContent = message;
@@ -260,6 +272,7 @@ export function openConfirmModal(message: string, confirmLabel: string, onConfir
   const close = () => {
     closeSheet(overlay);
     overlay.onclick = confirmBtn.onclick = el.confirmModalCancelBtn.onclick = el.confirmModalCloseBtn.onclick = null;
+    onClose?.();
   };
   confirmBtn.onclick = () => {
     close();
@@ -272,9 +285,9 @@ export function openConfirmModal(message: string, confirmLabel: string, onConfir
   };
 }
 
-/** A message that must not vanish like a toast (errors, results). One Close button. */
-export function showMessage(title: string, message: string) {
-  openConfirmModal(message, t('close'), () => {}, { title, danger: false });
+/** A message that must not vanish like a toast (errors, results). One Close button; `onClose` runs however it closes. */
+export function showMessage(title: string, message: string, onClose?: () => void) {
+  openConfirmModal(message, t('close'), () => {}, { title, danger: false, onClose });
   el.confirmModalCancelBtn.hidden = true;
 }
 
@@ -319,12 +332,13 @@ const PARENT_TAB: Record<string, string> = {
   pastEventScreen: 'historyScreen',
   compareEventScreen: 'historyScreen',
   aboutScreen: 'settingsScreen',
+  categoryEditScreen: 'productHistoryScreen',
 };
 
 // The entrance animation plays once per screen, not on every tab switch back to it.
 const enteredScreens = new Set<string>([document.querySelector('.screen.active')?.id ?? 'salesScreen']);
 // Screens that show new content each time they open (another event, another product): their entrances play every time.
-const OPENS_FRESH = new Set(['pastEventScreen', 'compareEventScreen', 'productEditScreen']);
+const OPENS_FRESH = new Set(['pastEventScreen', 'compareEventScreen', 'productEditScreen', 'categoryEditScreen']);
 
 let productListOrder: string[] | null = null;
 
