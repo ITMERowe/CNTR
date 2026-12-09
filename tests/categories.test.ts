@@ -55,3 +55,25 @@ test('category rules', () => {
   assert.equal(withCategory(cats, { name: 'New', counting: 'simple', pricing: 'product' }).length, 3);
   assert.deepEqual(repairCategories(cats, [p({ type: 'Ghost' })]).at(-1), { name: 'Ghost', counting: 'simple', pricing: 'product' });
 });
+
+test('update: live products with the same name all survive', () => {
+  const a = p({ id: 'a', name: 'Mug', price: 5 });
+  const b = p({ id: 'b', name: 'mug', price: 7 });
+  const out = migrateToCategories({ ...empty, products: [a, b] });
+  assert.deepEqual(out.products, [a, b]);
+});
+
+test('update: stock-list products make a Stock category even without a stock number; an orphan bundle is kept', () => {
+  const out = migrateToCategories({ ...empty, stockProducts: [p({ name: 'Pin A', type: 'Pin' })], bundles: [{ type: 'Card', size: 2, price: 9 }] });
+  assert.deepEqual(out.categories, [{ name: 'Pin', counting: 'stock', pricing: 'product' }, { name: 'Card', counting: 'stock', pricing: 'product', bundle: { size: 2, price: 9 } }]);
+  const again = migrateToCategories({ ...empty, products: out.products });
+  assert.equal(again.categories[0].counting, 'simple');
+});
+
+test('update: a stock product typed General does not turn the Simple General category into Stock', () => {
+  const out = migrateToCategories({ ...empty, products: [p({ name: 'Mug' })], stockProducts: [p({ name: 'General Pin', type: 'General', stock: 1 })] });
+  assert.deepEqual(out.categories.map((c) => [c.name, c.counting]), [['General (stock)', 'stock'], [GENERAL, 'simple']]);
+  assert.equal(out.products[1].type, 'General (stock)');
+  const alone = migrateToCategories({ ...empty, stockProducts: [p({ name: 'General Pin', type: 'General', stock: 1 })] });
+  assert.deepEqual(alone.categories.map((c) => c.name), [GENERAL]);
+});

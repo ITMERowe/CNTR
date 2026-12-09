@@ -61,21 +61,33 @@ export function migrateToCategories(old: { products: Product[]; history: Product
     return renames.get(name) as string;
   };
   const fromSimple = (list: Product[]) => list.map((product) => ({ ...product, name: rename(product.name) }));
-  const fromStock = (list: Product[]) => list.map((product) => (product.type ? { ...product } : { ...product, type: STOCK_NO_TYPE }));
-  const merge = (...lists: Product[][]) => {
+  const simpleUsesGeneral = [...old.products, ...old.history].some((product) => !product.type || same(product.type, GENERAL));
+  const stockOrigin = new WeakSet<Product>();
+  const fromStock = (list: Product[]) =>
+    list.map((product) => {
+      const type = !product.type || (simpleUsesGeneral && same(product.type, GENERAL)) ? STOCK_NO_TYPE : product.type;
+      const copy = { ...product, type };
+      stockOrigin.add(copy);
+      return copy;
+    });
+  // Live products are never dropped, even with a repeated name; only history is deduped.
+  const dedupe = (list: Product[]) => {
     const seen = new Set<string>();
-    return lists.flat().filter((product) => !seen.has(product.name.toLowerCase()) && !!seen.add(product.name.toLowerCase()));
+    return list.filter((product) => !seen.has(product.name.toLowerCase()) && !!seen.add(product.name.toLowerCase()));
   };
-  const products = merge(fromSimple(old.products), fromStock(old.stockProducts));
-  const history = merge(fromSimple(old.history), fromStock(old.stockHistory));
+  const products = [...fromSimple(old.products), ...fromStock(old.stockProducts)];
+  const history = dedupe([...fromSimple(old.history), ...fromStock(old.stockHistory)]);
   const categories: Category[] = [];
-  // A category holding any stock number counts as Stock; products with no type are General.
+  // First run: a category with any product from the old stock lists is Stock. Re-run: a defined stock number makes it Stock.
   for (const product of [...products, ...history]) {
     const name = product.type || GENERAL;
+    const stock = stockOrigin.has(product) || product.stock !== undefined;
     const at = categories.findIndex((category) => same(category.name, name));
-    if (at < 0) categories.push({ name, counting: product.stock !== undefined ? 'stock' : 'simple', pricing: 'product' });
-    else if (product.stock !== undefined) categories[at].counting = 'stock';
+    if (at < 0) categories.push({ name, counting: stock ? 'stock' : 'simple', pricing: 'product' });
+    else if (stock) categories[at].counting = 'stock';
   }
+  // A bundle whose type matches no product still makes its Stock category.
+  for (const bundle of old.bundles) if (!categories.some((category) => same(category.name, bundle.type))) categories.push({ name: bundle.type, counting: 'stock', pricing: 'product' });
   for (const category of categories) {
     const bundle = category.counting === 'stock' ? old.bundles.find((item) => same(item.type, category.name)) : undefined;
     if (bundle) category.bundle = { size: bundle.size, price: bundle.price };
