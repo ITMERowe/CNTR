@@ -11,9 +11,9 @@ export interface Product {
   payments?: string[];
   /** Group name (e.g. "Poster"): products sharing it are one tile on Sell, with the group's colour and payments. Reports ignore it. */
   group?: string;
-  /** Stock mode only: the top level above the group (e.g. "Poster"). It starts the full name. */
+  /** The product's category name (e.g. "Poster"); none means General. A named category starts the full name. */
   type?: string;
-  /** Stock mode only: how many are left. Simple mode products have none. */
+  /** How many are left, used in Stock categories. A new product in a Simple category has none; one moved there keeps its number. */
   stock?: number;
 }
 
@@ -29,7 +29,7 @@ export interface SaleRecord {
   bundleId?: string;
 }
 
-/** Stock mode: `size` items of one type for `price`. */
+/** Old Stock mode bundle: `size` items of one type for `price`. Categories hold bundles now; read only by the update. */
 export interface Bundle {
   type: string;
   size: number;

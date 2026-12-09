@@ -246,7 +246,6 @@ export function saveProductHistory(products: Product[]) {
 export const loadCategories = (): Category[] => readArray<Category>(CATEGORIES_KEY);
 export const saveCategories = (list: Category[]) => writeJson(CATEGORIES_KEY, list);
 
-export { updatedValues } from './migrate';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 // Same as main.ts fileStamp: automatic backups are pruned by name order.

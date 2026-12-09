@@ -39,18 +39,31 @@ export async function migrateFromLegacy(store: KvStore, legacy: Pick<Storage, 'g
   return copies.size ? 'copied' : 'nothing-to-copy';
 }
 
-/** The category update for a stored map: the three new values and the renamed products, or null when there is nothing to do. */
+const OLD_LISTS = ['cntrProducts', 'cntrProductHistory', 'cntrStockProducts', 'cntrStockProductHistory', 'cntrStockBundles'];
+
+/** A stored list, [] when missing or not a list, null when it cannot be read. */
+function readList(stored: Map<string, string>, key: string): unknown[] | null {
+  try {
+    const value: unknown = JSON.parse(stored.get(key) ?? '[]');
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return null; // damaged: never overwrite it with a list built without it
+  }
+}
+
+/**
+ * True while `cntrCategories` is missing and the update cannot run because a list it reads is damaged. Writing
+ * `cntrCategories` then would stop the update for good, so nothing may write it until the list is readable.
+ */
+export const updateBlocked = (stored: Map<string, string>) => !stored.has('cntrCategories') && [...OLD_LISTS, 'cntrSales'].some((key) => readList(stored, key) === null);
+
+/**
+ * The category update for a stored map: the new values (categories, both product lists, and the live sales when a renamed
+ * product had any) and the renamed products, or null when there is nothing to do.
+ */
 export function categoryUpdate(stored: Map<string, string>) {
   if (stored.has('cntrCategories')) return null;
-  const read = (key: string): unknown[] | null => {
-    try {
-      const value: unknown = JSON.parse(stored.get(key) ?? '[]');
-      return Array.isArray(value) ? value : [];
-    } catch {
-      return null; // damaged: never overwrite it with a list built without it
-    }
-  };
-  const lists = ['cntrProducts', 'cntrProductHistory', 'cntrStockProducts', 'cntrStockProductHistory', 'cntrStockBundles'].map(read);
+  const lists = OLD_LISTS.map((key) => readList(stored, key));
   if (lists.some((list) => list === null) || !lists.slice(0, 4).some((list) => list!.length)) return null;
   const [products, history, stockProducts, stockHistory, bundles] = lists as never[][];
   const out = migrateToCategories({ products, history, stockProducts, stockHistory, bundles });
@@ -59,6 +72,16 @@ export function categoryUpdate(stored: Map<string, string>) {
     ['cntrProducts', JSON.stringify(out.products)],
     ['cntrProductHistory', JSON.stringify(out.history)],
   ]);
+  // A renamed Simple product's live sales follow it by id; its old name now belongs to the Stock product. Sales without an id stay.
+  const to = new Map(out.renamed.map((item) => [item.from, item.to]));
+  const newName = new Map(([...products, ...history] as Product[]).filter((product) => product.id && to.has(product.name)).map((product) => [product.id as string, to.get(product.name) as string]));
+  if (newName.size) {
+    const sales = readList(stored, 'cntrSales') as { product: string; productId?: string }[] | null;
+    if (sales === null) return null; // damaged sales: wait, never leave them under the wrong product
+    if (sales.some((sale) => sale.productId && newName.has(sale.productId))) {
+      values.set('cntrSales', JSON.stringify(sales.map((sale) => (sale.productId && newName.has(sale.productId) ? { ...sale, product: newName.get(sale.productId) } : sale))));
+    }
+  }
   return { values, renamed: out.renamed };
 }
 
@@ -70,15 +93,12 @@ export const updatedValues = (stored: Map<string, string>): Map<string, string> 
  */
 export function loadedCategories(stored: Map<string, string>, products: Product[]) {
   const raw = stored.get('cntrCategories');
-  let list: Category[] = [];
-  try {
-    const value: unknown = JSON.parse(raw ?? '[]');
-    if (Array.isArray(value)) list = value as Category[];
-  } catch {
-    // damaged: storage keeps a copy aside when it reads it
-  }
+  const read = readList(stored, 'cntrCategories');
+  const list = (read ?? []) as Category[];
+  // Damaged or not a list: never saved over here (storage.loadCategories keeps a copy aside and tells the seller).
+  const healthy = read !== null && (raw === undefined || Array.isArray(JSON.parse(raw)));
   // General always exists, so a fresh install can add a product at once.
   const categories = repairCategories(list, products);
   if (!categories.some((category) => category.name.toLowerCase() === GENERAL.toLowerCase())) categories.push({ name: GENERAL, counting: 'simple', pricing: 'product' });
-  return { categories, save: raw !== undefined && categories.length > list.length };
+  return { categories, save: raw !== undefined && healthy && categories.length > list.length };
 }

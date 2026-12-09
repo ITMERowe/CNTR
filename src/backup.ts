@@ -2,7 +2,7 @@
 import { isBundle } from './bundle.ts';
 import { applyCategoryPrice, GENERAL, repairCategories } from './categories.ts';
 import { splitDays, withLinkedCosts } from './events.ts';
-import { categoryUpdate, DATA_KEYS } from './migrate.ts'; // explicit extension so `node --test` can load it
+import { categoryUpdate, DATA_KEYS, updateBlocked } from './migrate.ts'; // explicit extension so `node --test` can load it
 import type { Category, EventCost, Product, SaleRecord } from './types.ts';
 import { t } from './i18n.ts';
 
@@ -240,8 +240,7 @@ export function importProducts(stored: Map<string, string>, file: Map<string, st
     changes.set('cntrProducts', JSON.stringify(active));
     changes.set('cntrProductHistory', JSON.stringify(history));
   }
-  // Old lists still waiting for the category update (one is damaged): writing categories would stop it for good.
-  const waiting = !stored.has('cntrCategories') && ['cntrStockProducts', 'cntrStockProductHistory', 'cntrStockBundles'].some((key) => stored.has(key));
-  if (!waiting && (added || categories.length > storedCount)) changes.set('cntrCategories', JSON.stringify(categories));
+  // A list still waiting for the category update is damaged: writing categories would stop the update for good.
+  if (!updateBlocked(stored) && (added || categories.length > storedCount)) changes.set('cntrCategories', JSON.stringify(categories));
   return { changes, added, categories: categories.length - storedCount };
 }

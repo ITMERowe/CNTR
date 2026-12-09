@@ -22,7 +22,7 @@ export function variantLabel(product: Product) {
 /** The name without the type its category puts in front (every category but General, whose type is empty). */
 export const shortName = (product: Product) => (product.type && product.name.startsWith(`${product.type} `) ? product.name.slice(product.type.length + 1) : product.name);
 
-/** A group's identity: its name, within its type in Stock mode. '' for an ungrouped product. */
+/** A group's identity: its name, within its category. '' for an ungrouped product. */
 export const groupKey = (product: Product) => (product.group ? `${product.type ? `${product.type}\u0000` : ''}${product.group}`.toLowerCase() : '');
 
 /** Sell tiles in order: an ungrouped product alone, a group's variants together where its first variant is. */
@@ -79,8 +79,8 @@ export function planGroup(groupName: string, rows: VariantRow[], shared: { color
     const before = members.find((product) => product.id === row.id);
     // Only a changed name is checked: older data may hold names differing only in case, and those must stay editable.
     if (name !== before?.name && nameTaken(name, others)) return { ok: false, error: 'nameTaken', name };
-    // `type`/`stock` undefined (not left out) so a variant moved to General or a Simple category drops them; JSON drops them.
-    save.push({ ...before, id: before?.id ?? generateUUID(), name, price: row.price, cost: row.cost, color: shared.color, payments: [...shared.payments], group, type: shared.type || undefined, stock: shared.stock ? (row.stock ?? 0) : undefined });
+    // `type` undefined (not left out) so a variant moved to General drops it; in a Simple category an existing variant keeps its stock number, a new one gets none.
+    save.push({ ...before, id: before?.id ?? generateUUID(), name, price: row.price, cost: row.cost, color: shared.color, payments: [...shared.payments], group, type: shared.type || undefined, stock: shared.stock ? (row.stock ?? 0) : before?.stock });
   }
   return { ok: true, save, remove: members.filter((product) => !save.some((saved) => saved.id === product.id)) };
 }

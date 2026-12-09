@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyCategoryPrice, categoryOf, GENERAL, inCategory, intoCategory, isStock, migrateToCategories, moveBlocked, renameCategory, repairCategories, withCategory } from '../src/categories.ts';
-import { loadedCategories, updatedValues } from '../src/migrate.ts';
+import { categoryUpdate, loadedCategories, updateBlocked, updatedValues } from '../src/migrate.ts';
 import type { Category, Product } from '../src/types.ts';
 
 const p = (over: Partial<Product>): Product => ({ id: over.name, price: 1, cost: 0, color: '#000000', name: 'x', ...over });
@@ -151,4 +151,39 @@ test('moving into General drops the type and the name prefix; clashes are checke
   assert.deepEqual(back.map((x) => [x.name, x.type, x.price, x.stock]), [['Badge Miku', 'Badge', 20000, 3], ['Badge Rin', 'Badge', 20000, 1], ['Badge Mug', 'Badge', 9000, undefined]]);
   // Saving General itself changes no name.
   assert.deepEqual(intoCategory(list, general).map((x) => x.name), ['Badge Miku', 'Badge Rin', 'Mug']);
+});
+
+test('update: live sales of a renamed Simple product follow it; the Stock product keeps its own', () => {
+  const sale = (product: string, productId?: string) => ({ product, ...(productId && { productId }), price: 5, cost: 1, payment: 'Cash', timestamp: '2026-12-01T00:00:00.000Z' });
+  const sales = [sale('Poster Art', 's1'), sale('Poster Art', 'k1'), sale('Poster Art')];
+  const stored = new Map([
+    ['cntrProducts', JSON.stringify([p({ id: 's1', name: 'Poster Art', price: 5 })])],
+    ['cntrProductHistory', JSON.stringify([p({ id: 's1', name: 'Poster Art', price: 5 })])],
+    ['cntrStockProducts', JSON.stringify([p({ id: 'k1', name: 'Poster Art', type: 'Poster', price: 9, stock: 4 })])],
+    ['cntrSales', JSON.stringify(sales)],
+    ['cntrEvents', '[]'],
+  ]);
+  const out = categoryUpdate(stored)!;
+  assert.deepEqual(out.renamed, [{ from: 'Poster Art', to: 'Poster Art 2' }]);
+  assert.deepEqual([...out.values.keys()].sort(), ['cntrCategories', 'cntrProductHistory', 'cntrProducts', 'cntrSales']);
+  const after = JSON.parse(out.values.get('cntrSales')!);
+  assert.deepEqual(after.map((x: { product: string }) => x.product), ['Poster Art 2', 'Poster Art', 'Poster Art']); // a sale without an id stays as it was
+  assert.deepEqual(after.map((x: object) => ({ ...x, product: '' })), sales.map((x) => ({ ...x, product: '' })));
+  const products = JSON.parse(out.values.get('cntrProducts')!) as Product[];
+  assert.deepEqual(products.map((x) => [x.id, x.name, x.price, x.stock]), [['s1', 'Poster Art 2', 5, undefined], ['k1', 'Poster Art', 9, 4]]);
+  // No rename: sales are not written.
+  assert.equal(categoryUpdate(new Map([['cntrProducts', JSON.stringify([p({ name: 'Mug' })])], ['cntrSales', JSON.stringify(sales)]]))!.values.has('cntrSales'), false);
+});
+
+test('a damaged category list is never saved over', () => {
+  const loaded = loadedCategories(new Map([['cntrCategories', '{damaged']]), [p({ name: 'Mug' })]);
+  assert.equal(loaded.save, false);
+  assert.equal(loadedCategories(new Map([['cntrCategories', '{"a":1}']]), [p({ name: 'Mug' })]).save, false);
+});
+
+test('the update is blocked only while categories are missing and an old list cannot be read', () => {
+  assert.equal(updateBlocked(new Map([['cntrStockProducts', '[]']])), false);
+  assert.equal(updateBlocked(new Map([['cntrStockProductHistory', '{damaged']])), true);
+  assert.equal(updateBlocked(new Map([['cntrStockProductHistory', '{damaged'], ['cntrCategories', '[]']])), false);
+  assert.equal(updateBlocked(new Map()), false);
 });

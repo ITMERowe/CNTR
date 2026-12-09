@@ -333,3 +333,19 @@ test('import into data still waiting for the category update writes no categorie
   assert.equal(result.changes.has('cntrCategories'), false);
   assert.equal(result.changes.has('cntrStockProductHistory'), false);
 });
+
+test('import with a readable old key still writes the file categories; an unreadable one waits', () => {
+  const pin = { id: 'p', name: 'Pin', type: 'Pin', price: 3000, cost: 0, color: '#000000' };
+  const rin = { id: 'r', name: 'Print Rin', type: 'Print', price: 1, cost: 0, color: '#000000', stock: 2 };
+  const fileCategories = [
+    { name: 'Pin', counting: 'simple', pricing: 'category', price: 3000 },
+    { name: 'Print', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 9000 } },
+  ];
+  const file = new Map([['cntrProducts', JSON.stringify([pin, rin])], ['cntrProductHistory', JSON.stringify([pin, rin])], ['cntrCategories', JSON.stringify(fileCategories)]]);
+  const readable = importProducts(new Map([['cntrStockProducts', '[]']]), file, () => 'n');
+  const written = JSON.parse(readable.changes.get('cntrCategories')!);
+  assert.deepEqual(written.filter((c: { name: string }) => c.name !== 'General'), fileCategories);
+  const damaged = importProducts(new Map([['cntrStockProducts', '{damaged']]), file, () => 'n');
+  assert.equal(damaged.added, 2);
+  assert.equal(damaged.changes.has('cntrCategories'), false);
+});

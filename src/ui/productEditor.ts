@@ -374,8 +374,8 @@ function saveEditedProduct() {
   }
   const typed = el.editName.value.trim() || t('product.defaultName', { n: state.products.length + 1 });
   const name = groupedName(type, typed).slice(0, MAX_NAME);
-  // `undefined` (not left out) so a product moved to General or a Simple category drops them; JSON drops it.
-  const stockFields = { type: type || undefined, stock: stock ? count(el.editStock.value) : undefined };
+  // `type` undefined (not left out) so a product moved to General drops it; in a Simple category an existing product keeps its stock number, a new one gets none.
+  const stockFields = { type: type || undefined, stock: stock ? count(el.editStock.value) : editedProduct()?.stock };
   const price = onePrice() ?? (parseCurrencyInput(el.editPrice.value, currency()) || 0);
   const cost = parseCurrencyInput(el.editCost.value, currency()) || 0;
   const color = pickedColor();

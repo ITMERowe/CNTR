@@ -5,7 +5,8 @@ import { feedback } from '../feedback';
 import { CURRENCY_SYMBOLS, fmt, formatInputNumber, parseCurrencyInput } from '../formatters';
 import { t, tn } from '../i18n';
 import { renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
-import { loadSettings, saveCategories } from '../storage';
+import { updateBlocked } from '../migrate';
+import { loadSettings, saveCategories, storedValues } from '../storage';
 import type { Category } from '../types';
 import { activeScreenId, closeSheet, el, openConfirmModal, openScreen, openSheet, showMessage, showToast } from './dom';
 
@@ -84,12 +85,18 @@ function refuse(input: HTMLInputElement, message: string) {
 const priceChanges = (next: typeof state.productHistory) => next.filter((product, i) => product.price !== state.productHistory[i].price).length;
 
 /** Writes the categories and both product lists in one tick; live sales follow renamed products (past events keep theirs). */
+/** Saves the categories, unless the update is waiting on a damaged old list: then they stay in memory only (saving would stop the update for good). */
+function storeCategories(categories: Category[]) {
+  if (!updateBlocked(storedValues())) return saveCategories(categories);
+  showMessage(t('category.category'), t('category.notSaved'));
+}
+
 function commit(categories: Category[], category: Category, from: string) {
   const before = state.productHistory.map((product) => product.name);
   for (const list of [state.products, state.productHistory]) list.splice(0, list.length, ...intoCategory(list, category, from));
   state.productHistory.forEach((product, i) => product.name !== before[i] && renameSales(before[i], product));
   state.categories = categories;
-  saveCategories(categories);
+  storeCategories(categories);
   saveProducts();
   saveProductHistory();
   saveSales();
@@ -132,7 +139,7 @@ function saveCategory() {
 
 function removeCategory(name: string, categories: Category[]) {
   state.categories = categories;
-  saveCategories(categories);
+  storeCategories(categories);
   feedback('remove');
   showToast(t('toast.deleted', { name }));
   closeCategoryEditor();

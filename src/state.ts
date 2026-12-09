@@ -47,6 +47,7 @@ export async function initState() {
     storage.saveLiveEvent(state.liveEvent);
   }
   loadProductLists();
+  storage.loadCategories(); // a damaged value is copied aside and the seller told, before anything can save over it
   const { categories, save } = loadedCategories(storage.storedValues([storage.CATEGORIES_KEY]), state.productHistory);
   state.categories = categories;
   if (save) storage.saveCategories(categories);

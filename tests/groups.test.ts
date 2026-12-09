@@ -109,13 +109,13 @@ test('names in a category: every named category puts its name in front, Simple o
   const simple = plan('Sticker', false);
   assert.ok(simple.ok);
   assert.deepEqual([simple.save[0].name, simple.save[0].type, simple.save[0].stock], ['Sticker Miku A4', 'Sticker', undefined]);
-  // General holds no type, even when it counts stock; a product moved out of a Stock category loses its stock number.
+  // General holds no type, even when it counts stock; a product moved into a Simple category keeps its stock number (a new one gets none).
   const general = plan('', true);
   assert.ok(general.ok);
   assert.deepEqual([general.save[0].name, general.save[0].type, general.save[0].stock], ['Miku A4', undefined, 2]);
   const moved = plan('', false, [product('Poster Miku A4', 'Miku', { id: 'm', type: 'Poster', stock: 5 })]);
   assert.ok(moved.ok);
-  assert.deepEqual([moved.save[0].id, moved.save[0].name, moved.save[0].type, moved.save[0].stock], ['m', 'Miku A4', undefined, undefined]);
+  assert.deepEqual([moved.save[0].id, moved.save[0].name, moved.save[0].type, moved.save[0].stock], ['m', 'Miku A4', undefined, 5]);
 });
 
 test('switching a product to a group and back: an empty variant keeps the group name; only one variant can ungroup', () => {
