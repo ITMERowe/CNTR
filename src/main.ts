@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { h, render as renderView } from 'preact';
 import { generateUUID } from './data';
 import { splitDays } from './events';
-import { sharedPayments, undoTarget } from './bundle';
+import { sharedPayments, stockLeft, undoTarget } from './bundle';
 import { GENERAL, inCategory, isStock } from './categories';
 import { fmt, formatInputNumber, parseCurrencyInput } from './formatters';
 import { version as packageVersion } from '../package.json';
@@ -41,9 +41,11 @@ import {
   updateExpense,
 } from './state';
 import {
+  clearRenamedNotice,
   endTutorialData,
   initStorage,
   loadLastBackup,
+  loadRenamedNotice,
   loadSettings,
   markTutorialOffered,
   onStorageProblem,
@@ -215,7 +217,7 @@ function pick(product: Product) {
     feedback('warn');
     showToast(message);
   };
-  if (picking.picks.filter((item) => item.id === product.id).length >= (product.stock ?? 0)) return refuse(t('bundle.noStock', { name: product.name }));
+  if (!stockLeft(picking.picks, product)) return refuse(t('bundle.noStock', { name: product.name }));
   if (!sharedPayments([...picking.picks, product]).length) return refuse(t('bundle.noMethod'));
   picking.picks.push(product);
   feedback('step');
@@ -1128,8 +1130,14 @@ async function importFromBackup() {
     showMessage(t('import.title'), t('import.nothing'));
     return;
   }
+  // What the file adds: products, categories, or both.
+  const what = () => {
+    if (!categories) return tn('count.product', added);
+    if (!added) return tn('count.category', categories);
+    return t('import.both', { products: tn('count.product', added), categories: tn('count.category', categories) });
+  };
   openConfirmModal(
-    t('import.message', { products: categories ? (added ? t('import.both', { products: tn('count.product', added), categories: tn('count.category', categories) }) : tn('count.category', categories)) : tn('count.product', added) }),
+    t('import.message', { products: what() }),
     t('import.button'),
     () => {
       lockForReload(true);
@@ -1357,7 +1365,8 @@ async function start() {
     await endTutorial(); // reloads, or blocks with Try again
     return;
   }
-  const { created, renamed } = await initState();
+  const { created } = await initState();
+  const renamed = loadRenamedNotice();
   if (created && !tutorialActive()) void backUpDroppedReports();
   applyTheme(loadSettings().theme);
   hydrateIcons();
@@ -1380,8 +1389,11 @@ async function start() {
   } else if (!tutorialOffered() && !hasOwnData()) {
     offerTutorial();
   } else if (renamed.length) {
-    // The update runs once, so this shows once; the stale-event check waits for the next start (one dialog at a time).
-    showMessage(t('update.renamedTitle'), t('update.renamedText', { names: renamed.map(({ from, to }) => `${from} → ${to}`).join(', ') }));
+    // Stored with the update, so it shows until closed (even if the app was killed first); then the stale-event check, one dialog at a time.
+    showMessage(t('update.renamedTitle'), t('update.renamedText', { names: renamed.map(({ from, to }) => `${from} → ${to}`).join(', ') }), () => {
+      clearRenamedNotice();
+      checkStaleEvent();
+    });
   } else {
     checkStaleEvent();
   }

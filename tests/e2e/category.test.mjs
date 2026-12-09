@@ -119,10 +119,16 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const prices = async (type) => [...(await stored('cntrProducts')), ...(await stored('cntrProductHistory'))].filter((item) => item.type === type).map((item) => item.price);
   check(`${at} Confirm sets every Poster price`, (await prices('Poster')).join() === '35000,35000,35000,35000', await prices('Poster'));
 
-  // Rename Poster to Print: products and live sales follow, the past event keeps Poster.
+  // Rename Poster to Print: products and live sales follow, the past event keeps Poster; Sell stays on it.
+  await tab('salesScreen');
+  await page.locator('#typeChips .type-chip', { hasText: 'Poster' }).click();
+  await tab('productHistoryScreen');
   await open('Poster');
   await page.fill('#categoryName', 'Print');
   await save();
+  await tab('salesScreen');
+  check(`${at} Sell stays on the renamed category`, (await page.locator('#typeChips .type-chip[aria-pressed="true"]').textContent()) === 'Print');
+  await tab('productHistoryScreen');
   const names = (await stored('cntrProductHistory')).map((item) => item.name);
   check(`${at} product names follow`, names.includes('Print Miku') && names.includes('Print Rin') && !names.some((name) => name.startsWith('Poster')), names);
   check(`${at} live sales follow`, (await stored('cntrSales'))[0].product === 'Print Miku');
@@ -215,6 +221,33 @@ await page.click('#deleteCategoryBtn');
 await sleep(300);
 check('only category: says to add another first', (await page.textContent('#moveCategoryText')) === 'Add another category first' && (await page.isVisible('#moveCategoryCancelBtn')));
 await page.close();
+
+// A damaged old list holds the update back: Save and Delete only say categories are not saved, and change nothing.
+{
+  const page = await browser.newPage({ viewport: { width: 412, height: 892 } });
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(URL);
+  await page.evaluate((simple) => { localStorage.clear(); localStorage.cntrSettings = JSON.stringify({ language: 'en', currency: 'IDR' }); localStorage.cntrProducts = localStorage.cntrProductHistory = simple; localStorage.cntrStockProductHistory = '{damaged'; localStorage['cntrMeta.tutorialDone'] = '1'; }, JSON.stringify(SIMPLE));
+  await page.reload();
+  await sleep(900);
+  await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
+  await sleep(300);
+  await page.click('#addCategoryBtn');
+  await sleep(300);
+  await page.fill('#categoryName', 'Poster');
+  await page.click('#saveCategoryBtn');
+  await sleep(300);
+  const state = () => page.evaluate(() => ({ message: document.querySelector('#confirmModalMessage').textContent, open: document.querySelector('#confirmModalOverlay').classList.contains('open'), screen: document.querySelector('.screen.active')?.id, toast: document.querySelector('#toast').textContent, stored: 'cntrCategories' in localStorage, rows: document.querySelectorAll('#categoryList .list-row').length }));
+  const saved = await state();
+  check('blocked: Save says not saved, no success, editor stays', saved.open && saved.message.includes('not saved') && saved.screen === 'categoryEditScreen' && !saved.toast.includes('Poster') && !saved.stored, saved);
+  await page.click('#confirmModalConfirmBtn');
+  await page.click('#closeCategoryBtn');
+  await sleep(300);
+  await page.click('#confirmModalConfirmBtn'); // Discard
+  await sleep(300);
+  check('blocked: nothing was added', (await state()).rows === 1, await state());
+  await page.close();
+}
 
 check('no page errors', errors.length === 0, errors);
 await browser.close();

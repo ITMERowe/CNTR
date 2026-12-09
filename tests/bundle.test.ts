@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isBundle, sharedPayments, splitPrice, undoTarget } from '../src/bundle.ts';
+import { isBundle, sharedPayments, splitPrice, stockLeft, undoTarget } from '../src/bundle.ts';
 
 const item = (payments: string[]) => ({ name: 'x', price: 1, cost: 0, color: '', payments });
 const sale = (bundleId?: string, payment = 'Cash') => ({ product: 'A', price: 1, cost: 0, payment, timestamp: new Date(), ...(bundleId && { bundleId }) });
@@ -29,4 +29,15 @@ test('undo takes a single sale before a bundle', () => {
   assert.equal(undoTarget([single, bundled], 'A', 'Cash'), single);
   assert.equal(undoTarget([bundled], 'A', 'Cash'), bundled);
   assert.equal(undoTarget([bundled], 'A', 'QRIS'), undefined);
+});
+
+test('a pick fits the stock; a product with no stock number never runs out', () => {
+  const counted = { ...item([]), id: 'a', stock: 2 };
+  assert.equal(stockLeft([], counted), true);
+  assert.equal(stockLeft([counted], counted), true);
+  assert.equal(stockLeft([counted, counted], counted), false);
+  assert.equal(stockLeft([], { ...counted, stock: 0 }), false);
+  assert.equal(stockLeft([], { ...counted, stock: -1 }), false);
+  const uncounted = { ...item([]), id: 'b' };
+  assert.equal(stockLeft([uncounted, uncounted, uncounted], uncounted), true);
 });

@@ -109,7 +109,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await save();
   check(`${at} Stock single saved prefixed with its stock`, (await find('Keychain Miku'))?.stock === 3);
 
-  // Moving a product to a Simple category drops its stock number.
+  // Moving a product to a Simple category keeps its stock number (not counted there).
   await page.evaluate(() => document.querySelector('.tabbar .tab[data-tab="productHistoryScreen"]').click());
   await sleep(300);
   await page.click('.product-edit-btn[data-name="Keychain Miku"]');
@@ -241,17 +241,26 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
     localStorage.cntrSettings = JSON.stringify({ stockMode: true, language: 'en', currency: 'IDR' });
     localStorage.cntrProducts = localStorage.cntrProductHistory = JSON.stringify([{ id: 's', name: 'Mug', price: 1000, cost: 0, color: '#000000' }]);
     localStorage.cntrStockProducts = localStorage.cntrStockProductHistory = JSON.stringify([{ id: 't', name: 'Mug', type: 'Mug', price: 2000, cost: 0, color: '#000000', stock: 3 }]);
+    localStorage.cntrSales = JSON.stringify([{ product: 'Mug', productId: 's', price: 1000, cost: 0, payment: 'Cash', timestamp: new Date(Date.now() - 4 * 864e5).toISOString() }]);
     localStorage['cntrMeta.tutorialDone'] = '1';
   });
   await page.reload();
   await sleep(900);
   const open = () => page.evaluate(() => document.querySelector('#confirmModalOverlay').classList.contains('open'));
   const text = await page.textContent('#confirmModalMessage');
-  check('update: the renamed products are named once', (await open()) && (await page.textContent('#confirmModalTitle')) === 'Products renamed' && text.includes('Mug 2'), text);
-  await page.click('#confirmModalConfirmBtn');
+  check('update: the renamed products are named', (await open()) && (await page.textContent('#confirmModalTitle')) === 'Products renamed' && text.startsWith('Some products') && text.includes('Mug 2'), text);
+  check('update: the notice is stored with the update', (await page.evaluate(() => localStorage['cntrMeta.renamedNotice'] ?? '')).includes('Mug 2'));
+  // Killed before closing it: it shows again.
   await page.reload();
   await sleep(900);
-  check('update: the notice does not come back', !(await open()));
+  check('update: an unclosed notice shows again', (await open()) && (await page.textContent('#confirmModalTitle')) === 'Products renamed');
+  await page.click('#confirmModalConfirmBtn');
+  await sleep(400);
+  check('update: closing it goes on to the old-event check', (await open()) && (await page.textContent('#confirmModalConfirmBtn')) !== 'Close' && !(await page.evaluate(() => 'cntrMeta.renamedNotice' in localStorage)));
+  await page.click('#confirmModalCancelBtn');
+  await page.reload();
+  await sleep(900);
+  check('update: the notice does not come back', (await page.textContent('#confirmModalTitle')) !== 'Products renamed');
   await page.close();
 }
 

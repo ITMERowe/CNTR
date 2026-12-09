@@ -31,9 +31,9 @@ function newLiveEvent(startedAt: string): LiveEventMeta {
   return { id: generateUUID(), name: null, startedAt, dayBreaks: [] };
 }
 
-/** Loads the state from storage; call once, after initStorage(). `created`: the live event was just created; `renamed`: products the category update renamed (only on the load that ran it). */
+/** Loads the state from storage; call once, after initStorage(). `created`: the live event was just created. Products the category update renamed: storage.loadRenamedNotice(). */
 export async function initState() {
-  const update = await storage.runCategoryUpdate();
+  await storage.runCategoryUpdate();
   state.sales = storage.loadSales();
   state.eventCosts = storage.loadEventCosts();
   state.pastEvents = storage.loadPastEvents();
@@ -51,7 +51,7 @@ export async function initState() {
   const { categories, save } = loadedCategories(storage.storedValues([storage.CATEGORIES_KEY]), state.productHistory);
   state.categories = categories;
   if (save) storage.saveCategories(categories);
-  return { created: !live, renamed: update?.renamed ?? [] };
+  return { created: !live };
 }
 
 /** The one product list, from storage. */

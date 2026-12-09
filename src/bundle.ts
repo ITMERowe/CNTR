@@ -11,6 +11,9 @@ export function splitPrice(total: number, size: number): number[] {
   return Array.from({ length: size }, (_, i) => (Math.floor(units / size) + (i < units % size ? 1 : 0)) / unit);
 }
 
+/** One more pick of `product` fits its stock. A product with no stock number is not counted, so it never runs out. */
+export const stockLeft = (picks: Product[], product: Product) => product.stock === undefined || picks.filter((item) => item.id === product.id).length < product.stock;
+
 export const sharedPayments = (picks: Product[]) => (picks.length ? productPayments(picks[0]).filter((method) => picks.every((pick) => productPayments(pick).includes(method))) : []);
 
 /** What a minus removes: the latest single sale, else the latest bundle sale (which takes its whole bundle). */

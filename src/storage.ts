@@ -266,8 +266,23 @@ export async function runCategoryUpdate(): Promise<{ renamed: { from: string; to
     console.error('Could not save the backup before the category update', error);
   }
   for (const [key, value] of update.values) persist(key, value); // same tick: one batch, so all-or-nothing
+  if (update.renamed.length) persist(RENAMED_NOTICE_KEY, JSON.stringify(update.renamed)); // same batch: the notice can't be lost
   return { renamed: update.renamed };
 }
+
+// The products the category update renamed, until the seller closes the notice. This phone's own notice, not data, so never in a backup.
+const RENAMED_NOTICE_KEY = 'cntrMeta.renamedNotice';
+
+export function loadRenamedNotice(): { from: string; to: string }[] {
+  try {
+    const list: unknown = JSON.parse(cache.get(RENAMED_NOTICE_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((item) => typeof item?.from === 'string' && typeof item?.to === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export const clearRenamedNotice = () => persist(RENAMED_NOTICE_KEY, null);
 
 export function loadSales(): SaleRecord[] {
   return reviveSales(readArray<StoredSale>(TX_STORAGE_KEY));

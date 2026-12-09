@@ -258,8 +258,8 @@ export function closeSheet(overlay: HTMLElement) {
   sheetReturnFocus = null;
 }
 
-/** Asks before a destructive action; `onConfirm` runs only if the user confirms. */
-export function openConfirmModal(message: string, confirmLabel: string, onConfirm: () => void, { title, danger = true, cancelLabel = t('cancel') }: { title: string; danger?: boolean; cancelLabel?: string }) {
+/** Asks before a destructive action; `onConfirm` runs only if the user confirms. `onClose` runs however it closes (before `onConfirm`). */
+export function openConfirmModal(message: string, confirmLabel: string, onConfirm: () => void, { title, danger = true, cancelLabel = t('cancel'), onClose }: { title: string; danger?: boolean; cancelLabel?: string; onClose?: () => void }) {
   const { confirmModalOverlay: overlay, confirmModalConfirmBtn: confirmBtn } = el;
   el.confirmModalTitle.textContent = title;
   el.confirmModalMessage.textContent = message;
@@ -272,6 +272,7 @@ export function openConfirmModal(message: string, confirmLabel: string, onConfir
   const close = () => {
     closeSheet(overlay);
     overlay.onclick = confirmBtn.onclick = el.confirmModalCancelBtn.onclick = el.confirmModalCloseBtn.onclick = null;
+    onClose?.();
   };
   confirmBtn.onclick = () => {
     close();
@@ -284,9 +285,9 @@ export function openConfirmModal(message: string, confirmLabel: string, onConfir
   };
 }
 
-/** A message that must not vanish like a toast (errors, results). One Close button. */
-export function showMessage(title: string, message: string) {
-  openConfirmModal(message, t('close'), () => {}, { title, danger: false });
+/** A message that must not vanish like a toast (errors, results). One Close button; `onClose` runs however it closes. */
+export function showMessage(title: string, message: string, onClose?: () => void) {
+  openConfirmModal(message, t('close'), () => {}, { title, danger: false, onClose });
   el.confirmModalCancelBtn.hidden = true;
 }
 

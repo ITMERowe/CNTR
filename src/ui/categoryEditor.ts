@@ -6,6 +6,7 @@ import { CURRENCY_SYMBOLS, fmt, formatInputNumber, parseCurrencyInput } from '..
 import { t, tn } from '../i18n';
 import { renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
 import { updateBlocked } from '../migrate';
+import { stockView } from '../stock';
 import { loadSettings, saveCategories, storedValues } from '../storage';
 import type { Category } from '../types';
 import { activeScreenId, closeSheet, el, openConfirmModal, openScreen, openSheet, showMessage, showToast } from './dom';
@@ -84,25 +85,28 @@ function refuse(input: HTMLInputElement, message: string) {
 /** How many products' prices `next` changes. */
 const priceChanges = (next: typeof state.productHistory) => next.filter((product, i) => product.price !== state.productHistory[i].price).length;
 
-/** Writes the categories and both product lists in one tick; live sales follow renamed products (past events keep theirs). */
-/** Saves the categories, unless the update is waiting on a damaged old list: then they stay in memory only (saving would stop the update for good). */
-function storeCategories(categories: Category[]) {
-  if (!updateBlocked(storedValues())) return saveCategories(categories);
+/** True (and says so) while the update waits on a damaged old list: saving categories then would stop it for good, so nothing changes. */
+function blocked() {
+  if (!updateBlocked(storedValues())) return false;
+  feedback('warn');
   showMessage(t('category.category'), t('category.notSaved'));
+  return true;
 }
 
+/** Writes the categories and both product lists in one tick; live sales follow renamed products (past events keep theirs). */
 function commit(categories: Category[], category: Category, from: string) {
   const before = state.productHistory.map((product) => product.name);
   for (const list of [state.products, state.productHistory]) list.splice(0, list.length, ...intoCategory(list, category, from));
   state.productHistory.forEach((product, i) => product.name !== before[i] && renameSales(before[i], product));
   state.categories = categories;
-  storeCategories(categories);
+  saveCategories(categories);
   saveProducts();
   saveProductHistory();
   saveSales();
 }
 
 function saveCategory() {
+  if (blocked()) return;
   const name = el.categoryName.value.trim().slice(0, 100);
   if (!name) return refuse(el.categoryName, t('category.nameNeeded'));
   const counting = picked(el.categoryCounting) === 'stock' ? 'stock' : 'simple';
@@ -128,6 +132,8 @@ function saveCategory() {
   }
   const write = () => {
     commit(next, category, from);
+    // Sell stays on a renamed category it was showing.
+    if (editing !== null && same(stockView.type, editing)) stockView.type = name;
     feedback('success');
     showToast(t(editing === null ? 'toast.added' : 'toast.saved', { name }));
     closeCategoryEditor();
@@ -139,7 +145,7 @@ function saveCategory() {
 
 function removeCategory(name: string, categories: Category[]) {
   state.categories = categories;
-  storeCategories(categories);
+  saveCategories(categories);
   feedback('remove');
   showToast(t('toast.deleted', { name }));
   closeCategoryEditor();
@@ -148,7 +154,7 @@ function removeCategory(name: string, categories: Category[]) {
 /** No products: a plain confirm. With products: pick the category they move to (a name clash blocks that one), then confirm. */
 function deleteCategory() {
   const name = editing;
-  if (name === null) return;
+  if (name === null || blocked()) return;
   const others = () => allCategories().filter((category) => !same(category.name, name));
   const count = categoryCount(name);
   if (!count) {
