@@ -31,7 +31,7 @@ export function RecentSales({ sales, colorFor }: { sales: SaleRecord[]; colorFor
             <strong class="list-title">{sale.product}</strong>
             <span class="list-sub">
               <span class={`pay-chip ${paymentClass(sale.payment)}`}>{sale.payment}</span>
-              {sale.bundleId && <span class="pay-chip">{t('bundle.title')}</span>}
+              {sale.bundleId && <span class="pay-chip chip-plain">{t('bundle.title')}</span>}
               {formatTime(new Date(sale.timestamp))}
             </span>
           </div>

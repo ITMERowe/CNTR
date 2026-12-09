@@ -176,7 +176,7 @@ Motion explains what changed (a sale landed, a sheet came up, a tab switched); i
 
 ## Bundle
 
-Switch row under the type chips (`--surface-2`, `--r-md`). While picking, `.bundle-bar` sits over the tab bar (`--surface-2`, 44px targets); tiles keep their size, hide undo, and fade sold-out or free halves to 45%.
+Switch row under the type chips (`--surface-2`, `--r-md`). While picking, `.bundle-bar` sits over the tab bar (`--surface-2`, 44px targets); tiles keep their size, hide undo, and fade sold-out or free halves to 45%. They also hide payment names and show one pick count per product. Picks are one chip per product with a count; in phone landscape the bar is one row.
 
 ## Exceptions
 
@@ -186,6 +186,7 @@ Edge cases where a token doesn't fit. Each covers that element only; `tests/e2e/
 |---|---|---|---|
 | `.hero-figure` (Sell: `.hero .hero-figure`, 0.75x) | fluid `clamp()` by width and digit count | Long amounts must fit one line; the type check skips it | owner-approved 2026-10-31 |
 | `.hero-figure-symbol` | `0.45em` of the figure | The currency symbol follows the fluid figure | owner-approved 2026-10-31 |
+| Transfer / E-wallet `.pay-label` under 360px | no icon, no letter spacing | The full word fits a 320px half | owner-approved 2026-12-09 ("fix all 12") |
 | `.payment-value` at `max-width: 360px` | 24px (not `--fs-xl` 26) | Count and label fit a 360px phone's halves | owner-approved 2026-10-31 |
 | `:is([data-payment='Transfer'], [data-payment='E-wallet']) .pay-label`; `.tile-group-pays .pay-label:is(...)` (compact group column header) | 10px bold caps; line box kept at the 12px label's (`--fs-xs` x `--lh-body`, header `--lh-tight`) so no row changes height; header icon gap 2px | TRANSFER / E-WALLET crowded the halves in every tile mode; now >= 8px clear to the cell's edges at 360px (layout test). Cash, QRIS, Card stay 12px | owner-approved 2026-10-31 |
 | Text on a tile (`--tile`) | contrast >= 2.6:1 (not 4.5:1) | Product colours are shown exactly as chosen (Tile ink rule) | owner-approved (standing) |
