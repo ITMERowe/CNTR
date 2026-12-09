@@ -3743,6 +3743,15 @@ body.is-editing-event .content {
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr) minmax(0, 1.35fr) minmax(0, 0.7fr) 44px;
 }
 
+/* One price for the category: no price cell, so name | cost (| stock) | remove. */
+.variants.no-price .variant-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+}
+
+.variants.no-price.has-stock .variant-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -3878,16 +3887,16 @@ body.is-editing-event .content {
 /* Narrow phones: money columns take the room, so 1.500.000 stays whole. */
 @media (max-width: 360px) {
   /* The name gets its own line; price, cost and stock share the next. */
-  .variants.has-stock .variant-row {
+  .variants.has-stock:not(.no-price) .variant-row {
     grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
     column-gap: var(--s1);
   }
 
-  .variants.has-stock .variant-row > :first-child {
+  .variants.has-stock:not(.no-price) .variant-row > :first-child {
     grid-column: 1 / 4;
   }
 
-  .variants.has-stock .variant-row > .variant-remove {
+  .variants.has-stock:not(.no-price) .variant-row > .variant-remove {
     grid-area: 1 / 4;
   }
 

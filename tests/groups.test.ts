@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildBackup, parseBackup } from '../src/backup.ts';
 import { eventSummary } from '../src/events.ts';
-import { groupedName, groupTiles, nameTaken, planGroup, ungroup, variantLabel } from '../src/groups.ts';
+import { categoryName, groupedName, groupTiles, nameTaken, planGroup, ungroup, variantLabel } from '../src/groups.ts';
 import type { Product, SaleRecord } from '../src/types.ts';
 
 test('report name is "Group Variant" unless the variant already starts with the group', () => {
@@ -95,6 +95,27 @@ test('an unchanged name passes even if older data holds it in another case; the 
   assert.ok(planGroup('Poster', [row('A3', 30000, 'a3')], shared, members, [product('poster a3')]).ok);
   const long = planGroup('Poster', [row('x'.repeat(1200))], shared, [], []);
   assert.ok(long.ok && long.save[0].name.length === 1000);
+});
+
+test('names in a category: a Stock category puts its name in front; a Simple category and General never do', () => {
+  assert.equal(categoryName('Poster', true, 'Miku'), 'Poster Miku');
+  assert.equal(categoryName('Poster', true, 'Poster Miku'), 'Poster Miku');
+  assert.equal(categoryName('Sticker', false, 'Miku'), 'Miku');
+  assert.equal(categoryName('', true, 'Miku'), 'Miku');
+  const plan = (type: string, stock: boolean, members: Product[] = []) => planGroup('Miku', [{ ...row('A4', 30000, members[0]?.id), stock: 2 }], { ...shared, type, stock }, members, []);
+  const stock = plan('Poster', true);
+  assert.ok(stock.ok);
+  assert.deepEqual([stock.save[0].name, stock.save[0].type, stock.save[0].stock], ['Poster Miku A4', 'Poster', 2]);
+  const simple = plan('Sticker', false);
+  assert.ok(simple.ok);
+  assert.deepEqual([simple.save[0].name, simple.save[0].type, simple.save[0].stock], ['Miku A4', 'Sticker', undefined]);
+  // General holds no type, even when it counts stock; a product moved out of a Stock category loses its stock number.
+  const general = plan('', true);
+  assert.ok(general.ok);
+  assert.deepEqual([general.save[0].name, general.save[0].type, general.save[0].stock], ['Miku A4', undefined, 2]);
+  const moved = plan('', false, [product('Poster Miku A4', 'Miku', { id: 'm', type: 'Poster', stock: 5 })]);
+  assert.ok(moved.ok);
+  assert.deepEqual([moved.save[0].id, moved.save[0].name, moved.save[0].type, moved.save[0].stock], ['m', 'Miku A4', undefined, undefined]);
 });
 
 test('switching a product to a group and back: an empty variant keeps the group name; only one variant can ungroup', () => {

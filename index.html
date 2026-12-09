@@ -306,10 +306,9 @@
                   </div>
                 </div>
               </div>
-              <div class="field" id="typeField" hidden>
-                <span class="field-label" id="typeLabel" data-i18n="stock.type">Type</span>
+              <div class="field" id="typeField">
+                <span class="field-label" id="typeLabel" data-i18n="category.category">Category</span>
                 <div class="type-chips type-chips-wrap" id="typeOptions" role="group" aria-labelledby="typeLabel"></div>
-                <input class="input" id="editType" maxlength="100" type="text" placeholder="e.g. Poster" data-i18n-placeholder="product.groupPlaceholder" aria-labelledby="typeLabel" autocomplete="off" hidden />
               </div>
               <div class="group-body">
                 <label class="group-row" for="editGroupToggle">
@@ -326,7 +325,7 @@
                   <input class="input input-lg" id="editName" maxlength="1000" type="text" placeholder="Product name" data-i18n-placeholder="product_name" autocomplete="off" />
                 </label>
                 <div class="field-row">
-                  <label class="field">
+                  <label class="field" id="editPriceField">
                     <span class="field-label" id="editPriceLabel">Price</span>
                     <input class="input" id="editPrice" type="text" inputmode="decimal" autocomplete="off" />
                   </label>

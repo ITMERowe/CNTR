@@ -26,7 +26,7 @@ src/
   types.ts             Shared types
   ui/
     dom.ts             Element refs, toast, confirm dialog, scroll lock, openScreen()
-    productEditor.ts   Add / edit / remove product screen (colour field = live tile preview); Group switch = a whole group with its variant rows
+    productEditor.ts   Add / edit / remove product screen (colour field = live tile preview); Category chips decide Price/Stock fields and the name prefix (`categoryName` in groups.ts); Group switch = a whole group with its variant rows
     categoryEditor.ts  Category screen (name, counting, pricing, bundle; save, delete with a move sheet); the Products tab's category rows read `allCategories()`
     colorPicker.ts     HSV colour picker
     icons.ts           Bundled Lucide SVG icons; hydrateIcons() fills <i data-icon> in index.html

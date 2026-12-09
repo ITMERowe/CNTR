@@ -65,6 +65,21 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} Keychain stored`, keychain?.counting === 'stock' && keychain.pricing === 'category' && keychain.price === 15000, keychain);
   check(`${at} Save goes back to Products`, (await screen()) === 'productHistoryScreen');
 
+  // A product added later in Keychain gets the one price, its stock and the prefix.
+  await tab('salesScreen');
+  await page.click('#openProductEdit');
+  await sleep(200);
+  await page.click('#typeOptions .type-chip[data-value="Keychain"]');
+  check(`${at} the editor hides Price for Keychain`, !(await page.isVisible('#editPrice')) && (await page.isVisible('#editStock')));
+  if (await page.isChecked('#editGroupToggle')) await page.click('label[for="editGroupToggle"]');
+  await page.fill('#editName', 'Len');
+  await page.fill('#editStock', '2');
+  await page.click('#saveProductBtn');
+  await sleep(300);
+  const len = (await stored('cntrProductHistory')).find((item) => item.name === 'Keychain Len');
+  check(`${at} products added later get 15000`, len?.type === 'Keychain' && len.price === 15000 && len.stock === 2, len);
+  await tab('productHistoryScreen');
+
   // Names: required, unique without case.
   await page.click('#addCategoryBtn');
   await sleep(300);
@@ -133,7 +148,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} moving asks first`, await confirmOpen());
   await page.click('#confirmModalConfirmBtn');
   await sleep(300);
-  const moved = await typed('Keychain');
+  const moved = (await typed('Keychain')).filter((item) => item.id === 'c' || item.id === 'd');
   check(`${at} products move and take the one price`, !(await category('Badge')) && moved.map((item) => `${item.name}:${item.price}:${item.stock}`).join() === 'Keychain Miku:15000:3,Keychain Rin:15000:1', moved);
   check(`${at} back on Products`, (await screen()) === 'productHistoryScreen');
 

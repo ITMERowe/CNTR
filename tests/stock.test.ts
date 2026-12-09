@@ -6,7 +6,7 @@ import { changeStock, productTypes, soldOut, tilePlace } from '../src/stock.ts';
 import type { Product } from '../src/types.ts';
 
 const product = (over: Partial<Product>): Product => ({ id: over.name, name: 'x', price: 1, cost: 0, color: '#000000', ...over });
-const shared = { color: '#000000', payments: ['Cash'], type: 'Poster' };
+const shared = { color: '#000000', payments: ['Cash'], type: 'Poster', stock: true };
 
 test('a sale and an undo change stock in every copy, never below 0', () => {
   const a = [product({ name: 'A', stock: 1 })];
