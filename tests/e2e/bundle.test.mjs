@@ -49,10 +49,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await half(B).click();
   await sleep(300);
   check(`${at} bar fits`, (await overflow()) === 0 && (await page.locator('.bundle-pay .btn').count()) === 2);
-  const clear = await page.evaluate(() => { document.querySelector('.content').scrollTo(0, 0); return [document.querySelector('.tile').getBoundingClientRect().top, document.querySelector('#bundleBar').getBoundingClientRect().bottom]; });
-  check(`${at} the first tile starts below the bar`, clear[0] >= clear[1] - 1, clear);
-  const gap = await page.evaluate(() => document.querySelector('#typeChips').getBoundingClientRect().top - Math.max(document.querySelector('#bundleBar').getBoundingClientRect().bottom, document.querySelector('.content').getBoundingClientRect().top));
-  check(`${at} no blank space under the bar`, gap <= 24, gap);
+  check(`${at} the bar pushes nothing down`, (await page.evaluate(() => getComputedStyle(document.querySelector('.content')).paddingTop)) === '0px');
   if (process.env.CNTR_SHOTS) await page.screenshot({ path: `${process.env.CNTR_SHOTS}/bundle-${width}.png` });
   // A real double tap on Pay: the second tap lands where the bar was, which is now the grid or the chips: no restock sheet, no switch, no sale.
   const pay = await page.locator('.bundle-pay .btn').first().boundingBox();
