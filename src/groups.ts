@@ -86,6 +86,13 @@ export function planGroup(groupName: string, rows: VariantRow[], shared: { color
   return { ok: true, save, remove: members.filter((product) => !save.some((saved) => saved.id === product.id)) };
 }
 
+/** Puts the items with these ids in the order of `ids`, in the places they already take; the rest don't move. */
+export function reorderByIds(list: Product[], ids: string[]) {
+  const places = list.flatMap((item, i) => (ids.includes(item.id!) ? [i] : []));
+  const sorted = places.map((i) => list[i]).sort((a, b) => ids.indexOf(a.id!) - ids.indexOf(b.id!));
+  places.forEach((place, i) => (list[place] = sorted[i]));
+}
+
 /** Switching Group off: possible with exactly one variant, which becomes a normal product keeping its full real name. */
 export function ungroup(group: string, rows: VariantRow[]) {
   const kept = filled(rows);

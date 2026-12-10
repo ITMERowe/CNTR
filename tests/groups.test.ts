@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildBackup, parseBackup } from '../src/backup.ts';
 import { eventSummary } from '../src/events.ts';
-import { groupedName, groupTiles, nameTaken, planGroup, ungroup, variantLabel, searchTiles } from '../src/groups.ts';
+import { groupedName, groupTiles, nameTaken, planGroup, ungroup, variantLabel, searchTiles, reorderByIds } from '../src/groups.ts';
 import type { Product, SaleRecord } from '../src/types.ts';
 
 test('report name is "Group Variant" unless the variant already starts with the group', () => {
@@ -142,4 +142,10 @@ test('search matches name or group, any case, and keeps a group whole', () => {
   assert.deepEqual(searchTiles(list, ' rIn ').map((p) => p.name), ['Rin A4', 'Miku A4', 'Sticker Rin']);
   assert.deepEqual(searchTiles(list, 'post').map((p) => p.name), ['Rin A4', 'Miku A4']);
   assert.deepEqual(searchTiles(list, 'zzz'), []);
+});
+
+test('reorderByIds reorders only the named items, in their own places', () => {
+  const list = [{ id: 'a' }, { id: 'x' }, { id: 'b' }, { id: 'c' }] as never[] as Parameters<typeof reorderByIds>[0];
+  reorderByIds(list, ['c', 'a', 'b']);
+  assert.deepEqual(list.map((p) => p.id), ['c', 'x', 'a', 'b']);
 });

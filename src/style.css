@@ -925,11 +925,11 @@ p {
   user-select: none;
 }
 
-.is-reordering .tile {
+.is-reordering :is(.tile, .variant-row) {
   transition: transform var(--dur-2) var(--ease-out);
 }
 
-.is-reordering .tile.is-dragging {
+.is-reordering :is(.tile, .variant-row).is-dragging {
   position: relative;
   z-index: 2;
   transition: none;
@@ -2022,9 +2022,37 @@ p {
   border-radius: var(--r-lg);
 }
 
+.variant-hint:not(:has(+ .variant-list > :nth-child(2))) {
+  display: none;
+}
+
 .variant-list {
   display: grid;
   gap: var(--s2);
+}
+
+/* Holding a card's × (or an expense's trash) fills the whole card or row, so what goes is plain. */
+:is(.variant-row, .bundle-row, .cost-item) {
+  position: relative;
+}
+
+:is(.variant-row, .bundle-row) > .variant-remove,
+:is(.variant-row, .bundle-row) > .variant-remove:active,
+.cost-item .delete-cost,
+.cost-item .delete-cost:active {
+  position: static;
+  transform: none; /* a pressed button's scale would hold the fill inside the button */
+}
+
+:is(.variant-row, .bundle-row) > .variant-remove > .hold-fill,
+.cost-item .delete-cost > .hold-fill {
+  z-index: 3;
+  border-radius: var(--r-md);
+}
+
+/* Held to drag; a long press elsewhere on a card must not select its labels. */
+.variant-row {
+  user-select: none;
 }
 
 /* Each variant is one card: its picture, then name and × over its own labelled price, cost and stock. */

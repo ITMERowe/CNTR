@@ -97,7 +97,7 @@ await look('Past event');
 await page.click('#pastEventEditBtn');
 await look('Past event edit');
 await page.click('#pastEventCancelBtn');
-await page.click('#pastEventDeleteBtn');
+await page.press('#pastEventDeleteBtn', 'Enter');
 await look('Delete event confirm');
 await page.click('#confirmModalCancelBtn');
 await page.click('#pastEventBackBtn');

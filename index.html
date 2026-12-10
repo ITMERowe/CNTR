@@ -91,7 +91,7 @@
               <button class="icon-btn" id="pastEventEditBtn" type="button" title="Edit event" data-i18n-title="edit_event" aria-label="Edit event" data-i18n-aria="edit_event"><i data-icon="pencil"></i></button>
             </div>
             <div class="stack" id="pastEventCard"></div>
-            <button class="btn btn-block btn-delete" id="pastEventDeleteBtn" type="button"><i data-icon="trash"></i><span data-i18n="delete_event">Delete event</span></button>
+            <button class="btn btn-block btn-delete hold-delete" id="pastEventDeleteBtn" type="button"><i data-icon="trash"></i><span data-i18n="delete_event">Delete event</span><span class="hold-fill" aria-hidden="true"><i data-icon="trash"></i><span data-i18n="hold.hint">Hold to delete</span></span></button>
             <div class="edit-bar" id="pastEventEditBar" hidden>
               <button type="button" class="btn btn-secondary" id="pastEventCancelBtn" data-i18n="cancel">Cancel</button>
               <button type="button" class="btn btn-primary" id="pastEventSaveBtn" data-i18n="save_changes">Save changes</button>
@@ -343,6 +343,7 @@
                 <div class="payment-options" id="editPayments" role="group" aria-labelledby="editPaymentsLabel"></div>
               </div>
               <div class="field variants reveal" id="variantsField" hidden>
+                <p class="field-hint variant-hint" data-i18n="product.dragHint">Hold a card to move it.</p>
                 <div class="variant-list" id="editVariants"></div>
                 <button class="btn btn-secondary add-variant" id="addVariantBtn" type="button"><i data-icon="plus"></i><span data-i18n="product.addVariant">Add variant</span></button>
               </div>
@@ -410,7 +411,7 @@
               </div>
               </div>
               <button class="btn btn-primary btn-block" id="saveCategoryBtn" type="button" data-i18n="save">Save</button>
-              <button class="btn btn-block btn-delete" id="deleteCategoryBtn" type="button"><i data-icon="trash"></i><span data-i18n="category.delete">Delete category</span></button>
+              <button class="btn btn-block btn-delete hold-delete" id="deleteCategoryBtn" type="button"><i data-icon="trash"></i><span data-i18n="category.delete">Delete category</span><span class="hold-fill" aria-hidden="true"><i data-icon="trash"></i><span data-i18n="hold.hint">Hold to delete</span></span></button>
             </div>
           </div>
         </section>

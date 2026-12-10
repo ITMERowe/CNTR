@@ -72,7 +72,7 @@ import {
   openScreen,
   openSheet,
   showMessage,
-  showToast,
+  showToast, wireHold,
   unlockBodyScroll,
   updateHeaderActions,
   wireSheetFade,
@@ -773,22 +773,20 @@ function adjustDraft(day: number, product: string, payment: string, delta: 1 | -
   else apply();
 }
 
-function confirmDeletePastEvent() {
+/** Held: deletes at once (after the automatic backup). A keyboard or screen reader press asks first. */
+function removePastEvent(ask: boolean) {
   const event = viewingId ? findPastEvent(viewingId) : undefined;
   if (!event) return;
-  openConfirmModal(
-    t('deleteEvent.message', { name: event.name }),
-    t('delete'),
-    () =>
-      void withAutoBackup(() => {
-        if (deletePastEvent(event.id)) {
-          feedback('remove');
-          showToast(t('toast.eventDeleted'));
-        }
-        closePastEvent();
-      }),
-    { title: t('deleteEvent.title') },
-  );
+  const remove = () =>
+    void withAutoBackup(() => {
+      if (deletePastEvent(event.id)) {
+        feedback('remove');
+        showToast(t('toast.eventDeleted'));
+      }
+      closePastEvent();
+    });
+  if (!ask) remove();
+  else openConfirmModal(t('deleteEvent.message', { name: event.name }), t('delete'), remove, { title: t('deleteEvent.title') });
 }
 
 // ---- Name sheet: rename the live event, name it when ending, rename while editing ----
@@ -984,7 +982,7 @@ function wireNavigation() {
   onClick(el.pastEventEditBtn, startEditing);
   onClick(el.pastEventCancelBtn, cancelEditing);
   onClick(el.pastEventSaveBtn, saveEditing);
-  onClick(el.pastEventDeleteBtn, confirmDeletePastEvent);
+  wireHold(el.pastEventDeleteBtn, () => removePastEvent(false), () => removePastEvent(true));
   onClick(el.compareEventBackBtn, () => goTo('historyScreen'));
 }
 

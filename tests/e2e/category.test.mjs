@@ -192,7 +192,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
 
   // Delete with products: pick where they go; a name clash blocks that one.
   await open('Badge');
-  await page.click('#deleteCategoryBtn');
+  await page.press('#deleteCategoryBtn', 'Enter');
   await sleep(300);
   check(`${at} delete asks where the products go`, await page.evaluate(() => document.querySelector('#moveCategoryOverlay').classList.contains('open')));
   const blocked = page.locator('#moveCategoryList .list-row', { hasText: 'Print' });
@@ -210,7 +210,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
 
   // Into General: no type, no prefix; prices, stock and ids stay.
   await open('Keychain');
-  await page.click('#deleteCategoryBtn');
+  await page.press('#deleteCategoryBtn', 'Enter');
   await sleep(300);
   await page.locator('#moveCategoryList .list-row', { hasText: 'General' }).click();
   await sleep(300);
@@ -227,7 +227,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await page.fill('#categoryName', 'Spare');
   await save();
   await open('Spare');
-  await page.click('#deleteCategoryBtn');
+  await page.press('#deleteCategoryBtn', 'Enter');
   await sleep(300);
   check(`${at} an empty category asks plainly`, await confirmOpen());
   await page.click('#confirmModalConfirmBtn');
@@ -261,7 +261,7 @@ await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
 await sleep(300);
 await page.locator('#productHistoryList .product-section[data-category="Poster"] .category-edit').click();
 await sleep(300);
-await page.click('#deleteCategoryBtn');
+await page.press('#deleteCategoryBtn', 'Enter');
 await sleep(300);
 check('only category: says to add another first', (await page.textContent('#moveCategoryText')) === 'Add another category first' && (await page.isVisible('#moveCategoryCancelBtn')));
 await page.close();

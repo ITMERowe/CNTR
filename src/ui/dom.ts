@@ -1,3 +1,4 @@
+import { createIconElement } from './icons';
 // Static elements from index.html and the shared UI chrome: toast, confirm dialog, scroll lock, navigation.
 import { state } from '../state';
 import { t } from '../i18n';
@@ -254,6 +255,14 @@ export function holdToDelete(onHeld: () => void, onAsk: () => void) {
       event.preventDefault(); // Android's long-press menu would end the hold
     },
   };
+}
+
+/** The red copy of the icon that a hold wipes in, for buttons built in code. */
+export function holdFill() {
+  const fill = Object.assign(document.createElement('span'), { className: 'hold-fill' });
+  fill.setAttribute('aria-hidden', 'true');
+  fill.append(createIconElement('close'));
+  return fill;
 }
 
 /** holdToDelete for a plain DOM button. */

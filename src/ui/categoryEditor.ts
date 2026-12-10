@@ -11,7 +11,7 @@ import { loadSettings, saveCategories, storedValues } from '../storage';
 import type { Category } from '../types';
 import { createIconElement } from './icons';
 import { closeColorPicker, getPickerColor, movePicker, setPickerColor } from './colorPicker';
-import { activeScreenId, closeSheet, el, openConfirmModal, openScreen, openSheet, showMessage, showToast } from './dom';
+import { holdFill, wireHold, activeScreenId, closeSheet, el, openConfirmModal, openScreen, openSheet, showMessage, showToast } from './dom';
 
 /** The category's name when the screen opened; null while adding one. */
 let editing: string | null = null;
@@ -83,14 +83,16 @@ function bundleRow(bundle?: { size: number; price: number }) {
     wrap.append(Object.assign(document.createElement('span'), { className: 'field-label', textContent: label }), input);
     return wrap;
   };
-  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon-btn variant-remove' });
-  remove.append(createIconElement('close'));
+  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon-btn variant-remove hold-delete' });
+  remove.append(createIconElement('close'), holdFill());
   remove.setAttribute('aria-label', t('bundle.removeRow'));
-  remove.addEventListener('click', () => {
+  const removeRow = () => {
     row.remove();
     syncAddBundle();
     feedback('remove');
-  });
+  };
+  // Nothing is saved until Save, so a keyboard press needs no confirm.
+  wireHold(remove, removeRow, removeRow);
   row.append(
     field(t('bundle.size'), bundle ? String(bundle.size) : '', 'numeric', (text) => text.replace(/\D/g, '')),
     field(t('bundle.price'), money(bundle?.price), 'decimal', (text) => formatInputNumber(text, currency())),
@@ -245,13 +247,15 @@ function removeCategory(name: string, categories: Category[]) {
 }
 
 /** No products: a plain confirm. With products: pick the category they move to (a name clash blocks that one), then confirm. */
-function deleteCategory() {
+function deleteCategory(ask: boolean) {
   const name = editing;
   if (name === null || blocked()) return;
   const others = () => allCategories().filter((category) => !same(category.name, name));
   const count = categoryCount(name);
   if (!count) {
-    openConfirmModal(t('category.deleteMessage', { name }), t('delete'), () => removeCategory(name, others()), { title: t('category.deleteTitle') });
+    const remove = () => removeCategory(name, others());
+    if (!ask) remove();
+    else openConfirmModal(t('category.deleteMessage', { name }), t('delete'), remove, { title: t('category.deleteTitle') });
     return;
   }
   el.moveCategoryText.textContent = t('category.moveText', { products: tn('count.product', count), name });
@@ -325,7 +329,7 @@ export function initCategoryEditor(changed: () => void) {
   });
   for (const input of [el.categoryName, el.categoryPrice, el.categoryCost]) input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
   el.saveCategoryBtn.addEventListener('click', saveCategory);
-  el.deleteCategoryBtn.addEventListener('click', deleteCategory);
+  wireHold(el.deleteCategoryBtn, () => deleteCategory(false), () => deleteCategory(true));
   el.closeCategoryBtn.addEventListener('click', () => (form() === openedForm ? closeCategoryEditor() : askDiscard(closeCategoryEditor)));
   const closeMove = () => closeSheet(el.moveCategoryOverlay);
   for (const button of [el.moveCategoryCloseBtn, el.moveCategoryCancelBtn]) button.addEventListener('click', closeMove);

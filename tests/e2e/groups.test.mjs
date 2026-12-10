@@ -52,6 +52,28 @@ for (const width of [412, 1280]) {
   check(`${at} the switch starts off (normal product), on shows group name + 2 empty variant rows; the preview shows the group`, hiddenOff === 'true,true,false' && startRows === 2 && preview === 'Poster', { hiddenOff, startRows, preview });
   check(`${at} one save makes three variants in group Poster with its colour, price and cost`, [a3, a4, a5].every((p) => p?.group === 'Poster' && p.color === a3.color) && a3.price === 30000 && a3.cost === 10000 && a5.price === 20000, { a3, a4, a5 });
 
+  const beforeDrag = await page.evaluate(() => [localStorage.cntrProducts, localStorage.cntrProductHistory]);
+  // Hold a variant card (on its picture) and drag it below the last: Save keeps that order.
+  await openFromProducts('Poster A3');
+  const order = () => page.$$eval('#editVariants .variant-row > input', (inputs) => inputs.map((input) => input.value).join());
+  const from = await page.locator('#editVariants .variant-row').first().locator('.variant-picture-add').boundingBox();
+  const last = await page.locator('#editVariants .variant-row').last().boundingBox();
+  await page.mouse.move(from.x + 10, from.y + 10);
+  await page.mouse.down();
+  await sleep(500);
+  await page.mouse.move(from.x + 10, Math.min(last.y + last.height - 4, 880), { steps: 8 });
+  await sleep(600);
+  await page.mouse.up();
+  await sleep(200);
+  const dragged = await order();
+  await save();
+  const savedOrder = (await stored('cntrProducts')).filter((p) => p.group === 'Poster').map((p) => p.name).join();
+  check(`${at} a held variant card drags to a new place, and Save keeps it`, dragged === 'A4,A5,A3' && savedOrder === 'Poster A4,Poster A5,Poster A3', { dragged, savedOrder });
+  // Back to the made order for the checks below.
+  await page.evaluate(([products, history]) => { localStorage.cntrProducts = products; localStorage.cntrProductHistory = history; }, beforeDrag);
+  await page.reload();
+  await sleep(900);
+
   // Sell: one tile for the group, its name once; its halves open the variant sheet.
   await page.click('.tabbar .tab[data-tab="salesScreen"]');
   const tile = await page.evaluate(() => {
