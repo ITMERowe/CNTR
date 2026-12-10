@@ -3658,6 +3658,20 @@ body.is-editing-event .content {
   scrollbar-width: none;
 }
 
+/* The edge fades while there are more chips that way (fadeTypeChips in main.ts). */
+.type-chips.is-more-left,
+.type-chips.is-more-right {
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent);
+}
+
+.type-chips.is-more-left {
+  --fade-left: var(--s6, 48px);
+}
+
+.type-chips.is-more-right {
+  --fade-right: var(--s6, 48px);
+}
+
 .type-chips[hidden] {
   display: none;
 }

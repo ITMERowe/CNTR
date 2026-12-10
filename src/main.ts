@@ -200,7 +200,9 @@ function renderBundle() {
     })),
     ...(picks.length === bundle.size ? [row('bundle-pay', ...sharedPayments(picks).map((payment) => button('btn btn-primary', payment, () => payBundle(payment))))] : []),
   );
-  document.body.style.setProperty('--bundle-h', `${el.bundleBar.offsetHeight}px`);
+  // The bar already covers the header: the grid only moves down by what hangs below it.
+  const overlap = el.bundleBar.getBoundingClientRect().bottom - document.querySelector('.content')!.getBoundingClientRect().top;
+  document.body.style.setProperty('--bundle-h', `${Math.max(0, overlap)}px`);
 }
 
 function setPicking(on: boolean) {
@@ -403,6 +405,14 @@ function renderPastEvent() {
   );
 }
 
+function fadeTypeChips() {
+  const row = el.typeChips;
+  row.classList.toggle('is-more-left', row.scrollLeft > 1);
+  row.classList.toggle('is-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+}
+el.typeChips.addEventListener('scroll', fadeTypeChips, { passive: true });
+new ResizeObserver(fadeTypeChips).observe(el.typeChips);
+
 /** The category chips above the tiles (hidden when there is one); returns the products of the chosen category. */
 function renderTypeChips(products: Product[]) {
   const types = allCategories().map((category) => category.name);
@@ -424,6 +434,7 @@ function renderTypeChips(products: Product[]) {
     }),
   );
   if (focused >= 0) (el.typeChips.children[focused] as HTMLElement | undefined)?.focus();
+  fadeTypeChips();
   return products.filter((product) => inCategory(product, stockView.type));
 }
 
