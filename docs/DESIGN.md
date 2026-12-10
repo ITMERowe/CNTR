@@ -175,9 +175,11 @@ Motion explains what changed (a sale landed, a sheet came up, a tab switched); i
   - Adding a row while editing a form: a dashed "next empty line" with a label (Add variant).
   - An empty list you can add to: the empty space itself is the add, a dashed slot (`.grid-empty`: 1px dashed `--line-strong`, `--r-lg`, centred title `--fs-md` bold and one sentence `--text-3`; tap opens the add). Sell's empty grid and the empty Products list use it. Empty states with nothing to add (no sales yet) stay as the plain empty state above.
 
+The category chip row on Sell fades to transparent at an edge while more chips are off screen that way.
+
 ## Bundle
 
-Set on the Category screen (Stock categories only). Switch row under the type chips (`--surface-2`, `--r-md`). While picking, `.bundle-bar` sits over the tab bar (`--surface-2`, 44px targets); tiles keep their size, keep their undo (it takes one pick back out), and fade sold-out or free halves to 45%. Each product has one full-width button with its pick count and no method name. Picks are one chip per product with a count; in phone landscape the bar is one row.
+Set on the Category screen (Stock categories only). Switch row under the type chips (`--surface-2`, `--r-md`). While picking, `.bundle-bar` sits at the top of the screen over the header (`--surface-2`, 44px targets); the grid moves down only by what hangs below the header; tiles keep their size, keep their undo (it takes one pick back out), and fade sold-out or free halves to 45%. Each product has one full-width button with its pick count and no method name. Picks are one chip per product with a count; in phone landscape the bar is one row.
 
 ## Exceptions
 
