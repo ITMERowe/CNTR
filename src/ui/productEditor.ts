@@ -1,7 +1,7 @@
 // Add / edit / remove a product, or a whole group of variants (Group switch on).
 import { ensureProductHistory, generateUUID } from '../data';
 import { feedback } from '../feedback';
-import { CURRENCY_SYMBOLS, chooseUniqueColor, formatInputNumber, parseCurrencyInput } from '../formatters';
+import { CURRENCY_SYMBOLS, formatInputNumber, parseCurrencyInput } from '../formatters';
 import { DEFAULT_PAYMENTS, FREE_PAYMENT, PAYMENT_METHODS, paymentClass, productPayments, togglePayment } from '../payments';
 import { deleteProduct, renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
 import { loadSettings, roomFor } from '../storage';
@@ -30,6 +30,8 @@ let paymentPickOrder: string[] = DEFAULT_PAYMENTS;
 let openedForm = '';
 /** The picked category's name ('' when there is none); nothing is written until Save. */
 let pickedName = '';
+/** The colour the category gave, while the seller hasn't picked another: it follows a category change. */
+let categoryColor: string | null = null;
 
 const currency = () => loadSettings().currency;
 const money = (value: number) => (value ? formatInputNumber(value, currency()) : '');
@@ -49,6 +51,7 @@ const oneCost = () => {
   const category = picked();
   return category?.pricing === 'category' ? category.cost : undefined;
 };
+const defaultColor = () => picked()?.color ?? '#FD6E6E';
 /** The stored type: '' for General. */
 const pickedType = () => (pickedName && !same(pickedName, GENERAL) ? pickedName : '');
 /** Every product once, active ones first (in Sell order), then hidden ones. */
@@ -88,7 +91,8 @@ export function openProductEditor(index: number, historyIndex: number | null = n
   }
   showCategoryFields();
   movePicker(null);
-  setPickerColor(source?.color ?? chooseUniqueColor(state.products, '#F76495'));
+  setPickerColor(source?.color ?? defaultColor());
+  categoryColor = !source || same(source.color, defaultColor()) ? pickedColor() : null;
   selectedPayments = source ? productPayments(source) : DEFAULT_PAYMENTS;
   paymentPickOrder = [...selectedPayments];
   renderPaymentOptions();
@@ -142,7 +146,12 @@ function renderCategoryOptions() {
 
 /** The fields follow the picked category at once; a new product nobody has typed in yet refills for it. */
 function pickCategory(name: string) {
+  const follows = pickedColor() === categoryColor;
   pickedName = name;
+  if (follows) {
+    setPickerColor(defaultColor());
+    categoryColor = pickedColor();
+  }
   feedback('step');
   renderCategoryOptions();
   showCategoryFields();
@@ -466,7 +475,7 @@ function saveEditedProduct() {
     showToast(stock && stockFields.stock === 0 ? t('stock.savedSoldOut') : t('toast.saved', { name }));
   } else {
     // A new product gets a colour no tile uses yet.
-    const newProduct = { id: generateUUID(), name, price, cost, color: chooseUniqueColor(state.products, color), payments: [...selectedPayments], ...stockFields };
+    const newProduct = { id: generateUUID(), name, price, cost, color, payments: [...selectedPayments], ...stockFields };
     state.products.push(newProduct);
     ensureProductHistory(newProduct, state.productHistory);
     saveProducts();
@@ -492,7 +501,7 @@ function markInvalid(error: keyof typeof GROUP_ERRORS, name: string) {
 
 /** Saves every row as a variant of the group, all or nothing; a removed row's product is hidden exactly like Delete. */
 function saveGroup(type: string, stock: boolean) {
-  const color = members.length ? pickedColor() : chooseUniqueColor(state.products, pickedColor());
+  const color = pickedColor();
   const ids = new Set(members.map((member) => member.id));
   const plan = planGroup(el.editGroup.value, readRows(), { color, payments: selectedPayments, type, stock }, members, allProducts().filter((product) => !ids.has(product.id)));
   if (!plan.ok) {

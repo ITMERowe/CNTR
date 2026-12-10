@@ -81,7 +81,7 @@ import { closeColorPicker } from './ui/colorPicker';
 import { hydrateIcons } from './ui/icons';
 import { editProductByName, guardProductEditor, initProductEditor, openProductEditor } from './ui/productEditor';
 import { allCategories, guardCategoryEditor, initCategoryEditor, openCategoryEditor } from './ui/categoryEditor';
-import { groupKey, groupTiles, variantLabel } from './groups';
+import { groupKey, groupTiles, searchTiles, variantLabel } from './groups';
 import { soldOut, stockView, tilePlace } from './stock';
 import { initTileDrag } from './ui/tileDrag';
 import { initMasonry } from './ui/masonry';
@@ -390,11 +390,21 @@ function render() {
   const { revenue, profit } = totals(withLinkedCosts(today, state.eventCosts, everyProduct()));
   renderView(h(SalesHero, { revenue, profit, count: today.length }), el.stats);
   // Before the grid: the chips pick the type the bundle belongs to.
-  const shown = renderTypeChips(sellProducts());
+  const ordered = sellProducts();
+  let shown = renderTypeChips(ordered);
   renderBundle();
+  // A search looks in every category, so the category and bundle rows step aside.
+  const query = searchQuery();
+  if (query) {
+    shown = searchTiles(ordered, query);
+    el.typeChips.hidden = el.bundleSwitches.hidden = true;
+  }
+  el.grid.hidden = !!query && !shown.length;
+  el.searchNone.hidden = !el.grid.hidden;
   renderView(
     h(SalesGrid, {
       products: shown,
+      withType: !!query,
       picking: picking ? { counts: pickCounts(), onPick: pick, onUnpick: (product: Product) => dropPick(picking!.picks.map((item) => item.id).lastIndexOf(product.id)) } : undefined,
       counts: salesCounts(),
       pulse,
@@ -411,6 +421,17 @@ function render() {
   el.grid.classList.toggle('is-compact', loadSettings().compactTiles);
   renderOtherScreen();
   updateHeaderActions();
+}
+
+const searchQuery = () => (el.sellSearch.hidden ? '' : el.sellSearchInput.value.trim());
+
+function setSearch(open: boolean) {
+  if (open && picking) setPicking(null);
+  el.sellSearch.hidden = !open;
+  el.sellSearchBtn.setAttribute('aria-expanded', String(open));
+  el.sellSearchInput.value = '';
+  render();
+  if (open) el.sellSearchInput.focus();
 }
 
 /** The other screens are drawn only while shown (and again when opened). */
@@ -1018,7 +1039,7 @@ function wireHeader() {
 
   // Every grid tap (sale, minus, restock, pencil) right after a bundle is paid is the tail of a double tap.
   el.grid.addEventListener('click', (event) => Date.now() - paidAt < 400 && event.stopPropagation(), true);
-  initTileDrag(el.grid, () => !loadSettings().autoSort && !picking, moveProduct);
+  initTileDrag(el.grid, () => !loadSettings().autoSort && !picking && !searchQuery(), moveProduct);
   initMasonry(el.grid);
   initSwitches();
 }
@@ -1071,7 +1092,10 @@ function wireDialogs() {
   document.addEventListener('screenchange', renderOtherScreen);
   document.addEventListener('screenchange', () => {
     if (picking && activeScreenId() !== 'salesScreen') setPicking(null);
+    if (!el.sellSearch.hidden && activeScreenId() !== 'salesScreen') setSearch(false);
   });
+  el.sellSearchBtn.addEventListener('click', () => setSearch(el.sellSearch.hidden));
+  el.sellSearchInput.addEventListener('input', render);
   onClick(el.restockAddBtn, submitRestock);
   for (const button of [el.restockCancelBtn, el.restockCloseBtn]) onClick(button, () => closeSheet(el.restockOverlay));
   onBackdropClick(el.restockOverlay, () => closeSheet(el.restockOverlay));
@@ -1164,6 +1188,7 @@ function goBack() {
   if (!el.sellMenu.hidden) closeSellMenu();
   else if (el.colorPickerMenu.classList.contains('open')) closeColorPicker();
   else if (sheet) sheet.querySelector<HTMLElement>('[id$="CloseBtn"]')?.click();
+  else if (!el.sellSearch.hidden && activeScreenId() === 'salesScreen') setSearch(false);
   else if (draft && activeScreenId() === 'pastEventScreen') leaveEditing(render);
   else if (backBtn?.offsetParent) backBtn.click();
   else if (activeScreenId() !== 'salesScreen') goTo('salesScreen');

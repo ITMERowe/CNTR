@@ -49,10 +49,3 @@ export function needsDarkText(hex: string) {
   return 1.05 / (luminance(hex) + 0.05) < MIN_WHITE_CONTRAST; // white's contrast ratio on this colour
 }
 
-/** Returns `candidate` unless another product already uses it, then the first unused preset. */
-export function chooseUniqueColor(products: Array<{ color: string }>, candidate: string) {
-  const normalized = normalizeHex(candidate);
-  const used = new Set(products.map((product) => normalizeHex(product.color)));
-  if (!used.has(normalized)) return normalized;
-  return PRESET_COLORS.find((hex) => !used.has(hex)) || normalized;
-}

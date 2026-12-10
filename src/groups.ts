@@ -18,6 +18,13 @@ export function variantLabel(product: Product) {
 export const groupKey = (product: Product) => (product.group ? `${product.type ? `${product.type}\u0000` : ''}${product.group}`.toLowerCase() : '');
 
 /** Sell tiles in order: an ungrouped product alone, a group's variants together where its first variant is. */
+/** Tiles with the typed letters in a product's name or group name, any case; a group stays whole. */
+export function searchTiles(products: Product[], query: string): Product[] {
+  const wanted = query.trim().toLowerCase();
+  const has = (text?: string) => !!text && text.toLowerCase().includes(wanted);
+  return groupTiles(products).filter((tile) => tile.some((product) => has(product.name) || has(product.group))).flat();
+}
+
 export function groupTiles(products: Product[]) {
   const tiles: Product[][] = [];
   const byGroup = new Map<string, Product[]>();

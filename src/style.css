@@ -3589,6 +3589,21 @@ body.is-editing-event .content {
 
 /* ---------- Stock mode ---------- */
 
+.sell-search {
+  padding: var(--s1) var(--s4) var(--s3);
+}
+
+.sell-search .input {
+  width: 100%;
+  min-height: 48px;
+}
+
+.search-none {
+  padding: var(--s6) var(--s4);
+  text-align: center;
+  color: var(--text-3);
+}
+
 .type-chips {
   display: flex;
   gap: var(--s2);

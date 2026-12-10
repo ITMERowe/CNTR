@@ -15,6 +15,7 @@
         <div class="topbar-row">
           <h1 class="page-title brand" id="sellTitle" aria-label="CNTR">CNTR</h1>
           <div class="topbar-actions">
+            <button class="icon-btn icon-btn-soft" id="sellSearchBtn" type="button" aria-expanded="false" aria-controls="sellSearch" title="Search" data-i18n-title="search" aria-label="Search" data-i18n-aria="search"><i data-icon="search"></i></button>
             <button class="icon-btn icon-btn-soft" id="openProductEdit" type="button" title="Add product" data-i18n-title="add_product" aria-label="Add product" data-i18n-aria="add_product"><i data-icon="plus"></i></button>
             <button class="icon-btn icon-btn-soft" id="sellMenuBtn" type="button" aria-expanded="false" aria-controls="sellMenu" title="Sell options" data-i18n-title="sell_options" aria-label="Sell options" data-i18n-aria="sell_options"><i data-icon="more"></i></button>
             <div class="menu" id="sellMenu" hidden>
@@ -48,9 +49,13 @@
       <main class="content">
         <p class="storage-alert" id="storageAlert" role="alert" hidden></p>
         <section class="screen active" tabindex="-1" id="salesScreen">
+          <div class="sell-search" id="sellSearch" hidden>
+            <input class="input" id="sellSearchInput" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search products" data-i18n-placeholder="search.placeholder" aria-label="Search products" data-i18n-aria="search.placeholder" />
+          </div>
           <div class="type-chips" id="typeChips" role="group" aria-label="Categories" data-i18n-aria="category.categories" hidden></div>
           <div class="type-chips bundle-pills" id="bundleSwitches" role="group" aria-label="Bundle" data-i18n-aria="bundle.title" hidden><span class="bundle-pills-label"></span></div>
           <div class="sales-grid" id="grid"></div>
+          <p class="search-none" id="searchNone" role="status" data-i18n="search.none" hidden>No product matches.</p>
         </section>
 
         <section class="screen" tabindex="-1" id="eventScreen">
