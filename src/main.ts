@@ -839,7 +839,7 @@ function openExpenseModal(id: string | null) {
   el.eventCostAmount.value = cost ? formatInputNumber(cost.amount, loadSettings().currency) : '';
   const products = linkableProducts();
   el.expenseProductsField.hidden = !products.length;
-  renderView(h(ProductChecklist, { products, checked: cost?.productIds ?? [] }), el.expenseProducts);
+  renderView(h(ProductChecklist, { products, checked: cost?.productIds ?? [], categories: allCategories() }), el.expenseProducts);
   // Most expenses aren't for products: the list stays folded unless this one already links some.
   el.expenseProductsBody.hidden = !(el.expenseProductsToggle.checked = !!cost?.productIds?.length);
   updateExpenseButtonState();

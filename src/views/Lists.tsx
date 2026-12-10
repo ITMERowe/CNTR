@@ -6,6 +6,7 @@ import { FREE_PAYMENT, paymentClass, productPayments } from '../payments';
 import type { Category, PastEvent, Product, SaleRecord } from '../types';
 import { Icon } from './Icon';
 import { EmptyState, profitClass } from './ReportParts';
+import type { ComponentChildren } from 'preact';
 import { locale, t, tn } from '../i18n';
 
 /** A compact day/month block in place of a generic icon, so rows are told apart at a glance. */
@@ -264,18 +265,21 @@ export function EventChecklist({ events, checked }: { events: PastEvent[]; check
   );
 }
 
-/** Expense sheet: products the expense pays for (values are list indexes; `checked` holds product ids). A group's own box ticks all its variants. */
-export function ProductChecklist({ products, checked }: { products: Product[]; checked: string[] }) {
+/** Expense sheet: products the expense pays for (values are list indexes; `checked` holds product ids). With two or more categories,
+ *  each is one box that ticks all its products, folded; a group inside works the same way. */
+export function ProductChecklist({ products, checked, categories }: { products: Product[]; checked: string[]; categories: Category[] }) {
   const isChecked = (product: Product) => !!product.id && checked.includes(product.id);
-  // The group box follows its variants: ticked when all of them are.
-  const syncGroupBox = (event: Event) => {
-    const group = (event.currentTarget as HTMLElement).closest('.check-group');
-    const box = group?.querySelector<HTMLInputElement>('input.check-all');
-    if (box) box.checked = [...group!.querySelectorAll<HTMLInputElement>('input:not(.check-all)')].every((input) => input.checked);
+  // A category's or group's box follows what is inside it: ticked when all of it is.
+  const syncBoxes = (event: Event) => {
+    const list = (event.currentTarget as HTMLElement).closest('#expenseProducts')!;
+    for (const group of list.querySelectorAll('.check-group')) {
+      group.querySelector<HTMLInputElement>('input.check-all')!.checked = [...group.querySelectorAll<HTMLInputElement>('input:not(.check-all)')].every((input) => input.checked);
+    }
   };
   const tickAll = (event: Event) => {
     const box = event.currentTarget as HTMLInputElement;
-    for (const input of box.closest('.check-group')!.querySelectorAll<HTMLInputElement>('input:not(.check-all)')) input.checked = box.checked;
+    for (const input of box.closest('.check-group')!.querySelectorAll<HTMLInputElement>('input')) input.checked = box.checked;
+    syncBoxes(event);
   };
   const fold = (event: Event) => {
     const button = event.currentTarget as HTMLButtonElement;
@@ -285,41 +289,45 @@ export function ProductChecklist({ products, checked }: { products: Product[]; c
   };
   const row = (product: Product, label: string) => (
     <label class="check-row" key={product.id ?? product.name}>
-      <input type="checkbox" value={products.indexOf(product)} checked={isChecked(product)} onChange={syncGroupBox} />
+      <input type="checkbox" value={products.indexOf(product)} checked={isChecked(product)} onChange={syncBoxes} />
       <span class="check-box" aria-hidden="true" />
       <span class="check-text">
         <strong>{label}</strong>
       </span>
     </label>
   );
-  return (
-    <>
-      {groupTiles(products).map((tile) => {
-        const group = tile[0].group;
-        if (!group) return row(tile[0], tile[0].name);
-        // Folded unless only some of its variants are ticked, so the list stays short; the group's box still ticks them all.
-        const ticked = tile.filter(isChecked).length;
-        const id = `check-variants-${products.indexOf(tile[0])}`;
-        return (
-          <div class="check-group" key={`group:${group.toLowerCase()}`}>
-            <div class="check-group-head">
-              <label class="check-row">
-                <input class="check-all" type="checkbox" checked={ticked === tile.length} onChange={tickAll} />
-                <span class="check-box" aria-hidden="true" />
-                <span class="check-text">
-                  <strong>{group}</strong>
-                </span>
-              </label>
-              <button class="check-fold" type="button" aria-expanded={ticked > 0 && ticked < tile.length} aria-controls={id} aria-label={t('expense.variantsOf', { name: group })} onClick={fold}>
-                <Icon name="chevron-down" />
-              </button>
-            </div>
-            <div class="check-variants" id={id} hidden={!(ticked > 0 && ticked < tile.length)}>
-              {tile.map((product) => row(product, variantLabel(product)))}
-            </div>
-          </div>
-        );
-      })}
-    </>
-  );
+  // Folded unless only some of what is inside is ticked, so the list stays short; the box still ticks it all.
+  const box = (key: string, name: string, label: string, items: Product[], children: ComponentChildren) => {
+    const ticked = items.filter(isChecked).length;
+    const partly = ticked > 0 && ticked < items.length;
+    const id = `check-${key}`;
+    return (
+      <div class="check-group" key={id}>
+        <div class="check-group-head">
+          <label class="check-row">
+            <input class="check-all" type="checkbox" checked={ticked === items.length} onChange={tickAll} />
+            <span class="check-box" aria-hidden="true" />
+            <span class="check-text">
+              <strong>{name}</strong>
+            </span>
+          </label>
+          <button class="check-fold" type="button" aria-expanded={partly} aria-controls={id} aria-label={label} onClick={fold}>
+            <Icon name="chevron-down" />
+          </button>
+        </div>
+        <div class="check-variants" id={id} hidden={!partly}>
+          {children}
+        </div>
+      </div>
+    );
+  };
+  const rows = (items: Product[]) =>
+    groupTiles(items).map((tile) => {
+      const group = tile[0].group;
+      if (!group) return row(tile[0], tile[0].name);
+      return box(`group-${products.indexOf(tile[0])}`, group, t('expense.variantsOf', { name: group }), tile, tile.map((product) => row(product, variantLabel(product))));
+    });
+  const used = categories.map((category) => ({ name: category.name, items: products.filter((product) => inCategory(product, category.name)) })).filter((category) => category.items.length);
+  if (used.length < 2) return <>{rows(products)}</>;
+  return <>{used.map((category, index) => box(`category-${index}`, category.name, t('expense.productsOf', { name: category.name }), category.items, rows(category.items)))}</>;
 }

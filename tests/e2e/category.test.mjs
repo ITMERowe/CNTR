@@ -53,6 +53,27 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} Products fits`, (await overflow()) === 0);
   await shot('list');
 
+  // Expense "For products": one folded box per category; it ticks everything inside and follows it.
+  await tab('eventScreen');
+  await page.click('#openAddExpenseBtn');
+  await sleep(300);
+  await page.click('label[for="expenseProductsToggle"]');
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('#expenseProducts > .check-group')].map((g) => ({ name: g.querySelector('strong').textContent, all: g.querySelector('.check-all').checked, ticked: g.querySelectorAll('.check-variants input:checked').length, open: !g.querySelector('.check-variants').hidden })));
+  const folded = await boxes();
+  const poster = page.locator('#expenseProducts > .check-group', { hasText: 'Poster' });
+  await poster.locator('.check-group-head .check-row').click();
+  const all = await boxes();
+  await poster.locator('.check-fold').click();
+  await poster.locator('.check-variants .check-row').first().click();
+  const one = await boxes();
+  const posterOf = (list) => list.find((g) => g.name === 'Poster');
+  check(`${at} For products lists folded categories`, folded.length === 3 && folded.every((g) => !g.open && !g.all), folded);
+  check(`${at} a category box ticks its products, and follows them`, posterOf(all).all && posterOf(all).ticked === 2 && !posterOf(one).all && posterOf(one).ticked === 1, { all, one });
+  await shot('expense');
+  await page.click('#expenseModalCloseBtn');
+  await sleep(300);
+  await tab('productHistoryScreen');
+
   // Add Keychain: Stock, one price.
   await page.click('#productsAddBtn');
   await page.click('#addCategoryBtn');

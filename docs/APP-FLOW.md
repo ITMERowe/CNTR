@@ -51,7 +51,7 @@ Switching tab from the product editor with changed group rows asks first (Keep e
 ## Event lifecycle
 
 1. There is always exactly one live event; its name defaults to "Event {date}".
-2. **Expenses**: Event tab → +. The amount may be 0 (e.g. stock printed for an earlier event, still linked to its products); empty is not accepted. Optional **For products** switch links the expense to products: those products then count no per-item cost in this event. An expense's trash is held to delete, like product Delete (keyboard / screen reader: "Delete expense?").
+2. **Expenses**: Event tab → +. The amount may be 0 (e.g. stock printed for an earlier event, still linked to its products); empty is not accepted. Optional **For products** switch links the expense to products: those products then count no per-item cost in this event. With two or more categories the list is one folded box per category (ticks all its products); open it to pick single ones. An expense's trash is held to delete, like product Delete (keyboard / screen reader: "Delete expense?").
 3. **End day** (confirm): closes the day, writes one replacing day backup. Or automatically with "New day when the date changes".
 4. **End event** (name it; "No expenses recorded. Are you sure?" when there are none): moves it to History, writes a timestamped automatic backup (newest 20 kept), starts a new live event, and opens the ended event's report (Highlights first); its Back goes to the new live event.
 5. "Still at {name}?" asks when the last sale is over 3 days old.
