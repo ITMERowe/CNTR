@@ -1616,6 +1616,12 @@ p {
   position: relative;
 }
 
+/* Category > product > variant: each level steps in. */
+.product-category > :not(summary) {
+  margin-left: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
 .product-item {
   display: flex;
   align-items: center;
@@ -1755,7 +1761,8 @@ p {
   transition: transform var(--dur-2) var(--ease-out);
 }
 
-.product-group[open] .product-group-title .icon {
+.product-group[open] > .product-group-title .icon,
+.product-category[open] > .product-group-title .icon {
   transform: none;
 }
 
