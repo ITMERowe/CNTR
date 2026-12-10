@@ -1,6 +1,6 @@
 // The Category screen: name, counting, pricing (one price or per product), bundle (Stock only), save and delete.
 import { isBundle } from '../bundle';
-import { GENERAL, inCategory, intoCategory, intoDefault, moveBlocked, repairCategories, useDefaultName, withCategory } from '../categories';
+import { ACCENT, GENERAL, inCategory, intoCategory, intoDefault, moveBlocked, repairCategories, useDefaultName, withCategory } from '../categories';
 import { feedback } from '../feedback';
 import { CURRENCY_SYMBOLS, fmt, formatInputNumber, parseCurrencyInput } from '../formatters';
 import { t, tn } from '../i18n';
@@ -9,6 +9,7 @@ import { updateBlocked } from '../migrate';
 import { stockView } from '../stock';
 import { loadSettings, saveCategories, storedValues } from '../storage';
 import type { Category } from '../types';
+import { closeColorPicker, getPickerColor, movePicker, setPickerColor } from './colorPicker';
 import { activeScreenId, closeSheet, el, openConfirmModal, openScreen, openSheet, showMessage, showToast } from './dom';
 
 /** The category's name when the screen opened; null while adding one. */
@@ -23,7 +24,7 @@ const money = (value: number | undefined) => (value === undefined ? '' : formatI
 
 /** Every category, plus one for a product type that has none (as on load), in the seller's order. */
 export const allCategories = () => repairCategories(state.categories, state.productHistory);
-export const categoryCount = (name: string) => state.productHistory.filter((product) => inCategory(product, name)).length;
+const categoryCount = (name: string) => state.productHistory.filter((product) => inCategory(product, name)).length;
 
 const picked = (group: HTMLElement) => group.querySelector<HTMLElement>('[aria-pressed="true"]')?.dataset.value;
 
@@ -37,7 +38,19 @@ function showFields() {
   el.categoryBundleField.hidden = picked(el.categoryCounting) !== 'stock';
 }
 
-const form = () => JSON.stringify([el.categoryName.value, picked(el.categoryCounting), picked(el.categoryPricing), el.categoryPrice.value, el.categoryCost.value, el.categoryBundleSize.value, el.categoryBundlePrice.value]);
+/** The picked colour; the accent itself is not stored, so such a category follows the app's. */
+const pickedColor = () => {
+  const color = getPickerColor().toLowerCase();
+  return color === ACCENT ? undefined : color;
+};
+
+/** The picker's preview shows the category's name instead of a product. */
+function previewName() {
+  el.editPreviewName.textContent = el.categoryName.value.trim() || t('category.category');
+  el.editPreviewPrice.textContent = '';
+}
+
+const form = () => JSON.stringify([el.categoryName.value, pickedColor(), picked(el.categoryCounting), picked(el.categoryPricing), el.categoryPrice.value, el.categoryCost.value, el.categoryBundleSize.value, el.categoryBundlePrice.value]);
 
 /** Opens the Category screen for `name`, or to add one (null). */
 export function openCategoryEditor(name: string | null) {
@@ -47,6 +60,10 @@ export function openCategoryEditor(name: string | null) {
   const general = Boolean(category && same(category.name, GENERAL));
   el.categoryEditTitle.textContent = t(category ? 'category.edit' : 'category.add');
   el.categoryName.value = category?.name ?? '';
+  movePicker(el.categoryColorSlot);
+  closeColorPicker();
+  setPickerColor(category?.color ?? ACCENT);
+  previewName();
   pick(el.categoryCounting, category?.counting ?? 'simple');
   pick(el.categoryPricing, category?.pricing ?? 'product');
   el.categoryPriceLabel.textContent = t('product.priceLabel', { symbol: CURRENCY_SYMBOLS[currency()] });
@@ -128,7 +145,8 @@ function saveCategory() {
   const old = editing === null ? undefined : allCategories().find((item) => item.name === editing);
   const bundle = counting === 'stock' ? (filled ? { size, price: bundlePrice } : undefined) : old?.bundle;
   const isDefault = editing !== null && same(editing, GENERAL);
-  const category: Category = { name, counting, pricing, ...(pricing === 'category' && { price, cost }), ...(bundle && { bundle }), ...(isDefault && { default: true as const }) };
+  const color = pickedColor();
+  const category: Category = { name, counting, pricing, ...(color && { color }), ...(pricing === 'category' && { price, cost }), ...(bundle && { bundle }), ...(isDefault && { default: true as const }) };
   const list = allCategories();
   const next = withCategory(list, category, editing ?? undefined);
   if (next === list) return refuse(el.categoryName, t('category.nameTaken', { name }));
@@ -212,7 +230,11 @@ function confirmMove(from: string, target: Category, count: number) {
 /** Wires the screen's static controls once. `changed` runs after any save, delete or close. */
 export function initCategoryEditor(changed: () => void) {
   onChange = changed;
-  el.addCategoryBtn.addEventListener('click', () => openCategoryEditor(null));
+  el.addCategoryBtn.addEventListener('click', () => {
+    closeSheet(el.addOverlay);
+    openCategoryEditor(null);
+  });
+  el.categoryName.addEventListener('input', previewName);
   for (const group of [el.categoryCounting, el.categoryPricing]) {
     group.addEventListener('click', (event) => {
       const value = (event.target as HTMLElement).closest<HTMLElement>('.type-chip')?.dataset.value;

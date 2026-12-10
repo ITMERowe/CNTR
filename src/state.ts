@@ -59,10 +59,14 @@ function loadProductLists() {
   state.products = storage.loadProducts();
   state.productHistory = storage.loadProductHistory();
   syncProductState();
-  if (assignProductIds()) {
-    storage.saveProducts(state.products);
-    storage.saveProductHistory(state.productHistory);
-  }
+  if (assignProductIds()) storeProducts();
+}
+
+/** Both lists and their pictures, in one batch. */
+function storeProducts() {
+  storage.saveProducts(state.products);
+  storage.saveProductHistory(state.productHistory);
+  storage.savePictures(everyProduct());
 }
 
 /** Active products, then history. */
@@ -73,8 +77,7 @@ export function addStock(id: string | undefined, delta: number) {
   const product = everyProduct().find((item) => item.id === id);
   if (!product || !isStock(state.categories, product)) return;
   if (!changeStock([state.products, state.productHistory], id, delta)) return;
-  storage.saveProducts(state.products);
-  storage.saveProductHistory(state.productHistory);
+  storeProducts();
 }
 
 /** Keeps the last entry for each product name. */
@@ -121,11 +124,13 @@ function assignProductIds() {
 export function saveProducts() {
   syncProductState();
   storage.saveProducts(state.products);
+  storage.savePictures(everyProduct());
 }
 
 export function saveProductHistory() {
   state.productHistory.splice(0, state.productHistory.length, ...dedupeByName(state.productHistory));
   storage.saveProductHistory(state.productHistory);
+  storage.savePictures(everyProduct());
 }
 
 export function saveSales() {
@@ -258,7 +263,8 @@ export function endEvent(nextName: string): PastEvent {
     startedAt: firstSale ? firstSale.toISOString() : state.liveEvent.startedAt,
     endedAt: now,
     dayBreaks,
-    products: snapshotProducts(state.sales, state.productHistory),
+    // No pictures in past events: they are for picking while selling.
+    products: snapshotProducts(state.sales, state.productHistory).map(({ image, ...product }) => product),
     sales: state.sales.map((sale) => ({ ...sale })),
     expenses: state.eventCosts.map((cost) => ({ ...cost })),
   };

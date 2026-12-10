@@ -37,20 +37,21 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const tab = async (name) => { await page.click(`.tabbar .tab[data-tab="${name}"]`); await sleep(300); };
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   const screen = () => page.evaluate(() => document.querySelector('.screen.active')?.id);
-  const open = async (name) => { await page.locator('#categoryList .list-row', { hasText: name }).first().click(); await sleep(300); };
+  const open = async (name) => { await page.locator(`#productHistoryList .product-section[data-category="${name}"] .category-edit`).click(); await sleep(300); };
   const chip = (group, value) => page.click(`#${group} [data-value="${value}"]`);
   const save = async () => { await page.click('#saveCategoryBtn'); await sleep(300); };
   const confirmOpen = () => page.evaluate(() => document.querySelector('#confirmModalOverlay').classList.contains('open'));
   const shot = async (name) => process.env.CNTR_SHOTS && page.screenshot({ path: `${process.env.CNTR_SHOTS}/category-${name}-${width}.png` });
 
   await tab('productHistoryScreen');
-  const rows = await page.locator('#categoryList .list-row .list-title').allTextContents();
+  const rows = await page.locator('#productHistoryList .category-name').allTextContents();
   check(`${at} Products lists General and Poster`, rows.includes('General') && rows.includes('Poster'), rows);
-  check(`${at} a row says counting and products`, (await page.locator('#categoryList .list-row', { hasText: 'Poster' }).textContent()).includes('2 products'));
+  check(`${at} a row says counting and products`, (await page.locator('#productHistoryList .category-head', { hasText: 'Poster' }).textContent()).includes('2 on Sell'));
   check(`${at} Products fits`, (await overflow()) === 0);
   await shot('list');
 
   // Add Keychain: Stock, one price.
+  await page.click('#productsAddBtn');
   await page.click('#addCategoryBtn');
   await sleep(300);
   check(`${at} + opens the Category screen`, (await screen()) === 'categoryEditScreen');
@@ -90,6 +91,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await tab('productHistoryScreen');
 
   // Names: required, unique without case.
+  await page.click('#productsAddBtn');
   await page.click('#addCategoryBtn');
   await sleep(300);
   await save();
@@ -181,6 +183,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} sheets stay inside the app`, await page.evaluate(() => ['confirmModalOverlay', 'saveModalOverlay', 'expenseModalOverlay', 'compareModalOverlay', 'toast'].every((id) => document.getElementById(id).closest('.app'))));
 
   // Delete without products: a plain confirm.
+  await page.click('#productsAddBtn');
   await page.click('#addCategoryBtn');
   await sleep(300);
   await page.fill('#categoryName', 'Spare');
@@ -204,7 +207,8 @@ await page.reload();
 await sleep(900);
 await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
 await sleep(300);
-await page.click('#addCategoryBtn');
+await page.click('#productsAddBtn');
+  await page.click('#addCategoryBtn');
 await sleep(300);
 await page.fill('#categoryName', 'Poster');
 await page.click('#saveCategoryBtn');
@@ -217,7 +221,7 @@ await page.reload();
 await sleep(900);
 await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
 await sleep(300);
-await page.locator('#categoryList .list-row', { hasText: 'Poster' }).click();
+await page.locator('#productHistoryList .product-section[data-category="Poster"] .category-edit').click();
 await sleep(300);
 await page.click('#deleteCategoryBtn');
 await sleep(300);
@@ -234,12 +238,13 @@ await page.close();
   await sleep(900);
   await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
   await sleep(300);
+  await page.click('#productsAddBtn');
   await page.click('#addCategoryBtn');
   await sleep(300);
   await page.fill('#categoryName', 'Poster');
   await page.click('#saveCategoryBtn');
   await sleep(300);
-  const state = () => page.evaluate(() => ({ message: document.querySelector('#confirmModalMessage').textContent, open: document.querySelector('#confirmModalOverlay').classList.contains('open'), screen: document.querySelector('.screen.active')?.id, toast: document.querySelector('#toast').textContent, stored: 'cntrCategories' in localStorage, rows: document.querySelectorAll('#categoryList .list-row').length }));
+  const state = () => page.evaluate(() => ({ message: document.querySelector('#confirmModalMessage').textContent, open: document.querySelector('#confirmModalOverlay').classList.contains('open'), screen: document.querySelector('.screen.active')?.id, toast: document.querySelector('#toast').textContent, stored: 'cntrCategories' in localStorage, rows: document.querySelectorAll('#productHistoryList .category-head').length }));
   const saved = await state();
   check('blocked: Save says not saved, no success, editor stays', saved.open && saved.message.includes('not saved') && saved.screen === 'categoryEditScreen' && !saved.toast.includes('Poster') && !saved.stored, saved);
   await page.click('#confirmModalConfirmBtn');

@@ -112,6 +112,7 @@ await look('Settings');
 await tab('productHistoryScreen');
 await look('Products');
 await page.click('#productsAddBtn');
+await page.click('#addProductChoice');
 await look('Product editor');
 await page.click('#removeProductBtn').catch(() => {});
 await page.click('#closeEditBtn');

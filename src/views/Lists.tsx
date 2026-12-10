@@ -1,4 +1,4 @@
-import { GENERAL } from '../categories';
+import { inCategory } from '../categories';
 import { eventSummary, formatDay, lastSaleAt } from '../events';
 import { fmt } from '../formatters';
 import { groupKey, groupTiles, variantLabel } from '../groups';
@@ -51,6 +51,9 @@ interface ProductListProps {
   onAdd: () => void;
   /** The product's category counts stock (only those show `N left` / `Sold out`). */
   stocked: (product: Product) => boolean;
+  /** In the seller's order; each is one section, with or without products. */
+  categories: Category[];
+  onEditCategory: (name: string) => void;
 }
 
 /** Payment methods as small labelled dots (a group shows them once, on its header). */
@@ -70,7 +73,7 @@ function PayDots({ methods }: { methods: string[] }) {
 function ProductRow({ product, active, index, variant, stocked, onEdit, onToggle }: { product: Product; active: boolean; index: number; variant: boolean; stocked: boolean; onEdit: (name: string) => void; onToggle: (name: string) => void }) {
   const free = product.price === 0;
   return (
-    <div class="product-item" style={{ '--i': index, '--bar': variant ? undefined : product.color }}>
+    <div class="product-item" style={{ '--i': index }}>
       <button class="product-edit-btn" type="button" data-name={product.name} aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product.name)}>
         <strong class="list-title">{variantLabel(product)}</strong>
         <span class="product-item-sub">
@@ -98,115 +101,83 @@ function ProductRow({ product, active, index, variant, stocked, onEdit, onToggle
   );
 }
 
-/** Stock categories gather their products under the category (where its first product is); other products stay on their own. */
-function byCategory(products: Product[], stocked: (product: Product) => boolean) {
-  const parts = new Map<string, { category?: string; items: Product[] }>();
-  for (const product of products) {
-    const category = stocked(product) ? product.type || GENERAL : undefined;
-    // A flat group keeps its variants together; any other flat product is its own part.
-    const key = category === undefined ? `flat:${groupKey(product) || product.name}` : `category:${category.toLowerCase()}`;
-    const part = parts.get(key);
-    if (part) part.items.push(product);
-    else parts.set(key, { category, items: [product] });
-  }
-  return [...parts.values()];
+/** A folded group says what is inside: how many, the price when they share one, and the stock left. */
+function groupSummary(tile: Product[], stocked: boolean) {
+  const parts = [tn('count.variant', tile.length)];
+  if (tile.every((product) => product.price === tile[0].price)) parts.push(tile[0].price ? fmt(tile[0].price) : FREE_PAYMENT);
+  const left = tile.reduce((sum, product) => sum + (product.stock ?? 0), 0);
+  if (stocked && tile.some((product) => product.stock !== undefined)) parts.push(t(left ? 'stock.left' : 'stock.soldOut', { count: left }));
+  return parts.join(' · ');
 }
 
-export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, stocked }: ProductListProps) {
-  if (!products.length) {
-    // Same dashed slot as Sell's empty grid: the empty space itself is the add.
-    return (
-      <button class="grid-empty" id="addProductBtn" type="button" onClick={onAdd}>
-        <strong>{t('products.noneYet')}</strong>
-        <span>{t('products.emptyText')}</span>
-      </button>
-    );
-  }
-  // The counter needs no heading (it is what the page is); Hidden keeps one, with the note that explains it.
-  const sections = [
-    { key: 'counter', title: '', note: '', items: products.filter((product) => activeNames.has(product.name)) },
-    { key: 'hidden', title: t('products.hidden'), note: t('products.hiddenNote'), items: products.filter((product) => !activeNames.has(product.name)) },
-  ].filter((section) => section.items.length);
-  return (
-    <>
-      {sections.map((section) => (
-        <section class="product-section" data-section={section.key} key={section.key}>
-          {section.title && (
-            <h2 class="product-section-title">
-              {section.title} · {section.items.length}
-            </h2>
-          )}
-          {section.note && <p class="product-section-note">{section.note}</p>}
-          <div class="list list-card">
-            {byCategory(section.items, stocked).map(({ category, items }) => {
-              {/* A group's variants sit together under its name. */}
-              const tiles = groupTiles(items).map((tile) => {
-              const grouped = Boolean(tile[0].group);
-              const rows = tile.map((product) => (
-                <ProductRow key={product.name} product={product} active={section.key === 'counter'} index={section.items.indexOf(product)} variant={grouped} stocked={stocked(product)} onEdit={onEdit} onToggle={onToggle} />
-              ));
-              if (!grouped) return rows;
-              // Variants share colour and payments; a Free variant has none of its own, so the header reads a paid one.
-              const paid = tile.find((product) => product.price > 0);
-              return (
-                // Open by default; a tap on the name folds it (re-renders keep what the user chose).
-                <details class="product-group" key={`group:${groupKey(tile[0])}`} style={{ '--bar': tile[0].color }} open>
-                  <summary class="product-group-title">
-                    <span class="product-group-main">
-                      <span class="product-group-name">
-                        <strong>{category === undefined ? [tile[0].type, tile[0].group].filter(Boolean).join(' ') : tile[0].group}</strong>
-                        <span class="product-group-count">{tile.length}</span>
-                      </span>
-                      {paid && (
-                        <span class="product-item-sub">
-                          <PayDots methods={productPayments(paid)} />
-                        </span>
-                      )}
-                    </span>
-                    <Icon name="chevron-down" />
-                  </summary>
-                  {rows}
-                </details>
-              );
-            });
-              if (category === undefined) return tiles;
-              return (
-                <details class="product-category" key={`category:${category.toLowerCase()}`} open>
-                  <summary class="product-group-title">
-                    <span class="product-group-main">
-                      <span class="product-group-name">
-                        <strong>{category}</strong>
-                        <span class="product-group-count">{items.length}</span>
-                      </span>
-                    </span>
-                    <Icon name="chevron-down" />
-                  </summary>
-                  {tiles}
-                </details>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-    </>
-  );
-}
-
-/** Products tab: one row per category (name, counting, how many products); tap to open the Category screen. */
-export function CategoryList({ categories, count, onOpen }: { categories: Category[]; count: (name: string) => number; onOpen: (name: string) => void }) {
-  return (
-    <>
-      {categories.map((category, index) => (
-        <button class="list-row list-row-link" type="button" key={category.name} style={{ '--i': index }} onClick={() => onOpen(category.name)}>
-          <span class="list-main">
-            <strong class="list-title">{category.name}</strong>
-            <span class="list-sub">
-              {t(category.counting === 'stock' ? 'category.stock' : 'category.simple')} · {tn('count.product', count(category.name))}
+export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, stocked, categories, onEditCategory }: ProductListProps) {
+  // A hidden variant stays inside its group while another variant is on Sell; the rest go to Hidden.
+  const live = new Set(products.filter((product) => product.group && activeNames.has(product.name)).map(groupKey));
+  const counter = products.filter((product) => activeNames.has(product.name) || (product.group && live.has(groupKey(product))));
+  const hidden = products.filter((product) => !counter.includes(product));
+  // A group's variants fold together under its name; a product on its own is a plain row.
+  const rows = (items: Product[], withType: boolean) =>
+    groupTiles(items).map((tile) => {
+      const row = (product: Product, variant: boolean) => (
+        <ProductRow key={product.name} product={product} active={activeNames.has(product.name)} index={items.indexOf(product)} variant={variant} stocked={stocked(product)} onEdit={onEdit} onToggle={onToggle} />
+      );
+      if (!tile[0].group) return row(tile[0], false);
+      return (
+        // Folded to start; a tap on the name opens it (re-renders keep what the user chose).
+        <details class="product-group" key={`group:${groupKey(tile[0])}`}>
+          <summary class="product-group-title">
+            <span class="product-group-main">
+              <span class="product-group-name">
+                <strong>{withType ? [tile[0].type, tile[0].group].filter(Boolean).join(' ') : tile[0].group}</strong>
+              </span>
+              <span class="product-item-sub">{groupSummary(tile, stocked(tile[0]))}</span>
             </span>
-          </span>
-          <Icon name="chevron-right" />
+            <Icon name="chevron-down" />
+          </summary>
+          {tile.map((product) => row(product, true))}
+        </details>
+      );
+    });
+  return (
+    <>
+      {!products.length && (
+        // Same dashed slot as Sell's empty grid: the empty space itself is the add.
+        <button class="grid-empty" id="addProductBtn" type="button" onClick={onAdd}>
+          <strong>{t('products.noneYet')}</strong>
+          <span>{t('products.emptyText')}</span>
         </button>
-      ))}
+      )}
+      {/* With nothing at all, only the add slot (a seller's own categories stay, to be edited). */}
+      {(products.length > 0 || categories.length > 1) && categories.map((category) => {
+        const items = counter.filter((product) => inCategory(product, category.name));
+        const onSell = items.filter((product) => activeNames.has(product.name)).length;
+        const off = products.filter((product) => inCategory(product, category.name)).length - onSell;
+        return (
+          <section class="product-section" data-section="counter" data-category={category.name} key={`category:${category.name}`}>
+            <div class="category-head">
+              <span class="category-dot" style={{ background: category.color ?? 'var(--accent)' }} aria-hidden="true" />
+              <h2 class="category-name">{category.name}</h2>
+              <span class="category-meta">
+                {t(category.counting === 'stock' ? 'category.stock' : 'category.simple')} · {t('products.onSellCount', { n: onSell })}
+                {off > 0 && ` · ${off} ${t('products.hidden').toLowerCase()}`}
+              </span>
+              <button class="icon-btn category-edit" type="button" aria-label={t('edit.named', { name: category.name })} onClick={() => onEditCategory(category.name)}>
+                <Icon name="pencil" />
+              </button>
+            </div>
+            {items.length > 0 && <div class="list list-card">{rows(items, false)}</div>}
+          </section>
+        );
+      })}
+      {hidden.length > 0 && (
+        <section class="product-section" data-section="hidden">
+          <h2 class="product-section-title">
+            {t('products.hidden')} · {hidden.length}
+          </h2>
+          <p class="product-section-note">{t('products.hiddenNote')}</p>
+          <div class="list list-card">{rows(hidden, true)}</div>
+        </section>
+      )}
     </>
   );
 }

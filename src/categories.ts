@@ -172,3 +172,6 @@ export function migrateToCategories(old: { products: Product[]; history: Product
   categories.sort((a, b) => Number(b.counting === 'stock') - Number(a.counting === 'stock'));
   return { categories, products, history, renamed: [...renames].map(([from, to]) => ({ from, to })) };
 }
+
+/** A category with no colour of its own wears the app's accent (--accent in style.css). */
+export const ACCENT = '#fd6e6e';

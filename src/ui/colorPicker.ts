@@ -100,6 +100,17 @@ function trackPointer(area: HTMLElement, update: (x: number, y: number) => void)
   });
 }
 
+/** Where the one picker lives in the product editor, to put it back. */
+let home: { parent: Node; next: Node | null } | null = null;
+
+/** There is one picker: the Category screen borrows it into `slot`; null returns it to the product editor. */
+export function movePicker(slot: HTMLElement | null) {
+  const field = el.colorField.parentElement!;
+  home ??= { parent: field.parentNode!, next: field.nextSibling };
+  if (slot) slot.append(field);
+  else home.parent.insertBefore(field, home.next);
+}
+
 export function initColorPicker() {
   el.colorField.addEventListener('click', () => el.colorPickerMenu.classList.add('open'));
   el.colorField.addEventListener('keydown', (event) => {

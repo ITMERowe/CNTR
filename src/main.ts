@@ -7,7 +7,7 @@ import { generateUUID } from './data';
 import { splitDays } from './events';
 import { sharedPayments, stockLeft, undoTarget } from './bundle';
 import { GENERAL, inCategory, isStock } from './categories';
-import { fmt, formatInputNumber, parseCurrencyInput } from './formatters';
+import { fmt, formatInputNumber, parseCurrencyInput, chipInk } from './formatters';
 import { version as packageVersion } from '../package.json';
 import { buildBackup, importProducts, parseBackup, salesCsv } from './backup';
 import { DATA_KEYS, DROPPED_KEYS } from './migrate';
@@ -80,7 +80,7 @@ import {
 import { closeColorPicker } from './ui/colorPicker';
 import { hydrateIcons } from './ui/icons';
 import { editProductByName, guardProductEditor, initProductEditor, openProductEditor } from './ui/productEditor';
-import { allCategories, categoryCount, guardCategoryEditor, initCategoryEditor, openCategoryEditor } from './ui/categoryEditor';
+import { allCategories, guardCategoryEditor, initCategoryEditor, openCategoryEditor } from './ui/categoryEditor';
 import { groupKey, groupTiles } from './groups';
 import { soldOut, stockView, tilePlace } from './stock';
 import { initTileDrag } from './ui/tileDrag';
@@ -88,8 +88,10 @@ import { initMasonry } from './ui/masonry';
 import { initSwitches } from './ui/switches';
 import { CompareView } from './views/Compare';
 import { EventScreen } from './views/EventScreen';
-import { CategoryList, EventChecklist, EventList, ProductChecklist, ProductList, RecentSales } from './views/Lists';
+import { EventChecklist, EventList, ProductChecklist, ProductList, RecentSales } from './views/Lists';
+import { FREE_PAYMENT, productPayments } from './payments';
 import { SalesGrid, type TapPulse } from './views/SalesGrid';
+import { VariantList } from './views/VariantList';
 import { SalesHero } from './views/SalesHero';
 
 // ---- Sales counter ----
@@ -300,13 +302,50 @@ let viewingId: string | null = null;
 let pastEventBack = 'historyScreen';
 let draft: PastEvent | null = null;
 
-/** Folds or unfolds a Sell group; names of groups that no longer exist drop out of the list. */
-function toggleGroup(key: string) {
-  const live = new Set(state.products.map(groupKey));
-  const list = loadSettings().collapsedGroups.filter((name) => live.has(name));
-  saveSettings({ ...loadSettings(), collapsedGroups: list.includes(key) ? list.filter((name) => name !== key) : [...list, key] });
-  feedback('step');
-  render();
+/** The group whose variant sheet is open, and the payment half that opened it. */
+let choosing: { key: string; payment: string } | null = null;
+
+const methodsOf = (product: Product) => (product.price === 0 ? [FREE_PAYMENT] : productPayments(product));
+const soldWith = (product: Product, payment: string) => (picking ? (pickCounts().get(product.name) ?? 0) : (salesCounts().get(`${product.price === 0 ? FREE_PAYMENT : payment}\u0000${product.name}`) ?? 0));
+const choices = (key: string, payment: string) => state.products.filter((product) => groupKey(product) === key && (picking !== null || product.price === 0 || methodsOf(product).includes(payment)));
+
+function chooseVariant(members: Product[], payment: string, mode: 'add' | 'undo') {
+  const key = groupKey(members[0]);
+  if (mode === 'undo') return undoInGroup(key, payment);
+  choosing = { key, payment };
+  el.variantTitle.textContent = [members[0].group, picking ? '' : payment].filter(Boolean).join(' · ');
+  renderVariants();
+  openSheet(el.variantOverlay);
+}
+
+/** A group's − takes back its most recent sale with that payment (or pick), at once; the toast names it. */
+function undoInGroup(key: string, payment: string) {
+  if (picking) return dropPick(picking.picks.map(groupKey).lastIndexOf(key));
+  const members = state.products.filter((product) => groupKey(product) === key);
+  const sale = [...todayLiveSales()].reverse().find((item) => item.payment === payment && members.some((product) => product.name === item.product));
+  const product = members.find((item) => item.name === sale?.product);
+  if (product) undoSale(product, payment);
+}
+
+function renderVariants() {
+  if (!choosing) return;
+  const { key, payment } = choosing;
+  el.variantOverlay.classList.toggle('is-compact', loadSettings().compactTiles);
+  renderView(h(VariantList, { members: choices(key, payment), count: (product: Product) => soldWith(product, payment), isOut, picking: picking !== null, onChoose: pickVariant }), el.variantList);
+}
+
+function closeVariants() {
+  choosing = null;
+  closeSheet(el.variantOverlay);
+}
+
+function pickVariant(product: Product) {
+  if (!choosing) return;
+  const { payment } = choosing;
+  closeVariants();
+  if (picking) pick(product);
+  else if (isOut(product)) openRestock(product);
+  else addSale(product, product.price === 0 ? FREE_PAYMENT : payment);
 }
 
 function render() {
@@ -325,8 +364,7 @@ function render() {
       onAdd: addSale,
       onUndo: undoSale,
       onEdit: (product: Product) => openProductEditor(state.products.indexOf(product)),
-      collapsed: loadSettings().collapsedGroups,
-      onToggleGroup: toggleGroup,
+      onChoose: chooseVariant,
       onAddProduct: () => openProductEditor(-1),
       onRestock: openRestock,
       isOut,
@@ -334,8 +372,14 @@ function render() {
     el.grid,
   );
   el.grid.classList.toggle('is-compact', loadSettings().compactTiles);
+  renderOtherScreen();
+  updateHeaderActions();
+}
 
-  renderView(
+/** The other screens are drawn only while shown (and again when opened). */
+function renderOtherScreen() {
+  const screen = activeScreenId();
+  if (screen === 'eventScreen') renderView(
     h(EventScreen, {
       name: liveEventName(),
       sales: state.sales,
@@ -356,13 +400,13 @@ function render() {
     }),
     el.eventReport,
   );
-  renderView(h(RecentSales, { sales: state.sales.slice(-8).reverse(), colorFor: productColor }), el.historyRecentSales);
-  renderView(h(EventList, { events: state.pastEvents, onOpen: openPastEvent }), el.pastEventList);
-  el.compareEventsBtn.hidden = state.pastEvents.length < 2;
-  renderPastEvent();
-  renderCategoryList();
-  renderProductList();
-  updateHeaderActions();
+  if (screen === 'historyScreen') {
+    renderView(h(RecentSales, { sales: state.sales.slice(-8).reverse(), colorFor: productColor }), el.historyRecentSales);
+    renderView(h(EventList, { events: state.pastEvents, onOpen: openPastEvent }), el.pastEventList);
+    el.compareEventsBtn.hidden = state.pastEvents.length < 2;
+  }
+  if (screen === 'pastEventScreen') renderPastEvent();
+  if (screen === 'productHistoryScreen') renderProductList();
 }
 
 /** The open past event: read-only, or its edit copy with count steppers while editing. */
@@ -415,15 +459,20 @@ new ResizeObserver(fadeTypeChips).observe(el.typeChips);
 
 /** The category chips above the tiles (hidden when there is one); returns the products of the chosen category. */
 function renderTypeChips(products: Product[]) {
-  const types = allCategories().map((category) => category.name);
+  const categories = allCategories();
+  const types = categories.map((category) => category.name);
   const current = types.find((type) => type.toLowerCase() === stockView.type.toLowerCase());
   stockView.type = current ?? types[0] ?? GENERAL;
   el.typeChips.hidden = types.length < 2;
   const focused = [...el.typeChips.children].indexOf(document.activeElement!);
   el.typeChips.replaceChildren(
-    ...types.map((type) => {
+    ...types.map((type, index) => {
       const chip = Object.assign(document.createElement('button'), { type: 'button', className: 'type-chip', textContent: type });
       chip.setAttribute('aria-pressed', String(type === stockView.type));
+      const color = categories[index].color;
+      chip.classList.add('has-color');
+      chip.style.setProperty('--chip', color ?? 'var(--accent)');
+      chip.style.setProperty('--chip-ink', color ? chipInk(color) : 'var(--on-accent)');
       chip.addEventListener('click', () => {
         if (Date.now() - pickBarClosedAt < 400) return;
         stockView.type = type;
@@ -487,6 +536,8 @@ function renderProductList() {
     h(ProductList, {
       products: ordered,
       activeNames: new Set(state.products.map((product) => product.name)),
+      categories: allCategories(),
+      onEditCategory: openCategoryEditor,
       onEdit: editProductByName,
       onToggle: toggleProduct,
       stocked: (product: Product) => isStock(state.categories, product),
@@ -494,13 +545,6 @@ function renderProductList() {
     }),
     el.productHistoryList,
   );
-}
-
-/** Products tab: one row per category, above the products. */
-function renderCategoryList() {
-  const categories = allCategories();
-  el.categoryList.hidden = !categories.length;
-  renderView(h(CategoryList, { categories, count: categoryCount, onOpen: openCategoryEditor }), el.categoryList);
 }
 
 /** Deactivates an active product (keeping its history), or puts an inactive one back on the counter. */
@@ -884,7 +928,15 @@ function wireNavigation() {
 
 function wireHeader() {
   onClick(el.openProductEdit, () => openProductEditor(-1));
-  onClick(el.productsAddBtn, () => openProductEditor(-1));
+  onClick(el.productsAddBtn, () => openSheet(el.addOverlay));
+  onClick(el.variantCloseBtn, closeVariants);
+  el.variantOverlay.addEventListener('click', (event) => event.target === el.variantOverlay && closeVariants());
+  onClick(el.addCloseBtn, () => closeSheet(el.addOverlay));
+  onClick(el.addProductChoice, () => {
+    closeSheet(el.addOverlay);
+    openProductEditor(-1);
+  });
+  el.addOverlay.addEventListener('click', (event) => event.target === el.addOverlay && closeSheet(el.addOverlay));
 
   // Sell's ⋮ menu: Sort by best sellers, Compact tiles. Closes on a tap outside it, Escape or Android back.
   onClick(el.sellMenuBtn, () => {
@@ -947,16 +999,13 @@ function wireSettings() {
     document.querySelectorAll<HTMLElement>('.sheet-overlay.open [id$="CloseBtn"]').forEach((button) => button.click());
     applyLanguage(language);
     updateLastBackupText();
-    updateThemeState();
     render();
   });
   el.themeToggle.checked = loadSettings().theme === 'dark';
-  updateThemeState();
   el.themeToggle.addEventListener('change', () => {
     const theme: AppSettings['theme'] = el.themeToggle.checked ? 'dark' : 'light';
     saveSettings({ ...loadSettings(), theme });
     revealTheme(theme, el.themeToggle.parentElement!);
-    updateThemeState();
     feedback('step');
   });
   el.soundToggle.checked = loadSettings().sound;
@@ -969,6 +1018,7 @@ function wireSettings() {
 function wireDialogs() {
   // Restock
   el.bundleToggle.addEventListener('change', () => setPicking(el.bundleToggle.checked));
+  document.addEventListener('screenchange', renderOtherScreen);
   document.addEventListener('screenchange', () => {
     if (picking && activeScreenId() !== 'salesScreen') setPicking(false);
   });
@@ -1046,6 +1096,8 @@ function wireDialogs() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
+    if (el.variantOverlay.classList.contains('open')) closeVariants();
+    if (el.addOverlay.classList.contains('open')) closeSheet(el.addOverlay);
     if (el.saveModalOverlay.classList.contains('open')) closeSaveModal();
     if (el.compareModalOverlay.classList.contains('open')) closeCompareModal();
     if (el.restockOverlay.classList.contains('open')) closeSheet(el.restockOverlay);
@@ -1078,9 +1130,6 @@ const formatWhen = (iso: string) => new Date(iso).toLocaleString(locale(), { day
 function updateLastBackupText() {
   const last = loadLastBackup();
   el.lastBackupText.textContent = last ? formatWhen(last) : t('never');
-}
-
-function updateThemeState() {
 }
 
 /** Saves a file and reports where it went. Returns true if it was saved somewhere. */

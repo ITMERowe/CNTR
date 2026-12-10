@@ -1,4 +1,4 @@
-// Product groups: made in one editor page (Group switch on: group name + variant rows); one Sell tile per group, one row per variant.
+// Product groups: made in one editor page (Group switch on: group name + variant rows); one Sell tile per group, its halves open a variant sheet.
 import { URL, checks, launch, sleep } from './lib.mjs';
 
 const { check, done } = checks();
@@ -32,7 +32,7 @@ for (const width of [412, 1280]) {
   const save = async () => { await page.click('#saveProductBtn'); await sleep(250); };
   const openNew = async () => { await page.click('.tabbar .tab[data-tab="salesScreen"]'); await page.click('#openProductEdit'); await sleep(150); };
   // Opens the editor from the Products tab (what the Sell pencil does too: openProductEditor on that product).
-  const openFromProducts = async (name) => { await page.click('.tabbar .tab[data-tab="productHistoryScreen"]'); await page.click(`.product-edit-btn[data-name="${name}"]`); await sleep(200); };
+  const openFromProducts = async (name) => { await page.click('.tabbar .tab[data-tab="productHistoryScreen"]'); const folded = page.locator(`details.product-group:not([open]):has([data-name="${name}"]) summary`); if (await folded.count()) await folded.click(); await page.click(`.product-edit-btn[data-name="${name}"]`); await sleep(200); };
   const add = async (name, price) => { await openNew(); await page.fill('#editName', name); await page.fill('#editPrice', String(price)); await save(); };
 
   await add('Mug', 40000);
@@ -52,46 +52,52 @@ for (const width of [412, 1280]) {
   check(`${at} the switch starts off (normal product), on shows group name + 2 empty variant rows; the preview shows the group`, hiddenOff === 'true,true,false' && startRows === 2 && preview === 'Poster', { hiddenOff, startRows, preview });
   check(`${at} one save makes three variants in group Poster with its colour, price and cost`, [a3, a4, a5].every((p) => p?.group === 'Poster' && p.color === a3.color) && a3.price === 30000 && a3.cost === 10000 && a5.price === 20000, { a3, a4, a5 });
 
-  // Sell: one tile for the group, its name once, one row per variant.
+  // Sell: one tile for the group, its name once; its halves open the variant sheet.
   await page.click('.tabbar .tab[data-tab="salesScreen"]');
   const tile = await page.evaluate(() => {
     const group = document.querySelector('.tile-group');
-    return { name: group?.querySelector('.group-name')?.textContent, rows: [...(group?.querySelectorAll('.variant') ?? [])].map((row) => row.querySelector('.product-name').textContent).join(), tiles: document.querySelectorAll('.tile').length };
+    return { name: group?.querySelector('.product-name')?.textContent, sub: group?.querySelector('.tile-meta .product-price')?.textContent, halves: group?.querySelectorAll('.pay-add').length, tiles: document.querySelectorAll('.tile').length };
   });
-  check(`${at} Sell shows the group as one tile with three rows`, tile.name === 'Poster' && tile.rows === 'A3,A4,A5' && tile.tiles === 2, tile);
+  check(`${at} Sell shows the group as one tile: name, variant count, one half per payment`, tile.name === 'Poster' && tile.sub.startsWith('3') && tile.halves === 2 && tile.tiles === 2, tile);
 
   if (width === 412) {
-    // The group exists to save space: 2 variants (Cash + QRIS) were 318px tall (246px compact) before the tight rows.
+    // The group exists to save space: no taller than a single product's tile.
     const compact = async () => { await page.click('#sellMenuBtn'); await page.click('label[for="compactTilesToggle"]'); await page.keyboard.press('Escape'); await sleep(150); };
     const size = () => page.evaluate(() => ({
       height: document.querySelector('.tile-group').getBoundingClientRect().height,
-      // Every sell button at least 44x44, and apart from its neighbours.
+      single: document.querySelector('.tile[data-product="Mug"]').getBoundingClientRect().height,
       small: [...document.querySelectorAll('.tile-group .pay-add')].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length,
-      labels: [...document.querySelectorAll('.tile-group .pay-label')].filter((n) => n.offsetParent).length,
     }));
     const normal = await size();
     await compact();
     const tight = await size();
     await compact();
-    // 3 variants here: about 62px per row by default (2 rows were 182px), 52px compact (2 rows were 148px).
-    // Compact was 200px; the group's name now has its own line over the column labels (+12px once per tile, rows unchanged).
-    // 0.1.2: compact tiles pad s3 instead of s2 (owner: text was too close to the edges), +8px once per tile.
-    check(`${at} a 3-variant group is short (under 260px, compact under 228px), every sell button at least 44px`, normal.height < 260 && tight.height < 228 && !normal.small && !tight.small, { normal, tight });
-    check(`${at} compact tiles show the payment labels once, as column headers`, normal.labels === 6 && tight.labels === 2, { normal: normal.labels, tight: tight.labels });
+    check(`${at} a 3-variant group is as short as a single tile (both layouts), every sell button at least 44px`, normal.height <= normal.single + 1 && tight.height <= tight.single + 1 && !normal.small && !tight.small, { normal, tight });
   }
 
-  // Selling and undoing a variant.
-  const plus = (v) => page.click(`.variant[data-variant="${v}"] [data-payment="Cash"][data-action="plus"]`);
-  await plus('Poster A4');
-  await plus('Poster A4');
-  await sleep(150);
+  // Selling and undoing through the sheet.
+  const open = () => page.evaluate(() => document.querySelector('#variantOverlay').classList.contains('open'));
+  const half = async (payment) => { await page.click(`.tile-group .pay-add[data-payment="${payment}"]`); await sleep(300); };
+  const minus = async (payment) => { await page.click(`.tile-group .pay-undo[data-payment="${payment}"]`); await sleep(300); };
+  const card = async (v) => { await page.click(`.variant-card[data-variant="${v}"]`); await sleep(300); };
+  const cards = () => page.evaluate(() => [...document.querySelectorAll('.variant-card')].map((c) => `${c.querySelector('strong').textContent}${c.disabled ? '-' : ''}`).join());
+  const count = (payment) => page.textContent(`.tile-group [data-counter-for="${payment}"]`);
+  await half('Cash');
+  const sheet = { open: await open(), title: await page.textContent('#variantTitle'), cards: await cards() };
+  await page.click('#variantCloseBtn');
+  await sleep(300);
+  check(`${at} a half opens the variant sheet (every variant); closing it sells nothing`, sheet.open && sheet.title === 'Poster · Cash' && sheet.cards === 'A3,A4,A5' && !(await open()) && (await stored('cntrSales')).length === 0, sheet);
+  for (let i = 0; i < 2; i++) { await half('Cash'); await card('Poster A4'); }
   let sales = await stored('cntrSales');
-  const counts = () => page.evaluate(() => [...document.querySelectorAll('.tile-group .variant')].map((row) => row.querySelector('[data-counter-for="Cash"]').textContent).join());
-  check(`${at} tapping a variant's row sells that variant (by name and id)`, sales.length === 2 && sales.every((s) => s.product === 'Poster A4' && s.productId === a4.id && s.price === 25000) && (await counts()) === '0,2,0', { sales, counts: await counts() });
-  await page.click('.variant[data-variant="Poster A4"] [data-payment="Cash"][data-action="minus"]');
-  await sleep(150);
+  check(`${at} tapping a variant in the sheet sells that variant (by name and id) and closes it`, !(await open()) && sales.length === 2 && sales.every((s) => s.product === 'Poster A4' && s.productId === a4.id && s.price === 25000) && (await count('Cash')) === '2' && (await count('QRIS')) === '0', { sales, cash: await count('Cash') });
+  await minus('Cash');
   sales = await stored('cntrSales');
-  check(`${at} undo on a variant's row takes back that variant's sale`, sales.length === 1 && (await counts()) === '0,1,0', { sales: sales.length, counts: await counts() });
+  check(`${at} undo with one variant sold takes it back at once, no sheet`, !(await open()) && sales.length === 1 && (await count('Cash')) === '1', { sales: sales.length });
+  await half('Cash');
+  await card('Poster A3');
+  await minus('Cash');
+  sales = await stored('cntrSales');
+  check(`${at} undo with two variants sold takes back the latest at once, no sheet`, !(await open()) && sales.length === 1 && sales[0].product === 'Poster A4' && (await count('Cash')) === '1', { sales });
 
   // Editing any variant opens the whole group; remove a row, add one, rename the group, change payments: ids and sales follow.
   await openFromProducts('Poster A4');
@@ -179,8 +185,11 @@ for (const width of [412, 1280]) {
     // Sort by best sellers counts a group's variants together: Mug 2, Print 1 + 2 = 3.
     await page.click('.tabbar .tab[data-tab="salesScreen"]');
     for (let i = 0; i < 2; i++) await page.click('.tile[data-product="Mug"] [data-payment="Cash"][data-action="plus"]');
-    await page.click('.variant[data-variant="Print A3"] [data-payment="QRIS"][data-action="plus"]');
-    await page.click('.variant[data-variant="Print A2"] [data-payment="QRIS"][data-action="plus"]');
+    for (const v of ['Print A3', 'Print A2']) {
+      await page.click('.tile-group .pay-add[data-payment="QRIS"]');
+      await page.click(`.variant-card[data-variant="${v}"]`);
+      await sleep(300);
+    }
     await page.click('#sellMenuBtn');
     await page.click('label[for="autoSortToggle"]');
     await page.keyboard.press('Escape');
@@ -191,7 +200,7 @@ for (const width of [412, 1280]) {
     // Drag: hold the group's tile and move it above Mug; it moves whole.
     const salesBefore = (await stored('cntrSales')).length;
     const box = (s) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, s);
-    const [grab, groupMid, mugMid] = [await box('.tile-group .group-name'), await box('.tile-group'), await box('.tile[data-product="Mug"]')];
+    const [grab, groupMid, mugMid] = [await box('.tile-group .product-name'), await box('.tile-group'), await box('.tile[data-product="Mug"]')];
     await page.mouse.move(grab.x, grab.y);
     await page.mouse.down();
     await sleep(550);
@@ -201,16 +210,16 @@ for (const width of [412, 1280]) {
     await sleep(300);
     const order = await names();
     check(`${at} dragging the group tile moves all its variants together, without selling`, (await tiles())[0] === 'Print' && order === 'Print A3,Print A4,Print A2,Mug,Pin Big' && (await stored('cntrSales')).length === salesBefore, { tiles: await tiles(), order });
-    // Compact tiles keep one row per variant, every button inside the tile.
+    // Compact tiles: every button of the group tile stays inside it.
     await page.click('#sellMenuBtn');
     await page.click('label[for="compactTilesToggle"]');
     await page.keyboard.press('Escape');
     const fit = await page.evaluate(() => {
       const t = document.querySelector('.tile-group').getBoundingClientRect();
-      const out = [...document.querySelectorAll('.tile-group button, .tile-group .product-name')].filter((n) => { const r = n.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1; });
-      return { rows: document.querySelectorAll('.tile-group .variant').length, out: out.length };
+      const all = [...document.querySelectorAll('.tile-group button, .tile-group .product-name')];
+      return { n: all.length, out: all.filter((n) => { const r = n.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1; }).length };
     });
-    check(`${at} compact tiles: the group keeps one row per variant, all inside the tile`, fit.rows === 3 && !fit.out, fit);
+    check(`${at} compact tiles: the group's name and buttons are all inside the tile`, fit.n > 0 && !fit.out, fit);
     await page.click('#sellMenuBtn');
     await page.click('label[for="compactTilesToggle"]');
     await page.keyboard.press('Escape');
@@ -250,14 +259,14 @@ for (const width of [412, 1280]) {
     await page.click('.tabbar .tab[data-tab="salesScreen"]');
     await sleep(200);
     const hits = await page.evaluate(() => {
-      const row = document.querySelector('.variant[data-variant="Print A3"]');
+      const row = document.querySelector('.tile-group');
       const undo = row.querySelector('.pay-undo:not(:disabled)');
-      const [edit, sell] = [row.closest('.tile-group').querySelector('.tile-edit'), undo.closest('.pay').querySelector('.pay-add')];
+      const [edit, sell] = [row.querySelector('.tile-edit'), undo.closest('.pay').querySelector('.pay-add')];
       const [u, e, a] = [undo, edit, sell].map((n) => n.getBoundingClientRect());
       const at = (x, y, n) => !!document.elementFromPoint(x, y)?.closest('button') && document.elementFromPoint(x, y).closest('button') === n;
-      return { undo: at(u.left - 8, u.top + u.height / 2, undo) && at(u.left + u.width / 2, u.top - 8, undo), edit: at(e.left - 5, e.top + e.height / 2, edit) && at(e.left + e.width / 2, e.bottom + 5, edit), sellWins: at(a.left + a.width / 2, a.top + 1, sell), plusHidden: getComputedStyle(sell.querySelector('.pay-plus')).display === 'none' };
+      return { undo: at(u.left - 8, u.top + u.height / 2, undo) && at(u.left + u.width / 2, u.top - 8, undo), edit: at(e.left - 5, e.top + e.height / 2, edit) && at(e.left + e.width / 2, e.bottom + 5, edit), sellWins: at(a.left + a.width / 2, a.top + 1, sell) };
     });
-    check(`${at} undo and edit have 44px hit areas; the sell button wins where they meet; no + icon (the whole half sells)`, hits.undo && hits.edit && hits.sellWins && hits.plusHidden, hits);
+    check(`${at} undo and edit have 44px hit areas; the sell button wins where they meet`, hits.undo && hits.edit && hits.sellWins, hits);
     await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
     await sleep(300);
     const free = await page.evaluate(() => [...document.querySelectorAll('.product-item')].find((r) => r.querySelector('.list-title').textContent === 'Glossy Laminated Extra Large')?.querySelector('.product-item-sub').textContent);
@@ -284,7 +293,7 @@ for (const width of [412, 1280]) {
   await page.close();
 }
 
-// Seeded: a long variant name at 360px, and folding a group.
+// Seeded: a long variant name at 360px.
 {
   const at = '360px:';
   const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
@@ -298,61 +307,38 @@ for (const width of [412, 1280]) {
   await page.reload();
   await sleep(900);
   const outside = () => page.evaluate(() => {
-    const t = document.querySelector('.tile-group').getBoundingClientRect();
-    return [...document.querySelectorAll('.tile-group button, .tile-group .product-name')].filter((n) => { const r = n.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1; }).length + (document.documentElement.scrollWidth > innerWidth ? 100 : 0);
+    const box = (n) => n.getBoundingClientRect();
+    const out = (parent, selector) => [...document.querySelectorAll(selector)].filter((n) => box(n).left < box(parent).left - 1 || box(n).right > box(parent).right + 1 ).length;
+    const sheet = document.querySelector('#variantOverlay .sheet');
+    return { tile: out(document.querySelector('.tile-group'), '.tile-group button, .tile-group .product-name'), sheet: out(sheet, '.variant-card, .variant-card strong'), clipped: [...document.querySelectorAll('.variant-card strong')].filter((n) => n.scrollWidth > n.clientWidth + 1).length, cards: document.querySelectorAll('.variant-card').length, wide: document.documentElement.scrollWidth > innerWidth };
   });
   const compact = async () => { await page.click('#sellMenuBtn'); await page.click('label[for="compactTilesToggle"]'); await page.keyboard.press('Escape'); await sleep(150); };
-  const normalOut = await outside();
+  const inSheet = async () => {
+    await page.click('.tile-group .pay-add[data-payment="Cash"]');
+    await sleep(400);
+    const result = await outside();
+    await page.click('#variantCloseBtn');
+    await sleep(300);
+    return result;
+  };
+  const fits = (r) => r.cards === 3 && !r.tile && !r.sheet && !r.clipped && !r.wide; // the free variant has no half of its own: it is picked here
+  const normalOut = await inSheet();
   await compact();
-  const compactOut = await outside();
-  check(`${at} a long variant name keeps every button inside the tile, both layouts`, !normalOut && !compactOut, { normalOut, compactOut });
-
-  // Folding: a tap on the group's name row hides its rows and is remembered; the pencil never folds.
-  const state = () => page.evaluate(() => ({ rows: document.querySelectorAll('.tile-group .variant').length, expanded: document.querySelector('.tile-group-toggle').getAttribute('aria-expanded'), height: document.querySelector('.tile-group').getBoundingClientRect().height }));
-  await page.click('.tile-group .tile-edit');
-  await sleep(300);
-  await page.click('#closeEditBtn');
-  await sleep(300);
-  const afterPencil = await state();
-  await page.click('.tile-group[data-product="Fanservice Pangku"] [data-payment="Cash"][data-action="plus"]');
-  await page.click('.tile-group-toggle');
-  await sleep(150);
-  const folded = await state();
-  const sold = await page.textContent('.tile-group-sold');
-  check(`${at} the pencil doesn't fold the group; the name row folds it to one short row with its units sold`, afterPencil.rows === 3 && afterPencil.expanded === 'true' && folded.rows === 0 && folded.expanded === 'false' && folded.height < 72 && sold === '1 sold', { afterPencil, folded, sold });
+  const compactOut = await inSheet();
   await compact();
-  const foldedNormal = await state();
-  await page.reload();
-  await sleep(900);
-  const reloaded = await state();
-  await page.click('.tile-group-toggle');
-  await sleep(150);
-  const opened = await state();
-  check(`${at} a folded group stays folded after a reload (under 72px in both layouts) and unfolds again`, foldedNormal.height < 72 && reloaded.rows === 0 && opened.rows === 3 && opened.expanded === 'true', { foldedNormal, reloaded, opened });
+  check(`${at} a long variant name stays inside the tile and the sheet's cards, both layouts`, fits(normalOut) && fits(compactOut), { normalOut, compactOut });
 
-  // A tap right after folding/unfolding lands on tiles that just moved: ignored for a moment, then it sells again.
-  const soldNow = () => page.evaluate(() => JSON.parse(localStorage.getItem('cntrSales') ?? '[]').length);
-  const salesBefore = await soldNow();
-  const stray = await page.evaluate(() => {
-    document.querySelector('.tile-group-toggle').click();
-    document.querySelector('.tile-group-toggle').click();
-    document.querySelector('.tile-group [data-action="plus"]').click();
-    document.querySelector('.tile-group [data-action="minus"]:not(:disabled)')?.click();
-    return document.querySelectorAll('.tile-group .variant').length;
-  });
-  const afterStray = await soldNow();
-  await sleep(450);
-  await page.click('.tile-group [data-action="plus"]');
-  const afterWait = await soldNow();
-  check(`${at} sell and undo taps within 400ms of a fold are ignored; later taps sell`, stray === 3 && afterStray === salesBefore && afterWait === salesBefore + 1, { stray, salesBefore, afterStray, afterWait });
+  // A Free variant picked from the Cash sheet is a Free sale, with its own half to take it back.
+  const freeName = await page.evaluate(() => JSON.parse(localStorage.cntrProducts).find((p) => p.group && p.price === 0).name);
+  await page.click('.tile-group .pay-add[data-payment="Cash"]');
+  await page.click(`.variant-card[data-variant="${freeName}"]`);
+  await sleep(300);
+  const free = await page.evaluate(() => ({ payment: JSON.parse(localStorage.cntrSales).at(-1).payment, half: !!document.querySelector('.tile-group .pay[data-payment="Free"].is-sold') }));
+  await page.click('.tile-group .pay-undo[data-payment="Free"]');
+  await sleep(300);
+  check(`${at} a Free variant sells as Free and its half takes it back`, free.payment === 'Free' && free.half && !(await page.locator('.tile-group .pay[data-payment="Free"]').count()), free);
 
-  // Folded, the toggle's name reads with a pause: "Fanservice, 2 sold".
-  await page.click('.tile-group-toggle');
-  const foldedName = await page.getAttribute('.tile-group-toggle', 'aria-label');
-  await page.click('.tile-group-toggle');
-  check(`${at} a folded group's toggle is named "group, n sold"`, foldedName === 'Fanservice, 2 sold', foldedName);
-
-  // TRANSFER / E-WALLET show in full in a group's rows and in the compact column headers.
+  // TRANSFER / E-WALLET show in full on a group tile, both layouts.
   const q = (id, name) => ({ id, name, price: 15000, cost: 0, color: '#1b2a4a', payments: ['Transfer', 'E-wallet'], group: 'Print' });
   await page.evaluate((products) => localStorage.setItem('cntrProducts', JSON.stringify(products)), [q('t1', 'Print A3'), q('t2', 'Print A4')]);
   await page.reload();
@@ -363,7 +349,7 @@ for (const width of [412, 1280]) {
   const cutCompact = await cut();
   await compact();
   const icons = await page.evaluate(() => [...document.querySelectorAll('.tile-group .pay-label .icon')].filter((n) => n.getBoundingClientRect().width > 0).length);
-  check(`${at} Transfer and E-wallet labels are never cut and keep their icons, rows and compact headers`, !cutNormal.length && !cutCompact.length && icons === 4, { cutNormal, cutCompact, icons });
+  check(`${at} Transfer and E-wallet labels are never cut and keep their icons, both layouts`, !cutNormal.length && !cutCompact.length && icons === 2, { cutNormal, cutCompact, icons });
 
   // The editor's variant rows hold a 7-digit price whole.
   await page.evaluate((products) => localStorage.setItem('cntrProducts', JSON.stringify(products)), [{ ...q('t1', 'Print A3'), price: 1500000, cost: 900000 }]);
@@ -376,7 +362,7 @@ for (const width of [412, 1280]) {
   await page.close();
 }
 
-// Compact on a 360px phone: a 16-character group name shows whole on its own line; sold cells are marked, unsold ones not.
+// Compact on a 360px phone: a 16-character group name shows whole; sold halves are marked, unsold ones not.
 {
   const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
   page.on('pageerror', (error) => errors.push(error.message));
@@ -390,22 +376,18 @@ for (const width of [412, 1280]) {
   await page.reload();
   await sleep(900);
   await page.click('.tabbar .tab[data-tab="salesScreen"]');
-  await page.click('.variant[data-variant="Fanservice Booth Pat"] [data-payment="QRIS"][data-action="plus"]');
-  await sleep(150);
+  await page.click('.tile-group .pay-add[data-payment="QRIS"]');
+  await sleep(400);
+  const targets = await page.evaluate(() => [...document.querySelectorAll('.variant-card')].map((c) => { const r = c.getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.right <= innerWidth; }));
+  check('360px compact: every variant card in the sheet is at least 44px and on screen', targets.length === 3 && targets.every(Boolean), targets);
+  await page.click('.variant-card[data-variant="Fanservice Booth Pat"]');
+  await sleep(300);
   const view = await page.evaluate(() => {
-    const name = document.querySelector('.tile-group .group-name');
+    const name = document.querySelector('.tile-group .product-name');
     const buttons = [...document.querySelectorAll('.tile-group .pay-add, .tile-group .pay-undo:not(:disabled)')].map((b) => { const r = b.getBoundingClientRect(); const a = getComputedStyle(b, '::after'); return b.classList.contains('pay-add') ? r.height : r.height - 2 * parseFloat(a.top); });
-    return { text: name.textContent, whole: name.scrollWidth <= name.clientWidth, minTarget: Math.min(...buttons), sold: [...document.querySelectorAll('.tile-group .pay.is-sold')].map((p) => `${p.closest('.variant').dataset.variant}/${p.dataset.payment}`).join() };
+    return { text: name.textContent, whole: name.scrollWidth <= name.clientWidth, minTarget: Math.min(...buttons), sold: [...document.querySelectorAll('.tile-group .pay.is-sold')].map((p) => p.dataset.payment).join() };
   });
-  check('360px compact: a 16-character group name is not cut, every sell and undo target at least 44px, only the sold cell is marked', view.text === 'Fanservice Booth' && view.whole && view.minTarget >= 44 && view.sold === 'Fanservice Booth Pat/QRIS', view);
-  // Each compact row shows its price under the name, in full ink, inside the 44px row (no taller), nothing sideways.
-  const rows = await page.evaluate(() => [...document.querySelectorAll('.tile-group .variant')].map((v) => {
-    const price = v.querySelector('.product-price');
-    const r = v.getBoundingClientRect();
-    const p = price.getBoundingClientRect();
-    return { price: price.offsetParent ? price.textContent : null, opacity: getComputedStyle(price).opacity, height: Math.round(r.height), inside: p.top >= r.top - 0.5 && p.bottom <= r.bottom + 0.5, wide: document.documentElement.scrollWidth > innerWidth };
-  }));
-  check('360px compact: every variant row shows its price, full ink, inside a 44px row, no sideways scroll', rows.length === 3 && rows.every((r) => r.price === 'Rp\u00a025.000' && r.opacity === '1' && r.height <= 44 && r.inside && !r.wide), rows);
+  check('360px compact: a 16-character group name is not cut, every sell and undo target at least 44px, only the sold half is marked', view.text === 'Fanservice Booth' && view.whole && view.minTarget >= 44 && view.sold === 'QRIS', view);
   await page.close();
 }
 
