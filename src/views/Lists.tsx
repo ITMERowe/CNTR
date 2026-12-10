@@ -1,3 +1,4 @@
+import { GENERAL } from '../categories';
 import { eventSummary, formatDay, lastSaleAt } from '../events';
 import { fmt } from '../formatters';
 import { groupKey, groupTiles, variantLabel } from '../groups';
@@ -97,6 +98,20 @@ function ProductRow({ product, active, index, variant, stocked, onEdit, onToggle
   );
 }
 
+/** Stock categories gather their products under the category (where its first product is); other products stay on their own. */
+function byCategory(products: Product[], stocked: (product: Product) => boolean) {
+  const parts = new Map<string, { category?: string; items: Product[] }>();
+  for (const product of products) {
+    const category = stocked(product) ? product.type || GENERAL : undefined;
+    // A flat group keeps its variants together; any other flat product is its own part.
+    const key = category === undefined ? `flat:${groupKey(product) || product.name}` : `category:${category.toLowerCase()}`;
+    const part = parts.get(key);
+    if (part) part.items.push(product);
+    else parts.set(key, { category, items: [product] });
+  }
+  return [...parts.values()];
+}
+
 export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, stocked }: ProductListProps) {
   if (!products.length) {
     // Same dashed slot as Sell's empty grid: the empty space itself is the add.
@@ -123,8 +138,9 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
           )}
           {section.note && <p class="product-section-note">{section.note}</p>}
           <div class="list list-card">
-            {/* A group's variants sit together under its name. */}
-            {groupTiles(section.items).map((tile) => {
+            {byCategory(section.items, stocked).map(({ category, items }) => {
+              {/* A group's variants sit together under its name. */}
+              const tiles = groupTiles(items).map((tile) => {
               const grouped = Boolean(tile[0].group);
               const rows = tile.map((product) => (
                 <ProductRow key={product.name} product={product} active={section.key === 'counter'} index={section.items.indexOf(product)} variant={grouped} stocked={stocked(product)} onEdit={onEdit} onToggle={onToggle} />
@@ -138,7 +154,7 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
                   <summary class="product-group-title">
                     <span class="product-group-main">
                       <span class="product-group-name">
-                        <strong>{[tile[0].type, tile[0].group].filter(Boolean).join(' ')}</strong>
+                        <strong>{category === undefined ? [tile[0].type, tile[0].group].filter(Boolean).join(' ') : tile[0].group}</strong>
                         <span class="product-group-count">{tile.length}</span>
                       </span>
                       {paid && (
@@ -150,6 +166,22 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
                     <Icon name="chevron-down" />
                   </summary>
                   {rows}
+                </details>
+              );
+            });
+              if (category === undefined) return tiles;
+              return (
+                <details class="product-category" key={`category:${category.toLowerCase()}`} open>
+                  <summary class="product-group-title">
+                    <span class="product-group-main">
+                      <span class="product-group-name">
+                        <strong>{category}</strong>
+                        <span class="product-group-count">{items.length}</span>
+                      </span>
+                    </span>
+                    <Icon name="chevron-down" />
+                  </summary>
+                  {tiles}
                 </details>
               );
             })}
