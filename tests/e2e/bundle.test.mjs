@@ -52,9 +52,9 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const clear = await page.evaluate(() => { document.querySelector('.content').scrollTo(0, 0); return [document.querySelector('.tile').getBoundingClientRect().top, document.querySelector('#bundleBar').getBoundingClientRect().bottom]; });
   check(`${at} the first tile starts below the bar`, clear[0] >= clear[1] - 1, clear);
   if (process.env.CNTR_SHOTS) await page.screenshot({ path: `${process.env.CNTR_SHOTS}/bundle-${width}.png` });
-  await page.locator('.bundle-pay .btn').first().dblclick();
-  // The second tap of a double tap lands on the grid: no restock sheet, no undo, no sale.
-  await half(A).click();
+  // A real double tap on Pay: the second tap lands where the bar was, which is now the grid or the chips: no restock sheet, no switch, no sale.
+  const pay = await page.locator('.bundle-pay .btn').first().boundingBox();
+  await page.mouse.dblclick(pay.x + pay.width / 2, pay.y + pay.height / 2);
   check(`${at} taps right after paying are ignored`, !(await page.locator('#restockOverlay').evaluate((n) => n.classList.contains('open'))));
   await sleep(500);
   const sales = await stored('cntrSales');
