@@ -1,8 +1,8 @@
 // Categories: the list in Products and the Category screen (counting, pricing, bundle, rename, delete), on data from Stock mode.
-import { URL, checks, launch, sleep } from './lib.mjs';
+import { URL, checks, launch, sleep, unfold } from './lib.mjs';
 
 const { check, done } = checks();
-const browser = await launch();
+const browser = await launch({ folds: true });
 const errors = [];
 const product = (id, name, type, price, stock) => ({ id, name, ...(type && { type }), price, cost: 7000, color: '#ff4d4d', ...(stock !== undefined && { stock }) });
 const SIMPLE = [product('s', 'Sticker', undefined, 5000)];
@@ -34,7 +34,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const stored = (key) => page.evaluate((k) => JSON.parse(localStorage[k] || '[]'), key);
   const category = async (name) => (await stored('cntrCategories')).find((item) => item.name === name);
   const typed = async (type) => (await stored('cntrProductHistory')).filter((item) => item.type === type);
-  const tab = async (name) => { await page.click(`.tabbar .tab[data-tab="${name}"]`); await sleep(300); };
+  const tab = async (name) => { await page.click(`.tabbar .tab[data-tab="${name}"]`); await sleep(300); if (name === 'productHistoryScreen') await unfold(page); };
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   const screen = () => page.evaluate(() => document.querySelector('.screen.active')?.id);
   const open = async (name) => { await page.locator(`#productHistoryList .product-section[data-category="${name}"] .category-edit`).click(); await sleep(300); };
@@ -43,6 +43,9 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const confirmOpen = () => page.evaluate(() => document.querySelector('#confirmModalOverlay').classList.contains('open'));
   const shot = async (name) => process.env.CNTR_SHOTS && page.screenshot({ path: `${process.env.CNTR_SHOTS}/category-${name}-${width}.png` });
 
+  await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
+  await sleep(300);
+  check(`${at} categories start folded`, (await page.locator('.category-fold').count()) > 0 && (await page.locator('.category-fold[open]').count()) === 0);
   await tab('productHistoryScreen');
   const rows = await page.locator('#productHistoryList .category-name').allTextContents();
   check(`${at} Products lists General and Poster`, rows.includes('General') && rows.includes('Poster'), rows);
@@ -56,6 +59,14 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await sleep(300);
   check(`${at} + opens the Category screen`, (await screen()) === 'categoryEditScreen');
   await page.fill('#categoryName', 'Keychain');
+  const accent = () => page.evaluate(() => document.querySelector('#categoryEditScreen').style.getPropertyValue('--accent'));
+  await page.click('#colorField');
+  await page.fill('#editColorHexInput', '#b85dff');
+  check(`${at} the screen takes the picked colour`, (await accent()).toLowerCase() === '#b85dff', await accent());
+  await page.fill('#editColorHexInput', '#fd6e6e');
+  check(`${at} the default colour leaves the app accent`, (await accent()) === '');
+  await page.keyboard.press('Escape');
+  check(`${at} chip rows can't scroll their pills out of view`, await page.evaluate(() => getComputedStyle(document.querySelector('#categoryCounting')).overflowY === 'visible'));
   await chip('categoryCounting', 'stock');
   await chip('categoryPricing', 'category');
   await page.fill('#categoryPrice', '15000');

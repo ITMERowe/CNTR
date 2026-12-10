@@ -38,7 +38,7 @@ interface Props {
   onRestock: (product: Product) => void;
   /** Sold out: a Stock category's product at 0 (Simple categories never are). */
   isOut: (product: Product) => boolean;
-  /** Set while a bundle is being picked: both halves pick the product (counts by name) instead of selling it. */
+  /** Set while a bundle is being picked: each product is one pick tile (counts by name) instead of selling. */
   picking?: Picking;
 }
 
@@ -59,7 +59,35 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
     );
   }
 
-  const row = (product: Product) => <TilePay product={product} counts={counts} pulse={pulse} onAdd={onAdd} onUndo={onUndo} onRestock={onRestock} out={isOut(product)} picking={picking} />;
+  // While picking, a product is one small tile: the whole of it picks, and minus shows once it has a pick.
+  const pickTile = (product: Product, name: string, members: Product[] | undefined, index: number) => {
+    const names = (members ?? [product]).map((item) => item.name);
+    const count = names.reduce((sum, item) => sum + (picking!.counts.get(item) ?? 0), 0);
+    const out = (members ?? [product]).every((item) => isOut(item) || item.price === 0);
+    const soldOutAll = (members ?? [product]).every(isOut);
+    const stocked = (members ?? [product]).filter((item) => item.stock !== undefined);
+    const sub = soldOutAll ? t('stock.soldOut') : stocked.length ? t('stock.left', { count: stocked.reduce((sum, item) => sum + item.stock!, 0) }) : members ? tn('count.variant', members.length) : product.price ? fmt(product.price) : FREE_PAYMENT;
+    const payment = payMethods(product)[0];
+    return (
+      <article class={`${needsDarkText(product.color) ? 'tile on-light' : 'tile'} tile-pick${out ? ' is-out' : ''}`} key={`pick:${members ? groupKey(product) : product.name}`} data-product={product.name} data-group={members && product.group} style={{ '--tile': product.color, '--i': index }}>
+        <div class="tile-pay tile-pay-single">
+          <div class="pay" data-payment={payment}>
+            <button class="pay-add" type="button" data-payment={payment} data-action="plus" disabled={out} aria-label={t('bundle.pickLabel', { name, count })} onClick={() => (members ? onChoose(members, payment, 'add') : picking!.onPick(product))}>
+              <span class={nameClass(name)}>{name}</span>
+              <span class="pick-sub">{sub}</span>
+              {!out && <Icon name="plus" />}
+            </button>
+            {count > 0 && <span class="pick-badge" aria-hidden="true">{count}</span>}
+            <button class="pay-undo" type="button" data-payment={payment} data-action="minus" disabled={count === 0} aria-label={t('bundle.drop', { name })} onClick={() => (members ? onChoose(members, payment, 'undo') : picking!.onUnpick(product))}>
+              <Icon name="minus" />
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  const row = (product: Product) => <TilePay product={product} counts={counts} pulse={pulse} onAdd={onAdd} onUndo={onUndo} onRestock={onRestock} out={isOut(product)} />;
   const head = (product: Product) => (
     <div class="tile-head">
       <div class="tile-meta">
@@ -76,6 +104,7 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
     <>
       {groupTiles(products).map((tile, index) => {
         const [first] = tile;
+        if (picking) return pickTile(first, first.group || shortName(first), first.group ? tile : undefined, index);
         const className = needsDarkText(first.color) ? 'tile on-light' : 'tile';
         const style = { '--tile': first.color, '--i': index };
         if (!first.group) {
@@ -105,7 +134,7 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
                 <Icon name="pencil" />
               </button>
             </div>
-            <TilePay product={{ ...first, name: first.group }} members={tile} methods={methods} counts={counts} pulse={pulse} onAdd={(_, payment) => onChoose(tile, payment, 'add')} onUndo={(_, payment) => onChoose(tile, payment, 'undo')} onRestock={() => onChoose(tile, methods[0], 'add')} out={out} picking={picking} />
+            <TilePay product={{ ...first, name: first.group }} members={tile} methods={methods} counts={counts} pulse={pulse} onAdd={(_, payment) => onChoose(tile, payment, 'add')} onUndo={(_, payment) => onChoose(tile, payment, 'undo')} onRestock={() => onChoose(tile, methods[0], 'add')} out={out} />
           </article>
         );
       })}
@@ -125,16 +154,14 @@ function Price({ product, out }: { product: Product; out: boolean }) {
 const payMethods = (product: Product) => (product.price === 0 ? [FREE_PAYMENT] : productPayments(product));
 
 /** A product's payment buttons: one per method (or one Free counter), each with its count and undo. */
-function TilePay({ product, members, methods, counts, pulse, onAdd, onUndo, onRestock, out, picking }: { members?: Product[]; methods?: string[]; product: Product; counts: Props['counts']; pulse: TapPulse | null; onAdd: Props['onAdd']; onUndo: Props['onUndo']; onRestock: Props['onRestock']; out: boolean; picking?: Picking }) {
-  // While picking there is one button per product: the method is chosen in the bar.
-  const all = methods ?? payMethods(product);
-  const payments = picking ? all.slice(0, 1) : all;
+function TilePay({ product, members, methods, counts, pulse, onAdd, onUndo, onRestock, out }: { members?: Product[]; methods?: string[]; product: Product; counts: Props['counts']; pulse: TapPulse | null; onAdd: Props['onAdd']; onUndo: Props['onUndo']; onRestock: Props['onRestock']; out: boolean }) {
+  const payments = methods ?? payMethods(product);
   // A group's half counts all its variants.
   const names = members ? members.map((member) => member.name) : [product.name];
   return (
     <div class={payments.length === 1 ? 'tile-pay tile-pay-single' : 'tile-pay'}>
       {payments.map((payment) => {
-        const count = names.reduce((sum, name) => sum + ((picking ? picking.counts.get(name) : counts.get(`${payment}\u0000${name}`)) ?? 0), 0);
+        const count = names.reduce((sum, name) => sum + (counts.get(`${payment}\u0000${name}`) ?? 0), 0);
         const pulsed = pulse && names.includes(pulse.product) && pulse.payment === payment ? pulse : null;
         return (
           <div class={`pay${count ? ' is-sold' : ''}${out ? ' is-out' : ''}`} data-payment={payment} key={payment}>
@@ -143,14 +170,13 @@ function TilePay({ product, members, methods, counts, pulse, onAdd, onUndo, onRe
               type="button"
               data-payment={payment}
               data-action="plus"
-              aria-label={members && !picking && !out ? t('sell.chooseLabel', { name: product.name, payment }) : picking ? t('bundle.pickLabel', { name: product.name, count }) : out ? t('stock.restockTitle', { name: product.name }) : t('sell.addLabel', { payment, name: product.name, count })}
-              disabled={Boolean(picking) && !members && (out || product.price === 0)}
-              onClick={() => (picking ? (members ? onAdd(product, payment) : picking.onPick(product)) : out ? onRestock(product) : onAdd(product, payment))}
+              aria-label={members && !out ? t('sell.chooseLabel', { name: product.name, payment }) : out ? t('stock.restockTitle', { name: product.name }) : t('sell.addLabel', { payment, name: product.name, count })}
+              onClick={() => (out ? onRestock(product) : onAdd(product, payment))}
             >
               <span class="pay-label">
                 {/* A half with sales keeps its method, so its undo stays readable. */}
-                <Icon name={out && !count && !picking ? 'plus' : (PAYMENT_ICONS[payment] ?? 'banknote')} />
-                <span class="pay-name">{out && !count && !picking ? t('stock.add') : payment}</span>
+                <Icon name={out && !count ? 'plus' : (PAYMENT_ICONS[payment] ?? 'banknote')} />
+                <span class="pay-name">{out && !count ? t('stock.add') : payment}</span>
               </span>
               <span class="pay-count" aria-hidden="true">
                 {/* Re-keying on each change restarts the roll animation. */}
@@ -169,7 +195,7 @@ function TilePay({ product, members, methods, counts, pulse, onAdd, onUndo, onRe
               data-action="minus"
               aria-label={t('sell.undoLabel', { payment, name: product.name })}
               disabled={count === 0}
-              onClick={() => (picking && !members ? picking.onUnpick(product) : onUndo(product, payment))}
+              onClick={() => onUndo(product, payment)}
             >
               <Icon name="minus" />
             </button>

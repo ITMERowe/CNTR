@@ -2,7 +2,7 @@
 import { isBundle } from '../bundle';
 import { ACCENT, GENERAL, inCategory, intoCategory, intoDefault, moveBlocked, repairCategories, useDefaultName, withCategory } from '../categories';
 import { feedback } from '../feedback';
-import { CURRENCY_SYMBOLS, fmt, formatInputNumber, parseCurrencyInput } from '../formatters';
+import { chipInk, CURRENCY_SYMBOLS, fmt, formatInputNumber, parseCurrencyInput } from '../formatters';
 import { t, tn } from '../i18n';
 import { renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
 import { updateBlocked } from '../migrate';
@@ -44,6 +44,16 @@ const pickedColor = () => {
   return color === ACCENT ? undefined : color;
 };
 
+/** The screen's chips and Save take the category's colour; without one they keep the app's accent. */
+function paint() {
+  const color = pickedColor();
+  const screen = el.categoryName.closest<HTMLElement>('.screen')!.style;
+  if (!color) return ['--accent', '--on-accent'].forEach((name) => screen.removeProperty(name));
+  const ink = chipInk(color);
+  screen.setProperty('--accent', color);
+  screen.setProperty('--on-accent', ink === 'var(--on-accent)' ? '#2b0d0d' : ink); // its own name here would loop
+}
+
 /** The picker's preview shows the category's name instead of a product. */
 function previewName() {
   el.editPreviewName.textContent = el.categoryName.value.trim() || t('category.category');
@@ -77,6 +87,7 @@ export function openCategoryEditor(name: string | null) {
   showFields();
   openedForm = form();
   openScreen('categoryEditScreen');
+  paint();
 }
 
 function closeCategoryEditor() {
@@ -235,6 +246,7 @@ export function initCategoryEditor(changed: () => void) {
     openCategoryEditor(null);
   });
   el.categoryName.addEventListener('input', previewName);
+  el.colorField.addEventListener('colorchange', () => activeScreenId() === 'categoryEditScreen' && paint());
   for (const group of [el.categoryCounting, el.categoryPricing]) {
     group.addEventListener('click', (event) => {
       const value = (event.target as HTMLElement).closest<HTMLElement>('.type-chip')?.dataset.value;

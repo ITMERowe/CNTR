@@ -58,6 +58,7 @@ function applyCurrentColor() {
   // The colour field doubles as a live preview of the product tile.
   el.colorField.style.setProperty('--tile', hex);
   el.colorField.classList.toggle('on-light', needsDarkText(hex));
+  el.colorField.dispatchEvent(new CustomEvent('colorchange'));
   el.hueValue.textContent = `${Math.round(currentHSV.h)}°`;
   el.pickerSurface.style.setProperty('--picker-hue', `hsl(${currentHSV.h},100%,50%)`);
   el.hueThumb.style.left = `${(currentHSV.h / 360) * 100}%`;

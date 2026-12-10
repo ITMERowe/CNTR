@@ -152,20 +152,34 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
         const items = counter.filter((product) => inCategory(product, category.name));
         const onSell = items.filter((product) => activeNames.has(product.name)).length;
         const off = products.filter((product) => inCategory(product, category.name)).length - onSell;
+        const head = (
+          <>
+            <span class="category-dot" style={{ background: category.color ?? 'var(--accent)' }} aria-hidden="true" />
+            <h2 class="category-name">{category.name}</h2>
+            <span class="category-meta">
+              {t(category.counting === 'stock' ? 'category.stock' : 'category.simple')} · {t('products.onSellCount', { n: onSell })}
+              {off > 0 && ` · ${off} ${t('products.hidden').toLowerCase()}`}
+            </span>
+          </>
+        );
         return (
           <section class="product-section" data-section="counter" data-category={category.name} key={`category:${category.name}`}>
-            <div class="category-head">
-              <span class="category-dot" style={{ background: category.color ?? 'var(--accent)' }} aria-hidden="true" />
-              <h2 class="category-name">{category.name}</h2>
-              <span class="category-meta">
-                {t(category.counting === 'stock' ? 'category.stock' : 'category.simple')} · {t('products.onSellCount', { n: onSell })}
-                {off > 0 && ` · ${off} ${t('products.hidden').toLowerCase()}`}
-              </span>
-              <button class="icon-btn category-edit" type="button" aria-label={t('edit.named', { name: category.name })} onClick={() => onEditCategory(category.name)}>
-                <Icon name="pencil" />
-              </button>
-            </div>
-            {items.length > 0 && <div class="list list-card">{rows(items, false)}</div>}
+            {items.length > 0 ? (
+              // Folded to start, like the groups: re-renders keep what the seller opened.
+              <details class="category-fold">
+                <summary class="category-head">
+                  {head}
+                  <Icon name="chevron-down" />
+                </summary>
+                <div class="list list-card">{rows(items, false)}</div>
+              </details>
+            ) : (
+              <div class="category-head">{head}</div>
+            )}
+            {/* Beside the summary, not in it, so editing never folds. */}
+            <button class="icon-btn category-edit" type="button" aria-label={t('edit.named', { name: category.name })} onClick={() => onEditCategory(category.name)}>
+              <Icon name="pencil" />
+            </button>
           </section>
         );
       })}

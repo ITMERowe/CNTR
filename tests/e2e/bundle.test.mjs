@@ -36,8 +36,8 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const heights = () => page.evaluate(() => [...document.querySelectorAll('.tile')].map((t) => Math.round(t.getBoundingClientRect().height)).join());
   const picked = () => page.evaluate(() => Number(document.querySelector('#bundleBar [role="status"]')?.textContent.split(' ')[0] ?? 0));
   const on = async () => { await page.click('#bundleSwitchRow'); await sleep(300); };
-  const before = await heights();
   await on();
+  const before = await heights();
   await half(A).click();
   await half(A).click();
   await half(A).click();
@@ -45,10 +45,13 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await page.locator(`.tile[data-product="${A}"] .pay-undo`).click();
   check(`${at} minus takes one pick back`, (await picked()) === 1);
   await half(A).click();
+  const cols = await page.evaluate(() => new Set([...document.querySelectorAll('.tile-pick')].map((n) => Math.round(n.getBoundingClientRect().left))).size);
+  check(`${at} picking shows small tiles side by side, no pencil`, cols >= 2 && (await page.locator('.tile .tile-edit').count()) === 0, cols);
   check(`${at} tiles keep their size while picking`, (await heights()) === before, [before, await heights()]);
   await half(B).click();
   await sleep(300);
   check(`${at} bar fits`, (await overflow()) === 0 && (await page.locator('.bundle-pay .btn').count()) === 2);
+  check(`${at} the sheet covers the tab bar`, await page.evaluate(() => Math.abs(document.querySelector('#bundleBar').getBoundingClientRect().bottom - innerHeight) <= 1));
   check(`${at} the bar pushes nothing down`, (await page.evaluate(() => getComputedStyle(document.querySelector('.content')).paddingTop)) === '0px');
   if (process.env.CNTR_SHOTS) await page.screenshot({ path: `${process.env.CNTR_SHOTS}/bundle-${width}.png` });
   // A real double tap on Pay: the second tap lands where the bar was, which is now the grid or the chips: no restock sheet, no switch, no sale.
@@ -74,7 +77,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const order = () => page.evaluate(() => [...document.querySelectorAll('.tile')].map((n) => n.dataset.product).join());
   const first = await order();
   await page.evaluate(() => document.querySelector('.content').scrollTo(0, 0));
-  const from = await page.locator(`.tile[data-product="${A}"] h2`).boundingBox();
+  const from = await page.locator(`.tile[data-product="${A}"] .product-name`).boundingBox();
   const to = await page.locator(`.tile[data-product="${B}"]`).boundingBox();
   await page.mouse.move(from.x + 5, from.y + 5);
   await page.mouse.down();
@@ -89,9 +92,10 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
 
   await on();
   await half(B).click();
-  await tab('settingsScreen');
-  await tab('salesScreen');
-  check(`${at} leaving Sell drops the picks`, !(await page.isChecked('#bundleToggle')) && (await picked()) === 0);
+  check(`${at} the tabs are under the sheet`, await page.evaluate(() => { const r = document.querySelector('.tabbar').getBoundingClientRect(); return innerWidth >= 720 || Boolean(document.elementFromPoint(innerWidth / 2, r.top + r.height / 2)?.closest('#bundleBar')); }));
+  await page.click('#bundleBar .bundle-bar-head .btn');
+  check(`${at} Cancel drops the picks`, !(await page.isChecked('#bundleToggle')) && (await picked()) === 0);
+  await sleep(500);
   await on();
   await half(B).click();
   await page.click('#typeChips .type-chip:nth-child(2)');

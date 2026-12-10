@@ -81,7 +81,7 @@ import { closeColorPicker } from './ui/colorPicker';
 import { hydrateIcons } from './ui/icons';
 import { editProductByName, guardProductEditor, initProductEditor, openProductEditor } from './ui/productEditor';
 import { allCategories, guardCategoryEditor, initCategoryEditor, openCategoryEditor } from './ui/categoryEditor';
-import { groupKey, groupTiles } from './groups';
+import { groupKey, groupTiles, variantLabel } from './groups';
 import { soldOut, stockView, tilePlace } from './stock';
 import { initTileDrag } from './ui/tileDrag';
 import { initMasonry } from './ui/masonry';
@@ -147,7 +147,7 @@ function activeBundle() {
 /** Stock behaviour (sold out, restock) only for products of Stock categories. */
 const isOut = (product: Product) => isStock(state.categories, product) && soldOut(product);
 
-/** When the pick bar last closed: it covers the category chips, so a double tap on Pay must not land its second tap on one. */
+/** When the pick bar last closed: it covers the category chips and tab bar, so a double tap on Pay must not land its second tap on either. */
 let pickBarClosedAt = 0;
 
 /** Shows the switch and the pick bar; drops picks once their type is no longer on screen. */
@@ -187,21 +187,33 @@ function renderBundle() {
     return node;
   };
   const { picks } = picking;
-  const progress = document.createElement('strong');
+  const text = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, textContent: string) => Object.assign(document.createElement(tag), { className, textContent });
+  const progress = text('span', 'bundle-count', t('bundle.progress', { count: picks.length, size: bundle.size }));
   progress.setAttribute('role', 'status');
-  progress.textContent = t('bundle.progress', { count: picks.length, size: bundle.size });
+  // One segment per item; a big bundle gets a single filling bar.
+  const bar = row('bundle-progress', ...Array.from({ length: bundle.size > 8 ? 1 : bundle.size }, (_, i) => text('i', bundle.size <= 8 && i < picks.length ? 'is-on' : '', '')));
+  if (bundle.size > 8) bar.style.setProperty('--filled', `${(100 * picks.length) / bundle.size}%`);
+  // One row per product, so repeats don't crowd the sheet.
+  const list = row('bundle-picks', ...[...new Set(picks)].map((product) => {
+    const count = picks.filter((item) => item === product).length;
+    const thumb = text('span', 'bundle-thumb', '');
+    thumb.style.background = product.color;
+    if (product.image) thumb.append(Object.assign(document.createElement('img'), { src: product.image, alt: '' }));
+    const name = text('span', 'bundle-pick-name', product.group || product.name);
+    if (product.group) name.append(text('small', '', variantLabel(product)));
+    const remove = button('bundle-pick-x', '×', () => dropPick(picks.lastIndexOf(product)), t('bundle.drop', { name: product.name }));
+    return row('bundle-pick', thumb, name, ...(count > 1 ? [text('span', 'bundle-times', `×${count}`)] : []), remove);
+  }));
+  const full = picks.length === bundle.size;
   el.bundleBar.replaceChildren(
-    row('bundle-bar-head', progress, button('btn btn-secondary', t('cancel'), () => setPicking(false))),
-    // One chip per product, so repeats don't crowd the bar; the mark never gets cut with a long name.
-    row('bundle-picks', ...[...new Set(picks)].map((product) => {
-      const count = picks.filter((item) => item === product).length;
-      const chip = button('bundle-pick', '', () => dropPick(picks.lastIndexOf(product)), t('bundle.drop', { name: product.name }));
-      const part = (className: string, text: string) => Object.assign(document.createElement('span'), { className, textContent: text });
-      chip.append(part('bundle-pick-name', product.name), part('bundle-pick-x', count > 1 ? `(${count}) ×` : '×'));
-      return chip;
-    })),
-    ...(picks.length === bundle.size ? [row('bundle-pay', ...sharedPayments(picks).map((payment) => button('btn btn-primary', payment, () => payBundle(payment))))] : []),
+    row('bundle-bar-head', row('bundle-title', text('strong', '', t('bundle.of', { size: bundle.size })), progress), button('btn btn-secondary', t('cancel'), () => setPicking(false))),
+    bar,
+    ...(picks.length ? [list] : []),
+    row('bundle-total', text('span', '', full ? t('bundle.total') : t('bundle.more', { n: bundle.size - picks.length })), text('strong', '', fmt(bundle.price))),
+    ...(full ? [row('bundle-pay', ...sharedPayments(picks).map((payment) => button('btn btn-primary', payment, () => payBundle(payment))))] : []),
   );
+  // The grid gets that much scroll room, so its last tiles can come above the sheet.
+  el.bundleBar.parentElement!.style.setProperty('--bar-h', `${el.bundleBar.offsetHeight}px`);
 }
 
 function setPicking(on: boolean) {
@@ -910,7 +922,10 @@ function goTo(screenId: string) {
 
 function wireNavigation() {
   document.querySelectorAll<HTMLButtonElement>('.tabbar .tab').forEach((button) => {
-    onClick(button, () => leaveEditing(() => guardProductEditor(() => guardCategoryEditor(() => goTo(button.dataset.tab ?? 'salesScreen')))));
+    onClick(button, () => {
+      if (Date.now() - pickBarClosedAt < 400) return;
+      leaveEditing(() => guardProductEditor(() => guardCategoryEditor(() => goTo(button.dataset.tab ?? 'salesScreen'))));
+    });
   });
 
   onClick(el.openAboutMenuBtn, () => goTo('aboutScreen'));

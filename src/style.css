@@ -2388,6 +2388,72 @@ p {
   font-size: var(--fs-xs);
 }
 
+/* The pencil sits over the head's right end, outside the summary. */
+.product-section[data-category] {
+  position: relative;
+}
+
+.category-head {
+  padding-right: 48px;
+  list-style: none;
+}
+
+summary.category-head {
+  cursor: pointer;
+}
+
+.category-head::-webkit-details-marker {
+  display: none;
+}
+
+.category-head .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
+  transform: rotate(-90deg);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.category-fold[open] > .category-head .icon {
+  transform: none;
+}
+
+.category-edit {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+/* Category screen: short enough that Save shows without scrolling on a phone. */
+@media (max-width: 899px) {
+  #categoryEditScreen .form {
+    gap: var(--s3);
+  }
+}
+
+#categoryEditScreen .field-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+#categoryEditScreen .color-swatch {
+  min-height: 56px;
+  align-items: center;
+  padding-block: var(--s2);
+}
+
+#categoryEditScreen .swatch-name {
+  font-size: var(--fs-md);
+}
+
+#categoryEditScreen .swatch-price:empty {
+  display: none;
+}
+
 #addOverlay .btn + .btn {
   margin-top: var(--s2);
 }
@@ -3548,6 +3614,7 @@ body.is-editing-event .content {
 .type-chips-wrap {
   flex-wrap: wrap;
   padding: 0;
+  overflow: visible; /* else each chip's larger hit area lets the row scroll 4px and cuts the pills */
 }
 
 .type-chip {
@@ -3793,13 +3860,14 @@ button.list-row {
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
-  z-index: 5;
+  bottom: 0;
+  z-index: 6;
   display: grid;
-  gap: var(--s2);
-  padding: calc(var(--s3) + env(safe-area-inset-top)) var(--s3) var(--s3);
+  gap: var(--s3);
+  padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
   background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
 }
 
 .bundle-bar[hidden],
@@ -3811,6 +3879,7 @@ button.list-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--s3);
 }
 
 .bundle-bar-head .btn {
@@ -3818,34 +3887,108 @@ button.list-row {
   border: 1px solid var(--line-strong);
 }
 
-.bundle-picks {
+.bundle-title {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  max-height: 120px; /* a third row peeks, so more picks are seen to scroll */
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bundle-count {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.bundle-progress {
+  display: flex;
+  gap: var(--s1);
+  height: 6px;
+}
+
+.bundle-progress i {
+  flex: 1;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+}
+
+.bundle-progress i.is-on {
+  background: var(--accent);
+}
+
+/* Big bundles: one bar, filled by --filled. */
+.bundle-progress i:only-child:not(.is-on) {
+  background: linear-gradient(90deg, var(--accent) var(--filled, 0%), var(--line-strong) 0);
+}
+
+.bundle-picks {
+  max-height: min(208px, 26dvh); /* four rows; more scroll */
   overflow-y: auto;
+  background: var(--surface-1);
+  border-radius: var(--r-md);
 }
 
 .bundle-pick {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--s2);
-  max-width: 100%;
-  min-height: 44px;
-  padding: 0 var(--s3);
-  border-radius: var(--r-pill);
-  background: var(--ink-soft, var(--bg));
+  gap: var(--s3);
+  min-height: 52px;
+  padding: 0 var(--s1) 0 var(--s3);
+}
+
+.bundle-pick + .bundle-pick {
+  border-top: 1px solid var(--line);
+}
+
+.bundle-thumb {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.bundle-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .bundle-pick-name {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: flex;
+  flex-direction: column;
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+
+.bundle-pick-name small {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.bundle-times {
+  flex: none;
+  font-weight: var(--fw-bold);
 }
 
 .bundle-pick-x {
   flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--text-3);
+  font-size: var(--fs-lg);
+}
+
+.bundle-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: var(--text-3);
+}
+
+.bundle-total strong {
+  font-size: var(--fs-lg);
+  color: var(--text);
 }
 
 .bundle-pay {
@@ -3858,14 +4001,92 @@ button.list-row {
   white-space: nowrap;
 }
 
-body.is-picking .pay-add:disabled {
+/* While picking: two columns of small tiles, and room to scroll the last ones above the sheet. */
+body.is-picking .content {
+  padding-bottom: calc(var(--bar-h, 0px) + var(--s4));
+}
+
+@media (max-width: 1039px) {
+  body.is-picking .sales-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tile.tile-pick {
+  padding: 0;
+}
+
+.tile-pick.is-out {
   opacity: 0.45;
 }
 
-/* While picking, a tile has one button, with no method name (the payment is chosen in the bar). The label keeps its space, so nothing moves. */
-body.is-picking .tile-group-pays,
-body.is-picking .tile-pay .pay-label {
-  visibility: hidden;
+.tile-pick .pay {
+  position: relative;
+}
+
+.tile.tile-pick .pay-add {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s1);
+  width: 100%;
+  min-height: 92px;
+  padding: var(--s3);
+  text-align: left;
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--r-lg);
+}
+
+.tile-pick .pay-add .product-name {
+  max-width: calc(100% - 32px); /* room for the badge */
+}
+
+.pick-sub {
+  min-height: 24px;
+  font-size: var(--fs-sm);
+  padding-right: 48px; /* the minus */
+}
+
+/* A picked tile's corner is the minus's; the badge says it was picked. */
+.tile-pick .pay-add:has(+ .pick-badge) > .icon {
+  display: none;
+}
+
+.tile-pick .pay-add > .icon {
+  position: absolute;
+  right: var(--s3);
+  bottom: var(--s3);
+  width: 20px;
+  height: 20px;
+}
+
+.pick-badge {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  min-width: 26px;
+  line-height: 26px;
+  text-align: center;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--tile);
+  font-weight: var(--fw-bold);
+  pointer-events: none;
+}
+
+.tile.tile-pick .pay-undo {
+  position: absolute;
+  right: var(--s1);
+  bottom: var(--s1);
+  top: auto;
+  width: 44px;
+  height: 44px;
+}
+
+.tile.tile-pick .pay-undo:disabled {
+  display: none;
 }
 
 @media (min-width: 720px) {
@@ -3874,35 +4095,23 @@ body.is-picking .tile-pay .pay-label {
   }
 }
 
-/* Phone landscape: the pick bar is one row, and the revenue is never the part that shrinks. */
+/* Phone landscape: little height, so no progress bar and a shorter list; pay stays in view. */
 @media (max-height: 500px) {
   .bundle-bar {
-    display: flex;
-    align-items: center;
-    padding-block: calc(var(--s2) + env(safe-area-inset-top)) var(--s2);
+    gap: var(--s1);
+    padding-block: var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));
   }
 
-  .bundle-bar-head {
-    flex: none;
-    gap: var(--s2);
+  .bundle-progress,
+  .bundle-total {
+    display: none;
   }
 
   .bundle-picks {
-    flex: 1;
-    min-width: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    max-height: 52px;
   }
 
-  .bundle-pick {
-    flex: none;
-    max-width: 180px;
-  }
-
-  .bundle-pay {
-    flex: none;
-  }
-
+  /* The revenue is never the part that shrinks. */
   .hero .hero-figure {
     flex: none;
   }
