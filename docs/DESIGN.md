@@ -183,7 +183,7 @@ Sell's variant sheet (owner, 2026-12-10): cards on `--surface-1` (press 0.97) wi
 
 ## Bundle
 
-Set on the Category screen (Stock categories only). Switch row under the type chips (`--surface-2`, `--r-md`). While picking, `.bundle-bar` sits at the top of the screen over the header (`--surface-2`, 44px targets); the grid moves down only by what hangs below the header; tiles keep their size, keep their undo (it takes one pick back out), and fade sold-out or free halves to 45%. Each product has one full-width button with its pick count and no method name. Picks are one chip per product with a count; in phone landscape the bar is one row.
+Set on the Category screen (Stock categories only). Switch row under the type chips (`--surface-2`, `--r-md`). While picking, `.bundle-bar` sits at the top of the screen over the header (`--surface-2`, 44px targets); it is an overlay and moves nothing underneath; tiles keep their size, keep their undo (it takes one pick back out), and fade sold-out or free halves to 45%. Each product has one full-width button with its pick count and no method name. Picks are one chip per product with a count; in phone landscape the bar is one row.
 
 ## Exceptions
 

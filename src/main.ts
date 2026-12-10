@@ -202,9 +202,6 @@ function renderBundle() {
     })),
     ...(picks.length === bundle.size ? [row('bundle-pay', ...sharedPayments(picks).map((payment) => button('btn btn-primary', payment, () => payBundle(payment))))] : []),
   );
-  // The bar already covers the header: the grid only moves down by what hangs below it.
-  const overlap = el.bundleBar.getBoundingClientRect().bottom - document.querySelector('.content')!.getBoundingClientRect().top;
-  document.body.style.setProperty('--bundle-h', `${Math.max(0, overlap)}px`);
 }
 
 function setPicking(on: boolean) {
