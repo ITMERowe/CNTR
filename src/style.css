@@ -220,7 +220,7 @@ p {
   align-items: center;
   gap: var(--s2);
   min-height: 52px;
-  margin: var(--s2) 0 var(--s3);
+  margin: var(--s2) 0 0;
 }
 
 .topbar-actions {
@@ -345,7 +345,7 @@ p {
   font-weight: var(--fw-bold);
   letter-spacing: -0.035em;
   line-height: var(--lh-tight);
-  margin-top: var(--s1);
+  margin-top: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -570,7 +570,7 @@ p {
   grid-template-columns: minmax(0, 1fr);
   /* Each tile keeps its own height, so a taller tile doesn't stretch the ones beside it. */
   align-items: start;
-  gap: var(--s2);
+  gap: var(--s3);
   padding: var(--s2) var(--s4) var(--s4);
 }
 
@@ -629,8 +629,8 @@ p {
 
 .product-name {
   min-width: 0;
-  /* Never wider than one payment button below (tile-pay's two 1fr columns, same gap): matches the clicker it names. */
-  max-width: calc((100cqw - var(--s2)) / 2);
+  /* The free space up to the pencil; a name only wraps or cuts when that is full. */
+  max-width: 100%;
   font-size: var(--fs-lg); /* the same as a group's title: every tile's name reads at one size */
   font-weight: var(--fw-bold);
   letter-spacing: -0.02em;
@@ -641,10 +641,6 @@ p {
 }
 
 /* A long name shrinks first; a very long one also wraps to a 2nd line (SalesGrid.tsx picks the class by length). */
-.product-name.is-long {
-  font-size: var(--fs-md);
-}
-
 .product-name.is-wrap {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1001,6 +997,10 @@ p {
   margin-bottom: var(--s3);
 }
 
+.card-total {
+  margin-left: auto;
+}
+
 .card-title {
   font-size: var(--fs-md);
   line-height: var(--lh-tight);
@@ -1349,6 +1349,20 @@ p {
   transition: background-color var(--dur-tap);
 }
 
+.product-edit-btn {
+  position: relative;
+  padding-right: var(--s8);
+}
+
+.product-edit-btn .icon {
+  position: absolute;
+  right: var(--s2);
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+}
+
 .product-edit-btn:active {
   background: var(--surface-2);
 }
@@ -1429,21 +1443,17 @@ p {
   height: 18px;
   margin: 0 15px;
   color: var(--text-3);
-  transform: rotate(-90deg);
   transition: transform var(--dur-2) var(--ease-out);
 }
 
 .product-group[open] > .product-group-title .icon {
-  transform: none;
+  transform: rotate(180deg);
 }
 
 .product-group .product-item {
   margin-left: var(--s4);
 }
 
-#productHistoryList .product-section + .product-section {
-  margin-top: var(--s3);
-}
 
 .switch-track {
   position: relative;
@@ -1633,6 +1643,7 @@ p {
 .rank-name {
   flex: 1;
   min-width: 0;
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1798,9 +1809,8 @@ p {
 
 .group-title {
   margin: 0 0 var(--s2) 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
-  color: var(--text-3);
 }
 
 .group-body {
@@ -1985,12 +1995,11 @@ p {
 #productEditScreen .form,
 .form-part {
   display: grid;
-  gap: var(--s2);
+  gap: var(--s3);
 }
 
 #saveProductBtn {
   min-height: 48px;
-  margin-top: var(--s2);
 }
 
 #productEditScreen .field {
@@ -2673,7 +2682,6 @@ summary.category-head {
   gap: var(--s2);
   min-width: 0;
   min-height: 52px;
-  margin-bottom: var(--s3);
 }
 
 .event-name {
@@ -2724,10 +2732,6 @@ summary.category-head {
 }
 
 /* A past event's dates sit right under its name (the 52px name row already leaves air below the text). */
-.event-name-row:has(+ .event-when) {
-  margin-bottom: 0;
-}
-
 .event-when {
   margin: calc(var(--s2) * -1) 0 0;
   font-size: var(--fs-xs);
@@ -4340,4 +4344,126 @@ body.is-picking .content {
 .type-chip.has-color[aria-pressed="true"] {
   background: var(--chip);
   color: var(--chip-ink);
+}
+
+/* A fully sold-out tile fades, as in bundle picking; filter, because the entrance animation owns opacity. A tap still restocks. */
+.tile.is-out:not(.tile-pick) {
+  filter: opacity(0.45);
+}
+
+/* Pictures in the Products list, only where a product has one. */
+.product-pic {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  object-fit: cover;
+}
+
+.product-edit-btn.has-pic {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--s3);
+}
+
+.product-edit-btn.has-pic .product-pic {
+  grid-row: span 2;
+}
+
+.product-group-title .product-pic {
+  margin-right: var(--s3);
+}
+
+.product-group-title .product-pic + .product-group-main {
+  flex: 1;
+}
+
+/* One bundle on the Category screen: a card like a variant's. */
+.bundle-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  align-items: end;
+  gap: var(--s2);
+  padding: var(--s2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+}
+
+.bundle-row + .bundle-row {
+  margin-top: var(--s2);
+}
+
+/* Products: each category is one card, folded or open; its rows sit inside, not in a second card. */
+#productHistoryList .product-section[data-category] {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.product-section[data-category] .category-head {
+  min-height: 56px;
+  padding-left: var(--s4);
+}
+
+.product-section[data-category] .category-edit {
+  top: 6px;
+  right: var(--s1);
+}
+
+.category-fold > .list-card {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+/* The Category screen's Bundle switch sits in the form, not in the Sell page's margins. */
+#categoryBundleField .bundle-switch {
+  margin: 0;
+}
+
+#categoryBundles {
+  margin-top: var(--s2);
+}
+
+/* Compact tiles also tighten the picking tiles, so products stay in view. */
+.is-compact .tile.tile-pick {
+  padding: 0;
+}
+
+.is-compact .tile.tile-pick .pay-add {
+  min-height: 82px; /* name above, the 44px minus below: they never touch */
+  padding: var(--s2) var(--s3);
+}
+
+/* Sell: the bundles take one row, scrolling sideways like the category chips. */
+.bundle-pills {
+  align-items: center;
+}
+
+.bundle-pills-label {
+  flex: none;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--text-3);
+}
+
+/* Picking tiles show the whole name: two lines, and smaller on a narrow tile before a word has to break. */
+.tile-pick .pay-add .product-name {
+  max-width: 100%;
+  font-size: min(var(--fs-lg), 11.5cqw);
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The count sits on the corner, so a picked tile's name keeps the full width. */
+.tile-pick .pick-badge {
+  top: calc(-1 * var(--s1));
+  right: calc(-1 * var(--s1));
+  box-shadow: 0 0 0 2px var(--bg);
 }

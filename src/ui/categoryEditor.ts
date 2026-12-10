@@ -1,5 +1,5 @@
-// The Category screen: name, counting, pricing (one price or per product), bundle (Stock only), save and delete.
-import { isBundle } from '../bundle';
+// The Category screen: name, counting, pricing (one price or per product), bundles (Stock only), save and delete.
+import { bundlesOf, isBundle } from '../bundle';
 import { ACCENT, GENERAL, inCategory, intoCategory, intoDefault, moveBlocked, repairCategories, useDefaultName, withCategory } from '../categories';
 import { feedback } from '../feedback';
 import { chipInk, CURRENCY_SYMBOLS, fmt, formatInputNumber, parseCurrencyInput } from '../formatters';
@@ -9,6 +9,7 @@ import { updateBlocked } from '../migrate';
 import { stockView } from '../stock';
 import { loadSettings, saveCategories, storedValues } from '../storage';
 import type { Category } from '../types';
+import { createIconElement } from './icons';
 import { closeColorPicker, getPickerColor, movePicker, setPickerColor } from './colorPicker';
 import { activeScreenId, closeSheet, el, openConfirmModal, openScreen, openSheet, showMessage, showToast } from './dom';
 
@@ -32,7 +33,7 @@ function pick(group: HTMLElement, value: string) {
   for (const chip of group.querySelectorAll<HTMLElement>('.type-chip')) chip.setAttribute('aria-pressed', String(chip.dataset.value === value));
 }
 
-/** The price and cost show for one price only; the bundle for Stock only (a Simple category keeps its bundle, hidden). */
+/** The price and cost show for one price only; the bundle for Stock only (a Simple category keeps its bundles, hidden). */
 function showFields() {
   el.categoryPriceField.hidden = picked(el.categoryPricing) !== 'category';
   el.categoryBundleField.hidden = picked(el.categoryCounting) !== 'stock';
@@ -60,7 +61,53 @@ function previewName() {
   el.editPreviewPrice.textContent = '';
 }
 
-const form = () => JSON.stringify([el.categoryName.value, pickedColor(), picked(el.categoryCounting), picked(el.categoryPricing), el.categoryPrice.value, el.categoryCost.value, el.categoryBundleSize.value, el.categoryBundlePrice.value]);
+const MAX_BUNDLES = 10;
+
+const bundleRows = () => [...el.categoryBundles.children].map((row) => {
+  const [size, price] = row.querySelectorAll('input');
+  return { size, price };
+});
+
+const syncAddBundle = () => (el.addBundleBtn.hidden = el.categoryBundles.children.length >= MAX_BUNDLES);
+
+/** One bundle as a card, like a variant: items, price and a remove button (nothing is saved until Save). */
+function bundleRow(bundle?: { size: number; price: number }) {
+  const row = Object.assign(document.createElement('div'), { className: 'bundle-row' });
+  const field = (label: string, value: string, mode: string, clean: (text: string) => string) => {
+    const wrap = Object.assign(document.createElement('label'), { className: 'field' });
+    const input = Object.assign(document.createElement('input'), { className: 'input', type: 'text', inputMode: mode, autocomplete: 'off', value });
+    input.addEventListener('input', () => {
+      input.value = clean(input.value);
+      input.removeAttribute('aria-invalid');
+    });
+    wrap.append(Object.assign(document.createElement('span'), { className: 'field-label', textContent: label }), input);
+    return wrap;
+  };
+  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon-btn variant-remove' });
+  remove.append(createIconElement('close'));
+  remove.setAttribute('aria-label', t('bundle.removeRow'));
+  remove.addEventListener('click', () => {
+    row.remove();
+    syncAddBundle();
+    feedback('remove');
+  });
+  row.append(
+    field(t('bundle.size'), bundle ? String(bundle.size) : '', 'numeric', (text) => text.replace(/\D/g, '')),
+    field(t('bundle.price'), money(bundle?.price), 'decimal', (text) => formatInputNumber(text, currency())),
+    remove,
+  );
+  return row;
+}
+
+/** Off hides the cards (they stay typed, so on brings them back); on with none starts one empty card. */
+function showBundles() {
+  const on = el.categoryBundleOn.checked;
+  el.categoryBundleBody.hidden = !on;
+  if (on && !el.categoryBundles.children.length) el.categoryBundles.append(bundleRow());
+  syncAddBundle();
+}
+
+const form = () => JSON.stringify([el.categoryBundleOn.checked, bundleRows().map((row) => [row.size.value, row.price.value]), el.categoryName.value, pickedColor(), picked(el.categoryCounting), picked(el.categoryPricing), el.categoryPrice.value, el.categoryCost.value]);
 
 /** Opens the Category screen for `name`, or to add one (null). */
 export function openCategoryEditor(name: string | null) {
@@ -80,10 +127,11 @@ export function openCategoryEditor(name: string | null) {
   el.categoryCostLabel.textContent = t('product.costLabel', { symbol: CURRENCY_SYMBOLS[currency()] });
   el.categoryPrice.value = money(category?.price);
   el.categoryCost.value = money(category?.cost);
-  el.categoryBundleSize.value = category?.bundle ? String(category.bundle.size) : '';
-  el.categoryBundlePrice.value = money(category?.bundle?.price);
+  el.categoryBundles.replaceChildren(...bundlesOf(category).map((bundle) => bundleRow(bundle)));
+  el.categoryBundleOn.checked = bundlesOf(category).length > 0;
+  showBundles();
   el.deleteCategoryBtn.hidden = !category || general;
-  for (const input of [el.categoryName, el.categoryPrice, el.categoryCost, el.categoryBundleSize]) input.removeAttribute('aria-invalid');
+  for (const input of [el.categoryName, el.categoryPrice, el.categoryCost]) input.removeAttribute('aria-invalid');
   showFields();
   openedForm = form();
   openScreen('categoryEditScreen');
@@ -149,15 +197,22 @@ function saveCategory() {
   if (pricing === 'category' && !(el.categoryPrice.value.trim() && price >= 0)) return refuse(el.categoryPrice, t('category.priceNeeded'));
   const cost = parseCurrencyInput(el.categoryCost.value, currency());
   if (pricing === 'category' && !(el.categoryCost.value.trim() && cost >= 0)) return refuse(el.categoryCost, t('category.costNeeded'));
-  const size = Number(el.categoryBundleSize.value);
-  const bundlePrice = parseCurrencyInput(el.categoryBundlePrice.value, currency());
-  const filled = Boolean(el.categoryBundleSize.value || el.categoryBundlePrice.value);
-  if (counting === 'stock' && filled && !(isBundle(size, bundlePrice) && size <= 99)) return refuse(el.categoryBundleSize, t('category.bundleNeeded'));
+  const bundles: { size: number; price: number }[] = [];
+  // Empty cards are ignored; a half-filled one is refused.
+  for (const row of counting === 'stock' && el.categoryBundleOn.checked ? bundleRows() : []) {
+    if (!row.size.value && !row.price.value) continue;
+    const size = Number(row.size.value);
+    const amount = parseCurrencyInput(row.price.value, currency());
+    if (!(isBundle(size, amount) && size <= 99)) return refuse(row.size, t('category.bundleNeeded'));
+    if (bundles.some((one) => one.size === size)) return refuse(row.size, t('category.bundleTwice', { size }));
+    bundles.push({ size, price: amount });
+  }
+  bundles.sort((a, b) => a.size - b.size);
   const old = editing === null ? undefined : allCategories().find((item) => item.name === editing);
-  const bundle = counting === 'stock' ? (filled ? { size, price: bundlePrice } : undefined) : old?.bundle;
+  const kept = counting === 'stock' ? bundles : bundlesOf(old);
   const isDefault = editing !== null && same(editing, GENERAL);
   const color = pickedColor();
-  const category: Category = { name, counting, pricing, ...(color && { color }), ...(pricing === 'category' && { price, cost }), ...(bundle && { bundle }), ...(isDefault && { default: true as const }) };
+  const category: Category = { name, counting, pricing, ...(color && { color }), ...(pricing === 'category' && { price, cost }), ...(kept.length && { bundles: kept }), ...(isDefault && { default: true as const }) };
   const list = allCategories();
   const next = withCategory(list, category, editing ?? undefined);
   if (next === list) return refuse(el.categoryName, t('category.nameTaken', { name }));
@@ -256,9 +311,19 @@ export function initCategoryEditor(changed: () => void) {
       showFields();
     });
   }
-  for (const input of [el.categoryPrice, el.categoryCost, el.categoryBundlePrice]) input.addEventListener('input', () => (input.value = formatInputNumber(input.value, currency())));
-  el.categoryBundleSize.addEventListener('input', () => (el.categoryBundleSize.value = el.categoryBundleSize.value.replace(/\D/g, '')));
-  for (const input of [el.categoryName, el.categoryPrice, el.categoryCost, el.categoryBundleSize, el.categoryBundlePrice]) input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+  for (const input of [el.categoryPrice, el.categoryCost]) input.addEventListener('input', () => (input.value = formatInputNumber(input.value, currency())));
+  el.categoryBundleOn.addEventListener('change', () => {
+    showBundles();
+    feedback('step');
+  });
+  el.addBundleBtn.addEventListener('click', () => {
+    const row = bundleRow();
+    el.categoryBundles.append(row);
+    syncAddBundle();
+    feedback('step');
+    row.querySelector('input')!.focus();
+  });
+  for (const input of [el.categoryName, el.categoryPrice, el.categoryCost]) input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
   el.saveCategoryBtn.addEventListener('click', saveCategory);
   el.deleteCategoryBtn.addEventListener('click', deleteCategory);
   el.closeCategoryBtn.addEventListener('click', () => (form() === openedForm ? closeCategoryEditor() : askDiscard(closeCategoryEditor)));

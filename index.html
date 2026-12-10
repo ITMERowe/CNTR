@@ -25,6 +25,13 @@
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
+              <label class="group-row" for="soldOutLastToggle">
+                <span class="group-row-label"><span data-i18n="sold_last">Sold out last</span><small data-i18n="sold_last_hint">Sold-out tiles move to the bottom</small></span>
+                <span class="switch">
+                  <input type="checkbox" id="soldOutLastToggle" role="switch" />
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
               <label class="group-row" for="compactTilesToggle">
                 <span class="group-row-label"><span data-i18n="compact_tiles">Compact tiles</span></span>
                 <span class="switch">
@@ -42,13 +49,7 @@
         <p class="storage-alert" id="storageAlert" role="alert" hidden></p>
         <section class="screen active" tabindex="-1" id="salesScreen">
           <div class="type-chips" id="typeChips" role="group" aria-label="Categories" data-i18n-aria="category.categories" hidden></div>
-          <label class="group-row bundle-switch" id="bundleSwitchRow" for="bundleToggle" hidden>
-            <span class="group-row-label" id="bundleSwitchText">Bundle</span>
-            <span class="switch">
-              <input type="checkbox" id="bundleToggle" role="switch" />
-              <span class="switch-track" aria-hidden="true"></span>
-            </span>
-          </label>
+          <div class="type-chips bundle-pills" id="bundleSwitches" role="group" aria-label="Bundle" data-i18n-aria="bundle.title" hidden><span class="bundle-pills-label"></span></div>
           <div class="sales-grid" id="grid"></div>
         </section>
 
@@ -318,7 +319,7 @@
                   </label>
                   <label class="field">
                     <span class="field-label" id="editCostLabel">Cost</span>
-                    <input class="input" id="editCost" type="text" inputmode="decimal" autocomplete="off" />
+                    <input class="input" id="editCost" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
                   </label>
                 </div>
                 <label class="field" id="stockField" hidden>
@@ -390,15 +391,16 @@
                 </label>
               </div>
               <div class="field reveal" id="categoryBundleField" hidden>
-                <div class="field-row">
-                  <label class="field">
-                    <span class="field-label" data-i18n="bundle.size">Bundle items</span>
-                    <input class="input" id="categoryBundleSize" type="text" inputmode="numeric" autocomplete="off" placeholder="3" />
-                  </label>
-                  <label class="field">
-                    <span class="field-label" id="categoryBundlePriceLabel" data-i18n="bundle.price">Bundle price</span>
-                    <input class="input" id="categoryBundlePrice" type="text" inputmode="decimal" autocomplete="off" />
-                  </label>
+                <label class="group-row bundle-switch" for="categoryBundleOn">
+                  <span class="group-row-label" data-i18n="bundle.title">Bundle</span>
+                  <span class="switch">
+                    <input type="checkbox" id="categoryBundleOn" role="switch" />
+                    <span class="switch-track" aria-hidden="true"></span>
+                  </span>
+                </label>
+                <div id="categoryBundleBody" hidden>
+                  <div id="categoryBundles"></div>
+                  <button class="btn btn-secondary add-variant" id="addBundleBtn" type="button"><i data-icon="plus"></i><span data-i18n="bundle.add">Add bundle</span></button>
                 </div>
               </div>
               </div>

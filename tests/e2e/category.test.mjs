@@ -153,10 +153,16 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   // Bundle: Stock only.
   await open('Print');
   check(`${at} bundle shown for Stock`, await page.isVisible('#categoryBundleField'));
-  await page.fill('#categoryBundleSize', '3');
-  await page.fill('#categoryBundlePrice', '100000');
+  await page.click('label[for="categoryBundleOn"]');
+  check(`${at} Bundle on starts one empty card`, (await page.locator('#categoryBundles .bundle-row').count()) === 1);
+  await page.fill('#categoryBundles input >> nth=0', '3');
+  await page.fill('#categoryBundles input >> nth=1', '100000');
+  await page.click('label[for="categoryBundleOn"]');
+  check(`${at} Bundle off hides the cards`, !(await page.isVisible('#categoryBundleBody')));
+  await page.click('label[for="categoryBundleOn"]');
+  check(`${at} Bundle back on keeps what was typed`, (await page.inputValue('#categoryBundles input >> nth=0')) === '3');
   await save();
-  check(`${at} bundle stored`, JSON.stringify((await category('Print')).bundle) === '{"size":3,"price":100000}', await category('Print'));
+  check(`${at} bundle stored`, JSON.stringify((await category('Print')).bundles) === '[{"size":3,"price":100000}]', await category('Print'));
   await open('General');
   check(`${at} bundle hidden for Simple`, !(await page.isVisible('#categoryBundleField')));
   check(`${at} General can be renamed but not deleted`, !(await page.isDisabled('#categoryName')) && !(await page.isVisible('#deleteCategoryBtn')));

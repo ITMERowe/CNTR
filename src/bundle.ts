@@ -4,6 +4,9 @@ import type { Product, SaleRecord } from './types.ts';
 
 export const isBundle = (size: number, price: number) => Number.isInteger(size) && size >= 2 && Number.isFinite(price) && price > 0;
 
+/** A category's bundles, smallest first; data saved before there could be several holds one. */
+export const bundlesOf = (category?: { bundles?: { size: number; price: number }[]; bundle?: { size: number; price: number } }) => category?.bundles ?? (category?.bundle ? [category.bundle] : []);
+
 /** Each item's part of the bundle price; the leftover goes to the first items, so the sum is exact. */
 export function splitPrice(total: number, size: number): number[] {
   const unit = Number.isInteger(total) ? 1 : 100;

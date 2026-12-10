@@ -349,3 +349,12 @@ test('import with a readable old key still writes the file categories; an unread
   assert.equal(damaged.added, 2);
   assert.equal(damaged.changes.has('cntrCategories'), false);
 });
+
+test('a backup may hold several bundles of different sizes, or the old single one', () => {
+  const file = (bundles: object) => parseBackup(JSON.stringify({ app: 'CNTR', format: 1, data: { cntrCategories: [{ name: 'Poster', counting: 'stock', pricing: 'product', ...bundles }] } }));
+  assert.equal(file({ bundle: { size: 3, price: 1 } }).ok, true);
+  assert.equal(file({ bundles: [{ size: 3, price: 1 }, { size: 5, price: 2 }] }).ok, true);
+  assert.equal(file({ bundles: [{ size: 3, price: 1 }, { size: 3, price: 2 }] }).ok, false);
+  assert.equal(file({ bundles: [{ size: 1, price: 1 }] }).ok, false);
+  assert.equal(file({ bundles: { size: 3, price: 1 } }).ok, false);
+});

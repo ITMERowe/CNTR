@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isBundle, sharedPayments, splitPrice, stockLeft, undoTarget } from '../src/bundle.ts';
+import { bundlesOf, isBundle, sharedPayments, splitPrice, stockLeft, undoTarget } from '../src/bundle.ts';
 
 const item = (payments: string[]) => ({ name: 'x', price: 1, cost: 0, color: '', payments });
 const sale = (bundleId?: string, payment = 'Cash') => ({ product: 'A', price: 1, cost: 0, payment, timestamp: new Date(), ...(bundleId && { bundleId }) });
@@ -40,4 +40,11 @@ test('a pick fits the stock; a product with no stock number never runs out', () 
   assert.equal(stockLeft([], { ...counted, stock: -1 }), false);
   const uncounted = { ...item([]), id: 'b' };
   assert.equal(stockLeft([uncounted, uncounted, uncounted], uncounted), true);
+});
+
+test('one old bundle reads as a list; a saved list wins', () => {
+  const old = { size: 3, price: 90000 };
+  assert.deepEqual(bundlesOf({ bundle: old }), [old]);
+  assert.deepEqual(bundlesOf({ bundles: [], bundle: old }), []);
+  assert.deepEqual(bundlesOf(undefined), []);
 });

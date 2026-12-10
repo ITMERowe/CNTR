@@ -81,6 +81,8 @@ export interface AppSettings {
   newDayOnDateChange: boolean;
   /** Sell: best sellers today first (re-sorted only when Sell is opened, so a tile never moves mid-tap). */
   autoSort: boolean;
+  /** Sell: sold-out tiles go after the rest (frozen like the best-seller order). */
+  soldOutLast: boolean;
   /** Sell: shorter tiles (no price, smaller counters), so more fit on screen. */
   compactTiles: boolean;
   /** Soft tones on sales, undo and finished actions (vibration is separate and always on). */
@@ -102,6 +104,8 @@ export interface Category {
   price?: number;
   cost?: number;
   /** Stock categories only: `size` items for `price`. */
+  bundles?: { size: number; price: number }[];
+  /** The one bundle of older data and backups: read through `bundlesOf`, never written again. */
   bundle?: { size: number; price: number };
   /** The category that holds products with no type; it may be renamed, never deleted. Missing everywhere = the one named General. */
   default?: true;

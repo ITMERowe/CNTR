@@ -31,7 +31,7 @@ for (const [width, height] of [[320, 700], [640, 360], [780, 360]]) {
   await none('revenue not cut', '.hero-figure');
   await none('payment names not cut', '.pay-name');
   check(`${at} category chips fit or scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelectorAll('#typeChips .type-chip').length === 2));
-  await page.click('#bundleSwitchRow');
+  await page.click('#bundleSwitches .type-chip >> nth=0');
   for (const n of [0, 0, 1, 1, 2, 2]) await page.locator('.tile .pay-add').nth(n).click();
   await sleep(400);
   await none('Sell does not scroll sideways', '.content');

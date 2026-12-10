@@ -270,7 +270,7 @@ for (const width of [412, 1280]) {
     await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
     await sleep(300);
     const free = await page.evaluate(() => [...document.querySelectorAll('.product-item')].find((r) => r.querySelector('.list-title').textContent === 'Glossy Laminated Extra Large')?.querySelector('.product-item-sub').textContent);
-    check(`${at} Products shows a free product as Free, not "Rp 0 · profit Rp 0"`, free === 'Free', free);
+    check(`${at} Products shows a free product as Free, not "Rp 0"`, free === 'Free', free);
   }
 
   // Delete on a group: from the keyboard it asks (Cancel keeps it); a tap does nothing; held ~700ms it removes every variant; their sales stay.

@@ -189,7 +189,6 @@ export function EventScreen(props: Props) {
           <div class="kpi-row">
             <Kpi label={t('revenue')} value={fmt(summary.revenue)} hint={tn('count.sale', summary.count)} />
             <Kpi label={t('profit')} value={fmt(summary.productProfit)} hint={t('margin', { pct: marginPercent(summary.revenue, summary.productProfit).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })} tone={summary.productProfit < 0 ? 'is-negative' : undefined} />
-            <Kpi label={t('expenses')} value={fmt(summary.expenses)} hint={tn('count.item', expenses.length)} />
           </div>
         </div>
       )}
@@ -227,11 +226,14 @@ export function EventScreen(props: Props) {
         <Card
           title={t('expenses')}
           action={
-            props.onAddExpense && (
-              <button class="icon-btn icon-btn-soft" id="openAddExpenseBtn" type="button" title={t('add_expense')} aria-label={t('add_expense')} onClick={props.onAddExpense}>
-                <Icon name="plus" />
-              </button>
-            )
+            <>
+              {expenses.length > 0 && <span class="list-value card-total">{fmt(summary.expenses)}</span>}
+              {props.onAddExpense && (
+                <button class="icon-btn icon-btn-soft" id="openAddExpenseBtn" type="button" title={t('add_expense')} aria-label={t('add_expense')} onClick={props.onAddExpense}>
+                  <Icon name="plus" />
+                </button>
+              )}
+            </>
           }
         >
           {expenses.length ? (

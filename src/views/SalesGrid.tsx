@@ -10,8 +10,7 @@ const PAYMENT_ICONS: Record<string, IconName> = { Cash: 'banknote', QRIS: 'qr', 
 
 /** A long name shrinks first; a very long one also wraps to 2 lines, so it never grows the tile past the screen. */
 function nameClass(name: string) {
-  if (name.length > 22) return 'product-name is-long is-wrap';
-  if (name.length > 14) return 'product-name is-long';
+  if (name.length > 14) return 'product-name is-wrap';
   return 'product-name';
 }
 
@@ -105,7 +104,8 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
       {groupTiles(products).map((tile, index) => {
         const [first] = tile;
         if (picking) return pickTile(first, first.group || shortName(first), first.group ? tile : undefined, index);
-        const className = needsDarkText(first.color) ? 'tile on-light' : 'tile';
+        const base = needsDarkText(first.color) ? 'tile on-light' : 'tile';
+        const className = tile.every(isOut) ? `${base} is-out` : base;
         const style = { '--tile': first.color, '--i': index };
         if (!first.group) {
           return (

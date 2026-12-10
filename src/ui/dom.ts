@@ -7,9 +7,7 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 export const el = {
   grid: byId<HTMLDivElement>('grid'),
   typeChips: byId<HTMLDivElement>('typeChips'),
-  bundleSwitchRow: byId<HTMLLabelElement>('bundleSwitchRow'),
-  bundleSwitchText: byId<HTMLSpanElement>('bundleSwitchText'),
-  bundleToggle: byId<HTMLInputElement>('bundleToggle'),
+  bundleSwitches: byId<HTMLDivElement>('bundleSwitches'),
   bundleBar: byId<HTMLDivElement>('bundleBar'),
   // Categories (Products tab) and the Category screen
   addCategoryBtn: byId<HTMLButtonElement>('addCategoryBtn'),
@@ -25,8 +23,10 @@ export const el = {
   categoryPriceLabel: byId<HTMLSpanElement>('categoryPriceLabel'),
   categoryPrice: byId<HTMLInputElement>('categoryPrice'),
   categoryBundleField: byId<HTMLDivElement>('categoryBundleField'),
-  categoryBundleSize: byId<HTMLInputElement>('categoryBundleSize'),
-  categoryBundlePrice: byId<HTMLInputElement>('categoryBundlePrice'),
+  categoryBundleOn: byId<HTMLInputElement>('categoryBundleOn'),
+  categoryBundleBody: byId<HTMLDivElement>('categoryBundleBody'),
+  categoryBundles: byId<HTMLDivElement>('categoryBundles'),
+  addBundleBtn: byId<HTMLButtonElement>('addBundleBtn'),
   saveCategoryBtn: byId<HTMLButtonElement>('saveCategoryBtn'),
   deleteCategoryBtn: byId<HTMLButtonElement>('deleteCategoryBtn'),
   moveCategoryOverlay: byId<HTMLDivElement>('moveCategoryOverlay'),
@@ -61,6 +61,7 @@ export const el = {
   sellMenuBtn: byId<HTMLButtonElement>('sellMenuBtn'),
   sellMenu: byId<HTMLDivElement>('sellMenu'),
   autoSortToggle: byId<HTMLInputElement>('autoSortToggle'),
+  soldOutLastToggle: byId<HTMLInputElement>('soldOutLastToggle'),
   compactTilesToggle: byId<HTMLInputElement>('compactTilesToggle'),
   // Product editor
   productEditTitle: byId<HTMLHeadingElement>('productEditTitle'),

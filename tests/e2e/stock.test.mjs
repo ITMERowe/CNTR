@@ -207,7 +207,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   // Side by side: the Simple category's tile ignores its kept stock number.
   await chip('General');
   check(`${at} Simple tile: no Sold out at stock 0`, (await page.locator('.tile[data-product="Mug"]').count()) === 1 && (await page.locator('.tile-stock, .pay.is-out').count()) === 0);
-  check(`${at} Simple has no Bundle switch`, !(await page.isVisible('#bundleSwitchRow')));
+  check(`${at} Simple has no Bundle switch`, !(await page.isVisible('#bundleSwitches')));
   await half('Mug').click();
   await sleep(300);
   check(`${at} Simple sells and keeps the number`, (await stored('cntrSales')).length === 2 && (await stock('Mug')) === 0 && !(await page.isVisible('#restockOverlay')));

@@ -74,17 +74,18 @@ function ProductRow({ product, active, index, variant, stocked, onEdit, onToggle
   const free = product.price === 0;
   return (
     <div class="product-item" style={{ '--i': index }}>
-      <button class="product-edit-btn" type="button" data-name={product.name} aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product.name)}>
+      <button class={product.image ? 'product-edit-btn has-pic' : 'product-edit-btn'} type="button" data-name={product.name} aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product.name)}>
+        {product.image && <img class="product-pic" src={product.image} alt="" />}
         <strong class="list-title">{variantLabel(product)}</strong>
         <span class="product-item-sub">
-          {/* Free (price 0), as on its Sell tile (one Free counter, no payments); its profit only matters when it has a cost. */}
+          {/* Free (price 0), as on its Sell tile: one Free counter, no payments. */}
           <span>
             {free ? FREE_PAYMENT : fmt(product.price)}
-            {free && !product.cost ? '' : ` · ${t('product.profitEach', { amount: fmt(product.price - product.cost) })}`}
             {stocked && product.stock !== undefined && <> · <span class="nowrap">{t(product.stock ? 'stock.left' : 'stock.soldOut', { count: product.stock })}</span></>}
           </span>
           {!variant && !free && <PayDots methods={productPayments(product)} />}
         </span>
+        <Icon name="pencil" />
       </button>
       <button
         class="product-toggle-btn"
@@ -122,10 +123,12 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
         <ProductRow key={product.name} product={product} active={activeNames.has(product.name)} index={items.indexOf(product)} variant={variant} stocked={stocked(product)} onEdit={onEdit} onToggle={onToggle} />
       );
       if (!tile[0].group) return row(tile[0], false);
+      const pic = tile.find((product) => product.image)?.image;
       return (
         // Folded to start; a tap on the name opens it (re-renders keep what the user chose).
         <details class="product-group" key={`group:${groupKey(tile[0])}`}>
           <summary class="product-group-title">
+            {pic && <img class="product-pic" src={pic} alt="" />}
             <span class="product-group-main">
               <span class="product-group-name">
                 <strong>{withType ? [tile[0].type, tile[0].group].filter(Boolean).join(' ') : tile[0].group}</strong>
@@ -157,7 +160,8 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
             <span class="category-dot" style={{ background: category.color ?? 'var(--accent)' }} aria-hidden="true" />
             <h2 class="category-name">{category.name}</h2>
             <span class="category-meta">
-              {t(category.counting === 'stock' ? 'category.stock' : 'category.simple')} · {t('products.onSellCount', { n: onSell })}
+              {category.counting === 'stock' && `${t('category.stock')} · `}
+              {t('products.onSellCount', { n: onSell })}
               {off > 0 && ` · ${off} ${t('products.hidden').toLowerCase()}`}
             </span>
           </>
