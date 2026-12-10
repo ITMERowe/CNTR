@@ -11,6 +11,8 @@ export interface Product {
   payments?: string[];
   /** Group name (e.g. "Poster"): products sharing it are one tile on Sell, with the group's colour and payments. Reports ignore it. */
   group?: string;
+  /** A variant's picture (small JPEG data URL), shown in Sell's variant sheet. Past events don't keep it. */
+  image?: string;
   /** The product's category name (e.g. "Poster"); none means General. A named category starts the full name. */
   type?: string;
   /** How many are left, used in Stock categories. A new product in a Simple category has none; one moved there keeps its number. */
@@ -81,8 +83,6 @@ export interface AppSettings {
   autoSort: boolean;
   /** Sell: shorter tiles (no price, smaller counters), so more fit on screen. */
   compactTiles: boolean;
-  /** Sell: groups folded to their header row (lowercased group names). */
-  collapsedGroups: string[];
   /** Soft tones on sales, undo and finished actions (vibration is separate and always on). */
   sound: boolean;
   /** Colour theme. Resolved from the phone's own setting once, the first time there is no stored choice yet; after that it is just Light/Dark, chosen in Settings. */
@@ -96,6 +96,8 @@ export interface Category {
   name: string;
   counting: 'simple' | 'stock';
   pricing: 'category' | 'product';
+  /** The seller's colour for its chip and headers (#RRGGBB); none = the app's own. Products keep their own colours. */
+  color?: string;
   /** Pricing 'category': the one price, and the one cost. A category saved before cost existed has no cost: its products keep their own. */
   price?: number;
   cost?: number;

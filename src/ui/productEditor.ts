@@ -4,8 +4,8 @@ import { feedback } from '../feedback';
 import { CURRENCY_SYMBOLS, chooseUniqueColor, formatInputNumber, parseCurrencyInput } from '../formatters';
 import { DEFAULT_PAYMENTS, FREE_PAYMENT, PAYMENT_METHODS, paymentClass, productPayments, togglePayment } from '../payments';
 import { deleteProduct, renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
-import { loadSettings } from '../storage';
-import { closeColorPicker, getPickerColor, initColorPicker, setPickerColor } from './colorPicker';
+import { loadSettings, roomFor } from '../storage';
+import { closeColorPicker, getPickerColor, initColorPicker, movePicker, setPickerColor } from './colorPicker';
 import { activeScreenId, el, openConfirmModal, openScreen, showToast, wireHold } from './dom';
 import { createIconElement } from './icons';
 import { t } from '../i18n';
@@ -66,9 +66,8 @@ export function openProductEditor(index: number, historyIndex: number | null = n
 
   el.productEditTitle.textContent = source ? t('product.edit') : t('add_product');
   const symbol = CURRENCY_SYMBOLS[currency()];
-  el.editPriceLabel.textContent = el.variantPriceLabel.textContent = t('product.priceLabel', { symbol });
+  el.editPriceLabel.textContent = t('product.priceLabel', { symbol });
   el.editCostLabel.textContent = t('product.costLabel', { symbol });
-  el.variantCostLabel.textContent = t('product.costShort', { symbol });
   el.editName.value = source ? shortName(source) : '';
   // The product's category; adding: Sell's chosen one, else General, else the first.
   const categories = allCategories();
@@ -81,13 +80,14 @@ export function openProductEditor(index: number, historyIndex: number | null = n
   members = source ? groupMembers(allProducts(), source) : [];
   el.editGroup.value = members[0]?.group ?? '';
   if (source) {
-    el.editVariants.replaceChildren(...members.map((member) => variantRow({ id: member.id, variant: variantLabel(member), price: member.price, cost: member.cost, stock: member.stock })));
+    el.editVariants.replaceChildren(...members.map((member) => variantRow({ id: member.id, variant: variantLabel(member), price: member.price, cost: member.cost, stock: member.stock, image: member.image })));
     setGroupMode(members.length > 0);
   } else {
     el.editVariants.replaceChildren();
     setGroupMode(false);
   }
   showCategoryFields();
+  movePicker(null);
   setPickerColor(source?.color ?? chooseUniqueColor(state.products, '#F76495'));
   selectedPayments = source ? productPayments(source) : DEFAULT_PAYMENTS;
   paymentPickOrder = [...selectedPayments];
@@ -103,16 +103,9 @@ export function openProductEditor(index: number, historyIndex: number | null = n
 function showCategoryFields() {
   const stock = pickedStock();
   const fixed = onePrice() !== undefined;
-  el.stockField.hidden = el.variantStockLabel.hidden = !stock;
-  const fixedCost = oneCost() !== undefined;
-  el.editPriceField.hidden = el.variantPriceLabel.hidden = fixed;
-  el.editCost.closest('label')!.hidden = el.variantCostLabel.hidden = fixedCost;
-  el.variantsField.classList.toggle('has-stock', stock);
-  // Columns left in a variant row (name, price, cost, stock): the grid follows what is shown.
-  const hidden = Number(fixed) + Number(fixedCost);
-  el.variantsField.classList.remove('cols-1', 'cols-2', 'cols-3');
-  el.variantsField.classList.toggle('compact', hidden > 0);
-  if (hidden) el.variantsField.classList.add(`cols-${(stock ? 4 : 3) - hidden}`);
+  el.stockField.hidden = !stock;
+  el.editPriceField.hidden = fixed;
+  el.editCost.closest('label')!.hidden = oneCost() !== undefined;
   el.groupNameLabel.textContent = t(stock ? 'stock.character' : 'product.groupName');
   // 7: the example under Character is a character, not a type.
   el.editGroup.placeholder = t(stock ? 'stock.characterPlaceholder' : 'product.groupPlaceholder');
@@ -160,7 +153,7 @@ function pickCategory(name: string) {
 function groupForm() {
   const shared = [pickedType(), pickedColor(), [...selectedPayments].sort()];
   if (!el.editGroupToggle.checked) return JSON.stringify([el.editName.value, el.editPrice.value, el.editCost.value, el.editStock.value, ...shared]);
-  const rows = readRows().filter((row) => row.id || row.variant.trim() || row.price || row.cost || row.stock);
+  const rows = readRows().filter((row) => row.id || row.variant.trim() || row.price || row.cost || row.stock || row.image);
   return JSON.stringify([el.editGroup.value, rows, ...shared]);
 }
 
@@ -173,7 +166,52 @@ function setGroupMode(on: boolean) {
   el.removeProductBtn.setAttribute('aria-label', el.removeProductBtn.title);
 }
 
-/** One variant row: name | price | cost | remove. Its id (if any) ties it to the product it saves into. */
+/** The picture is shrunk before it is stored: the lists live in the database and in every backup. */
+async function shrink(file: File) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+/** The variant's picture square: tap to add or change; the small × takes it off (kept on the row until Save). */
+function pictureField(row: HTMLElement, image?: string) {
+  const field = Object.assign(document.createElement('div'), { className: 'variant-picture' });
+  const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+  const choose = Object.assign(document.createElement('button'), { type: 'button', className: 'variant-picture-add' });
+  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'variant-picture-remove' });
+  remove.setAttribute('aria-label', t('variant.removePicture'));
+  remove.append(createIconElement('close'));
+  const show = (value?: string) => {
+    if (value) row.dataset.image = value;
+    else delete row.dataset.image;
+    choose.replaceChildren(value ? Object.assign(document.createElement('img'), { src: value, alt: '' }) : createIconElement('plus'));
+    choose.setAttribute('aria-label', t(value ? 'variant.changePicture' : 'variant.addPicture'));
+    remove.hidden = !value;
+  };
+  choose.addEventListener('click', () => file.click());
+  remove.addEventListener('click', () => show());
+  file.addEventListener('change', async () => {
+    const picked = file.files?.[0];
+    file.value = '';
+    if (!picked) return;
+    try {
+      const picture = await shrink(picked);
+      if (roomFor(picture.length)) show(picture);
+      else showToast(t('variant.noSpace'));
+    } catch {
+      showToast(t('variant.badPicture'));
+    }
+  });
+  show(image);
+  // The file input stays out of the row, whose inputs are read by position.
+  field.append(choose, remove);
+  return field;
+}
+
+/** One variant card: picture | name and × / price, cost, stock. Its id (if any) ties it to the product it saves into. */
 function variantRow(row: VariantRow = { variant: '', price: 0, cost: 0 }) {
   const div = Object.assign(document.createElement('div'), { className: 'variant-row' });
   if (row.id) div.dataset.id = row.id;
@@ -183,6 +221,11 @@ function variantRow(row: VariantRow = { variant: '', price: 0, cost: 0 }) {
     if (numeric) field.inputMode = 'decimal';
     field.placeholder = placeholder;
     return field;
+  };
+  const labelled = (label: string, field: HTMLInputElement) => {
+    const wrap = Object.assign(document.createElement('label'), { className: 'variant-num' });
+    wrap.append(Object.assign(document.createElement('span'), { textContent: label }), field);
+    return wrap;
   };
   const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon-btn variant-remove hold-delete' });
   remove.setAttribute('aria-label', t('product.removeVariant'));
@@ -198,14 +241,18 @@ function variantRow(row: VariantRow = { variant: '', price: 0, cost: 0 }) {
     openConfirmModal(t('product.removeVariantsMessage', { names: `'${name}'` }), t('delete'), removeRow, { title: t('product.removeVariantsTitle') });
   };
   wireHold(remove, removeRow, askRemove);
-  div.append(
-    input(row.variant, t('product.variant'), false, t('product.variantPlaceholder')),
-    input(bare(row.price || ''), el.variantPriceLabel.textContent ?? '', true, t('product.freePlaceholder')),
-    input(bare(row.cost || ''), el.variantCostLabel.textContent ?? '', true, '0'),
-    input(row.stock ? String(row.stock) : '', t('stock.stock'), false, '0'),
-    remove,
+  const symbol = CURRENCY_SYMBOLS[currency()];
+  const priceLabel = t('product.priceLabel', { symbol });
+  const costLabel = t('product.costShort', { symbol });
+  const stock = input(row.stock ? String(row.stock) : '', t('stock.stock'), false, '0');
+  stock.inputMode = 'numeric';
+  const numbers = Object.assign(document.createElement('div'), { className: 'variant-nums' });
+  numbers.append(
+    labelled(priceLabel, input(bare(row.price || ''), priceLabel, true, t('product.freePlaceholder'))),
+    labelled(costLabel, input(bare(row.cost || ''), costLabel, true, '0')),
+    labelled(t('stock.stock'), stock),
   );
-  div.querySelectorAll('input')[3].inputMode = 'numeric';
+  div.append(pictureField(div, row.image), input(row.variant, t('product.variant'), false, t('product.variantPlaceholder')), remove, numbers);
   showCells(div);
   return div;
 }
@@ -217,7 +264,7 @@ function readRows(): VariantRow[] {
   const stocked = pickedStock();
   return [...el.editVariants.children].map((div) => {
     const [variant, price, cost, stock] = [...div.querySelectorAll('input')].map((input) => input.value);
-    return { id: (div as HTMLElement).dataset.id, variant, price: fixed ?? (parseCurrencyInput(price, currency()) || 0), cost: fixedCost ?? (parseCurrencyInput(cost, currency()) || 0), ...(stocked && { stock: count(stock) }) };
+    return { id: (div as HTMLElement).dataset.id, image: (div as HTMLElement).dataset.image, variant, price: fixed ?? (parseCurrencyInput(price, currency()) || 0), cost: fixedCost ?? (parseCurrencyInput(cost, currency()) || 0), ...(stocked && { stock: count(stock) }) };
   });
 }
 
@@ -435,7 +482,7 @@ const GROUP_ERRORS = { groupName: 'product.groupNameNeeded', noVariant: 'product
 
 /** Points at what a refused group save is about: the group name, or the first empty or clashing variant. */
 function markInvalid(error: keyof typeof GROUP_ERRORS, name: string) {
-  const names = [...el.editVariants.querySelectorAll<HTMLInputElement>('.variant-row input:first-child')];
+  const names = [...el.editVariants.querySelectorAll<HTMLInputElement>('.variant-row > input')];
   const clashing = names.filter((input) => groupedName(el.editGroup.value.trim(), input.value.trim()).slice(0, MAX_NAME).toLowerCase() === name.toLowerCase());
   const field = error === 'groupName' || error === 'groupTaken' ? el.editGroup : error === 'noVariant' ? names[0] : clashing[error === 'twice' ? 1 : 0];
   if (!field) return el.addVariantBtn.focus();

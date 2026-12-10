@@ -46,9 +46,10 @@ export interface VariantRow {
   price: number;
   cost: number;
   stock?: number;
+  image?: string;
 }
 
-const filled = (rows: VariantRow[]) => rows.filter((row) => row.id || row.variant.trim() || row.price || row.cost || row.stock);
+const filled = (rows: VariantRow[]) => rows.filter((row) => row.id || row.variant.trim() || row.price || row.cost || row.stock || row.image);
 const realName = (group: string, row: VariantRow) => groupedName(group, row.variant.trim()).slice(0, MAX_NAME);
 
 export type GroupPlan = { ok: true; save: Product[]; remove: Product[] } | { ok: false; error: 'groupName' | 'noVariant' | 'twice' | 'nameTaken' | 'groupTaken'; name?: string };
@@ -73,7 +74,7 @@ export function planGroup(groupName: string, rows: VariantRow[], shared: { color
     // Only a changed name is checked: older data may hold names differing only in case, and those must stay editable.
     if (name !== before?.name && nameTaken(name, others)) return { ok: false, error: 'nameTaken', name };
     // `type` undefined (not left out) so a variant moved to General drops it; in a Simple category an existing variant keeps its stock number, a new one gets none.
-    save.push({ ...before, id: before?.id ?? generateUUID(), name, price: row.price, cost: row.cost, color: shared.color, payments: [...shared.payments], group, type: placed.type, stock: shared.stock ? (row.stock ?? 0) : before?.stock });
+    save.push({ ...before, id: before?.id ?? generateUUID(), name, price: row.price, cost: row.cost, color: shared.color, payments: [...shared.payments], group, type: placed.type, image: row.image, stock: shared.stock ? (row.stock ?? 0) : before?.stock });
   }
   return { ok: true, save, remove: members.filter((product) => !save.some((saved) => saved.id === product.id)) };
 }
@@ -81,7 +82,7 @@ export function planGroup(groupName: string, rows: VariantRow[], shared: { color
 /** Switching Group off: possible with exactly one variant, which becomes a normal product keeping its full real name. */
 export function ungroup(group: string, rows: VariantRow[]) {
   const kept = filled(rows);
-  return kept.length === 1 ? { id: kept[0].id, name: realName(group.trim(), kept[0]), price: kept[0].price, cost: kept[0].cost, ...(kept[0].stock !== undefined && { stock: kept[0].stock }) } : null;
+  return kept.length === 1 ? { id: kept[0].id, name: realName(group.trim(), kept[0]), price: kept[0].price, cost: kept[0].cost, ...(kept[0].stock !== undefined && { stock: kept[0].stock }), ...(kept[0].image && { image: kept[0].image }) } : null;
 }
 
 /** Names are identity, so two that differ only in case would look like one product: refused. `originalName` is the product being renamed. */

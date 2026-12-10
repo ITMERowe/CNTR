@@ -88,7 +88,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await page.fill('#editGroup', 'Holo');
   const holo = page.locator('#editVariants .variant-row').first();
   const cells = await holo.locator('input').evaluateAll((inputs) => inputs.map((input) => !input.hidden));
-  check(`${at} one-price variant rows hide Price and Stock`, cells.join() === 'true,false,true,false' && !(await shown('#variantPriceLabel')) && !(await shown('#variantStockLabel')), cells);
+  check(`${at} one-price variant rows hide Price and Stock`, cells.join() === 'true,false,true,false' && !(await shown('#editVariants .variant-num:nth-child(1)')) && !(await shown('#editVariants .variant-num:nth-child(3)')), cells);
   await holo.locator('input').nth(0).fill('A6');
   await holo.locator('input').nth(2).fill('2000');
   check(`${at} one-price rows fit`, (await overflow()) === 0);
@@ -165,6 +165,10 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const chip = async (name) => { await page.click(`#typeChips .type-chip >> text="${name}"`); await sleep(200); };
   const stock = async (name) => (await stored('cntrProducts')).find((p) => p.name === name)?.stock;
   const half = (name) => page.locator(`.pay-add[data-payment="Cash"][aria-label*="${name}"]`);
+  // A group's half opens the variant sheet; the card sells.
+  const card = page.locator('.variant-card[data-variant="Poster Miku A4"]');
+  const openSheet = async () => { await page.locator('.tile-group .pay-add[data-payment="Cash"]').click(); await sleep(400); };
+  const sellVariant = async () => { await openSheet(); await card.click(); await sleep(300); };
   const overflow = () => page.evaluate(() => [...document.querySelectorAll('.screen.active *')].filter((node) => !node.closest('.type-chips:not(.type-chips-wrap), .color-picker') && node.getBoundingClientRect().right > window.innerWidth + 1).length);
 
   const chips = await page.locator('#typeChips .type-chip').allTextContents();
@@ -173,21 +177,28 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} tile shows no stock label while there is stock`, (await page.locator('.tile-stock').count()) === 0);
 
   const heightBefore = (await page.locator('.tile').boundingBox()).height;
-  await half('Poster Miku A4').click();
-  await sleep(200);
+  await sellVariant();
   const heightAfter = (await page.locator('.tile').boundingBox()).height;
   check(`${at} selling out never grows the tile`, heightAfter <= heightBefore + 1, [heightBefore, heightAfter]);
   check(`${at} a sale lowers stock`, (await stock('Poster Miku A4')) === 0);
-  check(`${at} Stock at 0: sold out, sale blocked, restock offered`, (await page.locator('.pay.is-out').count()) === 2 && (await page.locator('.tile-stock').count()) === 1);
+  const tileOut = await page.locator('.tile-stock').count();
+  await openSheet();
+  const out = { card: await card.getAttribute('class'), text: await card.textContent() };
+  await card.click();
+  await sleep(300);
+  const blocked = { sales: (await stored('cntrSales')).length, restock: await page.isVisible('#restockOverlay'), stock: await stock('Poster Miku A4') };
+  check(`${at} Stock at 0: sold out, sale blocked, restock offered`, tileOut === 1 && out.card.includes('is-out') && out.text.includes('Sold out') && blocked.sales === 1 && blocked.restock && blocked.stock === 0, { tileOut, out, blocked });
+  await page.click('#restockCloseBtn');
+  await sleep(300);
   check(`${at} sold out fits`, (await overflow()) === 0);
   if (process.env.CNTR_SHOTS) await page.screenshot({ path: `${process.env.CNTR_SHOTS}/soldout-${width}.png` });
   await page.click('.pay-undo:not(:disabled)');
   await sleep(500);
   check(`${at} undo gives it back`, (await stock('Poster Miku A4')) === 1);
 
-  await half('Poster Miku A4').click();
-  await sleep(200);
-  await page.locator('.pay.is-out .pay-add').first().click();
+  await sellVariant();
+  await openSheet();
+  await card.click();
   await page.fill('#restockInput', '10');
   await page.click('#restockAddBtn');
   await sleep(300);

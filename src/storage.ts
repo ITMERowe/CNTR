@@ -13,6 +13,10 @@ export const LIVE_EVENT_KEY = 'cntrLiveEvent';
 export const PAST_EVENTS_KEY = 'cntrEvents';
 export const SETTINGS_KEY = 'cntrSettings';
 export const CATEGORIES_KEY = 'cntrCategories';
+/** Variant pictures by product id: each stored once, apart from the product lists that change with every Stock sale. */
+export const PICTURES_KEY = 'cntrPictures';
+// What a sale, expense or event writes. These go in even when the rest of a batch does not fit.
+const MONEY_KEYS = [TX_STORAGE_KEY, EVENT_COST_STORAGE_KEY, LIVE_EVENT_KEY, PAST_EVENTS_KEY];
 
 export const CURRENCIES: Currency[] = ['IDR', 'USD', 'EUR', 'SGD', 'AUD', 'GBP', 'JPY', 'MYR'];
 
@@ -22,7 +26,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   newDayOnDateChange: false,
   autoSort: false,
   compactTiles: false,
-  collapsedGroups: [],
   sound: true,
   theme: 'dark',
   language: 'en',
@@ -75,6 +78,16 @@ function flush(): Promise<void> {
         try {
           await store.write(batch);
         } catch (error) {
+          // A full phone must never lose a sale: try the money keys on their own. A category update stays whole.
+          const money = [...batch].filter(([key]) => MONEY_KEYS.includes(key));
+          if (money.length && money.length < batch.size && !batch.has(CATEGORIES_KEY)) {
+            try {
+              await store.write(new Map(money));
+              for (const [key] of money) batch.delete(key);
+            } catch {
+              // Even those do not fit: they stay in the batch and are retried.
+            }
+          }
           // Keep the batch for the retry, unless a newer value for the same key arrived meanwhile.
           for (const [key, value] of batch) if (!pending.has(key)) pending.set(key, value);
           console.error('Saving failed', error);
@@ -226,21 +239,51 @@ function serializeSales(sales: SaleRecord[]) {
   }));
 }
 
+const readPictures = () => readJson<Record<string, string>>(PICTURES_KEY, {});
+
+/** Whether about `chars` more characters fit, with room left for sales. Only the browser's localStorage has a small quota. */
+export function roomFor(chars: number) {
+  if (store !== localStorageStore) return true;
+  try {
+    localStorage.setItem('cntrSpaceTest', 'x'.repeat(chars + 100_000));
+    localStorage.removeItem('cntrSpaceTest');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Written only when a picture changed. `products` is every product: a picture no product has is dropped. */
+export function savePictures(products: Product[]) {
+  const pictures: Record<string, string> = {};
+  for (const product of products) if (product.id && product.image) pictures[product.id] = product.image;
+  const value = Object.keys(pictures).length ? JSON.stringify(pictures) : null;
+  if (value !== (cache.get(PICTURES_KEY) ?? null)) persist(PICTURES_KEY, value);
+}
+
 // One product list for every category; the old Stock mode keys stay, unused, after the update below.
+// A picture from before cntrPictures (or from an older backup) is still on its product, and moves on the next save.
+function loadList(key: string): Product[] {
+  const pictures = readPictures();
+  return readArray<Product>(key).map((product) => (product.id && pictures[product.id] ? { ...product, image: pictures[product.id] } : product));
+}
+
+const saveList = (key: string, products: Product[]) => writeJson(key, products.map(({ image, ...product }) => (product.id ? product : { ...product, image })));
+
 export function loadProducts(): Product[] {
-  return readArray<Product>(PRODUCT_STORAGE_KEY);
+  return loadList(PRODUCT_STORAGE_KEY);
 }
 
 export function saveProducts(products: Product[]) {
-  writeJson(PRODUCT_STORAGE_KEY, products);
+  saveList(PRODUCT_STORAGE_KEY, products);
 }
 
 export function loadProductHistory(): Product[] {
-  return readArray<Product>(PRODUCT_HISTORY_STORAGE_KEY);
+  return loadList(PRODUCT_HISTORY_STORAGE_KEY);
 }
 
 export function saveProductHistory(products: Product[]) {
-  writeJson(PRODUCT_HISTORY_STORAGE_KEY, products);
+  saveList(PRODUCT_HISTORY_STORAGE_KEY, products);
 }
 
 export const loadCategories = (): Category[] => readArray<Category>(CATEGORIES_KEY);
@@ -346,7 +389,6 @@ export function loadSettings(): AppSettings {
     newDayOnDateChange: typeof stored.newDayOnDateChange === 'boolean' ? stored.newDayOnDateChange : DEFAULT_SETTINGS.newDayOnDateChange,
     autoSort: stored.autoSort === true,
     compactTiles: stored.compactTiles === true,
-    collapsedGroups: Array.isArray(stored.collapsedGroups) ? stored.collapsedGroups.filter((name) => typeof name === 'string') : [],
     sound: typeof stored.sound === 'boolean' ? stored.sound : DEFAULT_SETTINGS.sound,
     theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : resolveTheme(),
     language: stored.language === 'en' || stored.language === 'id' ? stored.language : initialLanguage(navigator.language, freshInstall),

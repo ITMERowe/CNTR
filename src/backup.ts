@@ -51,11 +51,14 @@ export const MAX_NAME = 1000;
 // A huge name in a hand-made backup would only slow the phone down; real names are far shorter.
 const isName = (value: unknown) => isString(value) && (value as string).length <= MAX_NAME;
 
+// What the app itself makes: a shrunk JPEG, far under this length.
+const isPicture = (value: unknown) => isString(value) && (value as string).startsWith('data:image/jpeg') && (value as string).length <= 200_000;
+
 function checkProduct(item: unknown) {
   // `payments` is optional (older backups have none): 1 or 2 method names.
   const payments = isObject(item) ? item.payments : undefined;
   const paymentsOk = payments === undefined || (Array.isArray(payments) && payments.length >= 1 && payments.length <= 2 && payments.every(isString));
-  return isObject(item) && (item.id === undefined || isString(item.id)) && isName(item.name) && isNumber(item.price) && isNumber(item.cost) && isString(item.color) && paymentsOk && (item.group === undefined || isName(item.group))
+  return isObject(item) && (item.id === undefined || isString(item.id)) && isName(item.name) && isNumber(item.price) && isNumber(item.cost) && isString(item.color) && paymentsOk && (item.group === undefined || isName(item.group)) && (item.image === undefined || isPicture(item.image))
     && (item.type === undefined || isName(item.type)) && (item.stock === undefined || (Number.isInteger(item.stock) && (item.stock as number) >= 0));
 }
 
@@ -70,7 +73,7 @@ function checkBundle(item: unknown) {
 function checkCategory(item: unknown) {
   const bundle = isObject(item) ? item.bundle : undefined;
   const bundleOk = bundle === undefined || (isObject(bundle) && isNumber(bundle.size) && isNumber(bundle.price) && isBundle(bundle.size as number, bundle.price as number));
-  return isObject(item) && isName(item.name) && (item.counting === 'simple' || item.counting === 'stock') && (item.pricing === 'category' || item.pricing === 'product') && (item.price === undefined || isNumber(item.price)) && (item.cost === undefined || isNumber(item.cost)) && (item.default === undefined || item.default === true) && bundleOk;
+  return isObject(item) && isName(item.name) && (item.counting === 'simple' || item.counting === 'stock') && (item.pricing === 'category' || item.pricing === 'product') && (item.price === undefined || isNumber(item.price)) && (item.cost === undefined || isNumber(item.cost)) && (item.default === undefined || item.default === true) && (item.color === undefined || /^#[0-9a-f]{6}$/i.test(String(item.color))) && bundleOk;
 }
 
 // shortcut: the label is English only (no i18n key yet); add one when the Category screen brings its copy (Task 4).
@@ -117,6 +120,7 @@ const CHECKS: Record<string, (value: unknown) => string | null> = {
   cntrProducts: (value) => checkList(value, checkProduct, t('products')),
   cntrProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
   cntrCategories: checkCategories,
+  cntrPictures: (value) => (isObject(value) && Object.values(value as object).every(isPicture) ? null : t('backup.damaged', { label: t('products') })),
   cntrStockProducts: (value) => checkList(value, checkProduct, t('products')),
   cntrStockProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
   cntrStockBundles: (value) => checkList(value, checkBundle, t('bundle.title')),
@@ -201,8 +205,11 @@ export function importProducts(stored: Map<string, string>, file: Map<string, st
   const lower = (text?: string) => (text ?? '').toLowerCase();
   // An old file (two lists per mode) becomes one list plus categories; a new one already is.
   const moved = categoryUpdate(file)?.values ?? file;
-  const fileActive = list<Product>(moved, 'cntrProducts');
-  const fileHistory = list<Product>(moved, 'cntrProductHistory');
+  // The file's pictures ride on its products; the next product save here files them under cntrPictures.
+  const pictures = JSON.parse(file.get('cntrPictures') ?? '{}') as Record<string, string>;
+  const withPicture = (product: Product) => (product.id && pictures[product.id] ? { ...product, image: pictures[product.id] } : product);
+  const fileActive = list<Product>(moved, 'cntrProducts').map(withPicture);
+  const fileHistory = list<Product>(moved, 'cntrProductHistory').map(withPicture);
   const fileCategories = repairCategories(list<Category>(moved, 'cntrCategories'), [...fileActive, ...fileHistory]);
   const active = list<Product>(stored, 'cntrProducts');
   const history = list<Product>(stored, 'cntrProductHistory');

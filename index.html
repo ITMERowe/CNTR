@@ -213,13 +213,6 @@
               <h1 class="page-title" data-i18n="products">Products</h1>
               <button class="icon-btn icon-btn-soft" id="productsAddBtn" type="button" title="Add product" data-i18n-title="add_product" aria-label="Add product" data-i18n-aria="add_product"><i data-icon="plus"></i></button>
             </div>
-            <section class="category-section">
-              <div class="card-head">
-                <h2 class="card-title" data-i18n="category.categories">Categories</h2>
-                <button class="icon-btn icon-btn-soft" id="addCategoryBtn" type="button" title="Add category" data-i18n-title="category.add" aria-label="Add category" data-i18n-aria="category.add"><i data-icon="plus"></i></button>
-              </div>
-              <div class="list list-card category-list" id="categoryList" hidden></div>
-            </section>
             <div class="stack" id="productHistoryList"></div>
           </div>
         </section>
@@ -344,12 +337,6 @@
                 <div class="payment-options" id="editPayments" role="group" aria-labelledby="editPaymentsLabel"></div>
               </div>
               <div class="field variants reveal" id="variantsField" hidden>
-                <div class="variant-row variant-head" aria-hidden="true">
-                  <span class="field-label" data-i18n="product.variant">Variant</span>
-                  <span class="field-label" id="variantPriceLabel">Price</span>
-                  <span class="field-label" id="variantCostLabel">Cost</span>
-                  <span class="field-label" id="variantStockLabel" data-i18n="stock.stock" hidden>Stock</span>
-                </div>
                 <div class="variant-list" id="editVariants"></div>
                 <button class="btn btn-secondary add-variant" id="addVariantBtn" type="button"><i data-icon="plus"></i><span data-i18n="product.addVariant">Add variant</span></button>
               </div>
@@ -372,6 +359,10 @@
                 <span class="field-label" data-i18n="name">Name</span>
                 <input class="input input-lg" id="categoryName" maxlength="100" type="text" placeholder="e.g. Poster" data-i18n-placeholder="category.namePlaceholder" autocomplete="off" />
               </label>
+              <div class="field">
+                <span class="field-label" data-i18n="color">Color</span>
+                <div id="categoryColorSlot"></div>
+              </div>
               <div class="field">
                 <span class="field-label" id="categoryCountingLabel" data-i18n="category.counting">Counting</span>
                 <div class="type-chips type-chips-wrap" id="categoryCounting" role="group" aria-labelledby="categoryCountingLabel">
@@ -426,6 +417,27 @@
         <button class="tab" data-tab="historyScreen" type="button"><i data-icon="history"></i><span class="tab-label" data-i18n="history">History</span></button>
         <button class="tab" data-tab="settingsScreen" type="button"><i data-icon="settings"></i><span class="tab-label" data-i18n="settings">Settings</span></button>
       </nav>
+
+      <div class="sheet-overlay" id="addOverlay">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+          <div class="sheet-header">
+            <h2 class="sheet-title" id="addTitle" data-i18n="products.add">Add</h2>
+            <button type="button" class="icon-btn" id="addCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
+          </div>
+          <button class="btn btn-primary btn-block" id="addProductChoice" type="button" data-i18n="add_product">Add product</button>
+          <button class="btn btn-secondary btn-block" id="addCategoryBtn" type="button" data-i18n="category.add">Add category</button>
+        </div>
+      </div>
+
+      <div class="sheet-overlay" id="variantOverlay">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="variantTitle">
+          <div class="sheet-header">
+            <h2 class="sheet-title" id="variantTitle"></h2>
+            <button type="button" class="icon-btn" id="variantCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
+          </div>
+          <div id="variantList"></div>
+        </div>
+      </div>
 
       <div class="sheet-overlay" id="restockOverlay">
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="restockTitle">

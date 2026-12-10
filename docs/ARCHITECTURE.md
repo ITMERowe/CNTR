@@ -49,9 +49,10 @@ Dependencies point one way: `views/` and `ui/` read `state.ts`; `state.ts` never
 
 | Type | Meaning |
 |---|---|
-| `Product` | `name`, `price`, `cost`, `color`, `payments` (1–2 of `PAYMENT_METHODS` in `src/payments.ts`; missing on older data = Cash + QRIS). Optional `group`: products sharing it are one Sell tile (one row per variant) and share the group's colour and payments; the name is the full "Group Variant" and reports ignore the group. Products have an `id`; new sales store it as `productId`, and older sales (before ids) match by name, so names stay unique (case-insensitive). |
+| `Product` | `name`, `price`, `cost`, `color`, `payments` (1–2 of `PAYMENT_METHODS` in `src/payments.ts`; missing on older data = Cash + QRIS). Optional `group`: products sharing it are one Sell tile (a variant sheet on Sell) and share the group's colour and payments; the name is the full "Group Variant" and reports ignore the group. Products have an `id`; new sales store it as `productId`, and older sales (before ids) match by name, so names stay unique (case-insensitive). |
 | `SaleRecord` | One sell tap: product name and `productId`, price and cost *at the time*, payment (one of `PAYMENT_METHODS`, or `Free` for price 0), timestamp, and `bundleId` on bundle sales (`price` is then the item's part). |
-| `Category` | `{ name, counting: 'simple' \| 'stock', pricing: 'category' \| 'product', price?, bundle?: { size, price } }`. A product's `type` names its category (none = `General`, which always exists: `loadedCategories` adds it in memory, and saves it only when `cntrCategories` is already stored); names are unique without case. `stock` counts only in Stock categories: a new product in a Simple one has none, and one moved or edited there keeps its number. Rules in `categories.ts`. |
+| `Product.image` | A variant's picture: JPEG data URL, longest side 320px. In memory on the product; stored once in `cntrPictures`, not in past events |
+| `Category` | `{ name, counting: 'simple' \| 'stock', pricing: 'category' \| 'product', price?, color?, bundle?: { size, price } }`. A product's `type` names its category (none = `General`, which always exists: `loadedCategories` adds it in memory, and saves it only when `cntrCategories` is already stored); names are unique without case. `stock` counts only in Stock categories: a new product in a Simple one has none, and one moved or edited there keeps its number. Rules in `categories.ts`. |
 | `Bundle` | Old Stock mode: `{ type, size, price }`, one per type; read only by the category update and old backups (categories hold bundles: `Category.bundle`). |
 | `EventCost` | An event expense: `id`, `name`, `amount`, optional `productIds` (the products it pays for: in that event their per-item cost counts as 0, see `withLinkedCosts()`). |
 | `LiveEventMeta` | The live event's `id`, `name` (null = default "Event <date>"), `startedAt` and `dayBreaks` (times End day was pressed). Its sales and expenses are the live `cntrSales` / `cntrEventCosts`. |
@@ -63,7 +64,7 @@ Event maths live in `src/events.ts` (pure, Node-tested): `splitDays()` (a sale b
 
 Because older sales match by name, the product editor refuses a name that collides with another product, ignoring case (it would merge them). Renaming a product also renames its recorded sales.
 
-Groups are made in the editor: with the Group switch on it edits the whole group (group name, shared colour and payments, one row per variant). `planGroup` (`groups.ts`) turns the form into the products to save and hide, all or nothing: existing variants keep their ids (sales and expense links follow), a removed row is hidden like Delete, and a clashing group or name refuses the save. Opening any grouped product opens its whole group; the switch turns off only with one variant left (`ungroup`).
+Groups are made in the editor: with the Group switch on it edits the whole group (group name, shared colour and payments, one card per variant). `planGroup` (`groups.ts`) turns the form into the products to save and hide, all or nothing: existing variants keep their ids (sales and expense links follow), a removed row is hidden like Delete, and a clashing group or name refuses the save. Opening any grouped product opens its whole group; the switch turns off only with one variant left (`ungroup`).
 
 ## State
 
@@ -87,7 +88,8 @@ Data is a set of JSON values under these keys. On the phone they live in an SQLi
 | `cntrEventCosts` | The live event's expenses |
 | `cntrLiveEvent` | The live event's name, start and day breaks (`LiveEventMeta`); created on first launch from the existing sales |
 | `cntrEvents` | Past events (`PastEvent[]`), oldest first |
-| `cntrSettings` | Currency, compact money, new day on date change, sort by best sellers, compact tiles, `collapsedGroups` (folded Sell groups, lowercased), sound effects, `theme` (light/dark, resolved from the phone once), `language` (en/id; saved on first launch: `id` only for a fresh install on an Indonesian phone) |
+| `cntrPictures` | Variant pictures by product id (JPEG data URLs, at most 200,000 characters each), written only when one changes; backups carry it, and older inline `image` fields are still read |
+| `cntrSettings` | Currency, compact money, new day on date change, sort by best sellers, compact tiles, sound effects, `theme` (light/dark, resolved from the phone once), `language` (en/id; saved on first launch: `id` only for a fresh install on an Indonesian phone) |
 
 - List loaders only accept arrays, so corrupt data falls back to empty instead of crashing startup.
 - Settings are cached in memory (`fmt()` runs for every amount on screen); `saveSettings()` invalidates the cache.
@@ -165,3 +167,5 @@ What every change must keep true (the product reasons are in `PRODUCT.md`):
 - `npx tsc --noEmit` and `npm test` (Node unit tests in `tests/*.test.ts`: event maths, report maths, groups, storage and backups, payments, i18n, config).
 - `npm run build`, then `npm run test:e2e`: browser suites in `tests/e2e/` against `vite preview` (port 4320, or `CNTR_URL`), including a fake Android bridge with an in-memory SQLite for data-safety. A new screen, flow or rule gets a check there.
 - CI (`.github/workflows/build-apk.yml`) runs the browser tests, then builds a signed APK on every push. Branches: `dev` (daily work) → `main` (tested) → `playstore` (releases only: a push there creates the GitHub Release and uploads to Google Play). Release notes come from the version's section in `CHANGELOG.md`.
+
+A full phone never loses a sale: when a write batch fails, the sales, expense and event keys are written on their own, and the rest is retried (`storage.ts`).
