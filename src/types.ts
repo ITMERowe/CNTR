@@ -29,6 +29,8 @@ export interface SaleRecord {
   timestamp: Date;
   /** Shared by the sales of one bundle; `price` is then the item's part of the bundle price. */
   bundleId?: string;
+  /** Whether the sale took 1 from stock, so undo gives back only what was taken; missing on older sales. */
+  stockTaken?: boolean;
 }
 
 /** Old Stock mode bundle: `size` items of one type for `price`. Categories hold bundles now; read only by the update. */

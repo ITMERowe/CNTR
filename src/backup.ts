@@ -63,7 +63,7 @@ function checkProduct(item: unknown) {
 }
 
 function checkSale(item: unknown) {
-  return isObject(item) && isName(item.product) && (item.productId === undefined || isString(item.productId)) && isNumber(item.price) && isNumber(item.cost) && (item.bundleId === undefined || isString(item.bundleId)) && isString(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
+  return isObject(item) && isName(item.product) && (item.productId === undefined || isString(item.productId)) && isNumber(item.price) && isNumber(item.cost) && (item.bundleId === undefined || isString(item.bundleId)) && (item.stockTaken === undefined || typeof item.stockTaken === 'boolean') && isString(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
 }
 
 function checkBundle(item: unknown) {

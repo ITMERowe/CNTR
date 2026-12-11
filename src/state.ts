@@ -72,12 +72,13 @@ function storeProducts() {
 /** Active products, then history. */
 export const everyProduct = () => [...state.products, ...state.productHistory];
 
-/** Adds to a product's stock (negative for a sale) and saves it. A Simple category's kept number is left alone. */
+/** Adds to a product's stock (negative for a sale) and saves it. A Simple category's kept number is left alone. Returns whether stock changed. */
 export function addStock(id: string | undefined, delta: number) {
   const product = everyProduct().find((item) => item.id === id);
-  if (!product || !isStock(state.categories, product)) return;
-  if (!changeStock([state.products, state.productHistory], id, delta)) return;
+  if (!product || !isStock(state.categories, product)) return false;
+  if (!changeStock([state.products, state.productHistory], id, delta)) return false;
   storeProducts();
+  return true;
 }
 
 /** Keeps the last entry for each product name. */
@@ -180,9 +181,8 @@ function startSale() {
 /** Records a sale. Returns true if it started a new day. */
 export function recordSale(product: Product, payment: string) {
   const { newDay, timestamp } = startSale();
-  state.sales.push({ product: product.name, productId: product.id, price: product.price, cost: product.cost, payment, timestamp });
+  state.sales.push({ product: product.name, productId: product.id, price: product.price, cost: product.cost, payment, timestamp, stockTaken: addStock(product.id, -1) });
   saveSales();
-  addStock(product.id, -1);
   return newDay;
 }
 
@@ -191,9 +191,8 @@ export function recordBundle(picks: Product[], price: number, payment: string) {
   const { newDay, timestamp } = startSale();
   const shares = splitPrice(price, picks.length);
   const bundleId = generateUUID();
-  picks.forEach((product, i) => state.sales.push({ product: product.name, productId: product.id, price: shares[i], cost: product.cost, payment, timestamp, bundleId }));
+  picks.forEach((product, i) => state.sales.push({ product: product.name, productId: product.id, price: shares[i], cost: product.cost, payment, timestamp, bundleId, stockTaken: addStock(product.id, -1) }));
   saveSales();
-  for (const product of picks) addStock(product.id, -1);
   return newDay;
 }
 
@@ -213,7 +212,8 @@ export function removeLastSale(productName: string, payment: string) {
   if (!gone.size) return 0;
   state.sales.splice(0, state.sales.length, ...state.sales.filter((sale) => !gone.has(sale)));
   saveSales();
-  for (const sale of gone) addStock(sale.productId, 1);
+  // Sales from before `stockTaken` give their stock back: most of them took it.
+  for (const sale of gone) if (sale.stockTaken !== false) addStock(sale.productId, 1);
   return gone.size;
 }
 
