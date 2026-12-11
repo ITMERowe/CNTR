@@ -266,6 +266,8 @@ test('bundles are checked in a backup and imported only with a category that is 
   for (const bad of [{ ...good, size: 1 }, { ...good, price: 0 }, { size: 3, price: 1 }]) assert.equal(file({ cntrStockBundles: [bad] }).ok, false);
   assert.equal(file({ cntrSales: [{ product: 'A', price: 1, cost: 0, payment: 'Cash', timestamp: '2026-12-08T00:00:00Z', bundleId: 5 }] }).ok, false);
   assert.equal(file({ cntrStockBundles: [good] }).ok, true);
+  const sold = (stockTaken: unknown) => file({ cntrSales: [{ product: 'A', price: 1, cost: 0, payment: 'Cash', timestamp: '2026-12-08T00:00:00Z', stockTaken }] }).ok;
+  assert.deepEqual([sold(false), sold(true), sold('no')], [true, true, false]);
 
   const item = (name: string, type: string) => ({ name, type, price: 1, cost: 0, color: '#000000', stock: 1 });
   const stored = new Map([['cntrCategories', JSON.stringify([{ name: 'Poster', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 90000 } }])]]);

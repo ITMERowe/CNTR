@@ -294,6 +294,35 @@ await page.close();
   await page.close();
 }
 
+{
+  // Sold while its category was Simple, undone after it became Stock: no stock was taken, so none comes back (#11).
+  const page = await browser.newPage({ viewport: { width: 412, height: 892 } });
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(URL);
+  const poster = product('a', 'Poster Miku', 'Poster', 30000, 2);
+  const counting = (value) => page.evaluate((v) => { localStorage.cntrCategories = JSON.stringify([{ name: 'Poster', counting: v, pricing: 'product' }]); }, value);
+  await page.evaluate((list) => {
+    localStorage.clear();
+    localStorage.cntrProducts = localStorage.cntrProductHistory = list;
+    localStorage['cntrMeta.tutorialDone'] = '1';
+  }, JSON.stringify([poster]));
+  await counting('simple');
+  await page.reload();
+  await sleep(900);
+  const read = () => page.evaluate(() => ({ stock: JSON.parse(localStorage.cntrProducts)[0].stock, sales: JSON.parse(localStorage.cntrSales || '[]').map((sale) => sale.stockTaken) }));
+  await page.click('.tile[data-product="Poster Miku"] [data-payment="Cash"][data-action="plus"]');
+  await sleep(500);
+  const sold = await read();
+  await counting('stock');
+  await page.reload();
+  await sleep(900);
+  await page.click('.tile[data-product="Poster Miku"] [data-payment="Cash"][data-action="minus"]');
+  await sleep(500);
+  const undone = await read();
+  check('undo adds no stock to a sale that took none', sold.sales[0] === false && undone.sales.length === 0 && undone.stock === 2, { sold, undone });
+  await page.close();
+}
+
 check('no page errors', errors.length === 0, errors);
 await browser.close();
 done();
