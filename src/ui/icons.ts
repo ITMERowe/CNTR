@@ -23,6 +23,7 @@ import {
   Pencil,
   Plus,
   QrCode,
+  Search,
   Settings,
   Tent,
   Trash2,
@@ -59,6 +60,7 @@ export const ICONS = {
   event: Tent,
   trash: Trash2,
   close: X,
+  search: Search,
 } satisfies Record<string, IconNode>;
 
 export type IconName = keyof typeof ICONS;

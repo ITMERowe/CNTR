@@ -220,7 +220,7 @@ p {
   align-items: center;
   gap: var(--s2);
   min-height: 52px;
-  margin: var(--s2) 0 var(--s3);
+  margin: var(--s2) 0 0;
 }
 
 .topbar-actions {
@@ -345,7 +345,7 @@ p {
   font-weight: var(--fw-bold);
   letter-spacing: -0.035em;
   line-height: var(--lh-tight);
-  margin-top: var(--s1);
+  margin-top: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -570,7 +570,7 @@ p {
   grid-template-columns: minmax(0, 1fr);
   /* Each tile keeps its own height, so a taller tile doesn't stretch the ones beside it. */
   align-items: start;
-  gap: var(--s2);
+  gap: var(--s3);
   padding: var(--s2) var(--s4) var(--s4);
 }
 
@@ -629,8 +629,8 @@ p {
 
 .product-name {
   min-width: 0;
-  /* Never wider than one payment button below (tile-pay's two 1fr columns, same gap): matches the clicker it names. */
-  max-width: calc((100cqw - var(--s2)) / 2);
+  /* The free space up to the pencil; a name only wraps or cuts when that is full. */
+  max-width: 100%;
   font-size: var(--fs-lg); /* the same as a group's title: every tile's name reads at one size */
   font-weight: var(--fw-bold);
   letter-spacing: -0.02em;
@@ -641,10 +641,6 @@ p {
 }
 
 /* A long name shrinks first; a very long one also wraps to a 2nd line (SalesGrid.tsx picks the class by length). */
-.product-name.is-long {
-  font-size: var(--fs-md);
-}
-
 .product-name.is-wrap {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -929,11 +925,11 @@ p {
   user-select: none;
 }
 
-.is-reordering .tile {
+.is-reordering :is(.tile, .variant-row) {
   transition: transform var(--dur-2) var(--ease-out);
 }
 
-.is-reordering .tile.is-dragging {
+.is-reordering :is(.tile, .variant-row).is-dragging {
   position: relative;
   z-index: 2;
   transition: none;
@@ -999,6 +995,10 @@ p {
   gap: var(--s3);
   min-height: 36px;
   margin-bottom: var(--s3);
+}
+
+.card-total {
+  margin-left: auto;
 }
 
 .card-title {
@@ -1349,6 +1349,20 @@ p {
   transition: background-color var(--dur-tap);
 }
 
+.product-edit-btn {
+  position: relative;
+  padding-right: var(--s8);
+}
+
+.product-edit-btn .icon {
+  position: absolute;
+  right: var(--s2);
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+}
+
 .product-edit-btn:active {
   background: var(--surface-2);
 }
@@ -1429,21 +1443,17 @@ p {
   height: 18px;
   margin: 0 15px;
   color: var(--text-3);
-  transform: rotate(-90deg);
   transition: transform var(--dur-2) var(--ease-out);
 }
 
 .product-group[open] > .product-group-title .icon {
-  transform: none;
+  transform: rotate(180deg);
 }
 
 .product-group .product-item {
   margin-left: var(--s4);
 }
 
-#productHistoryList .product-section + .product-section {
-  margin-top: var(--s3);
-}
 
 .switch-track {
   position: relative;
@@ -1633,6 +1643,7 @@ p {
 .rank-name {
   flex: 1;
   min-width: 0;
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1798,9 +1809,8 @@ p {
 
 .group-title {
   margin: 0 0 var(--s2) 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
-  color: var(--text-3);
 }
 
 .group-body {
@@ -1985,12 +1995,11 @@ p {
 #productEditScreen .form,
 .form-part {
   display: grid;
-  gap: var(--s2);
+  gap: var(--s3);
 }
 
 #saveProductBtn {
   min-height: 48px;
-  margin-top: var(--s2);
 }
 
 #productEditScreen .field {
@@ -2013,9 +2022,37 @@ p {
   border-radius: var(--r-lg);
 }
 
+.variant-hint:not(:has(+ .variant-list > :nth-child(2))) {
+  display: none;
+}
+
 .variant-list {
   display: grid;
   gap: var(--s2);
+}
+
+/* Holding a card's × (or an expense's trash) fills the whole card or row, so what goes is plain. */
+:is(.variant-row, .bundle-row, .cost-item) {
+  position: relative;
+}
+
+:is(.variant-row, .bundle-row) > .variant-remove,
+:is(.variant-row, .bundle-row) > .variant-remove:active,
+.cost-item .delete-cost,
+.cost-item .delete-cost:active {
+  position: static;
+  transform: none; /* a pressed button's scale would hold the fill inside the button */
+}
+
+:is(.variant-row, .bundle-row) > .variant-remove > .hold-fill,
+.cost-item .delete-cost > .hold-fill {
+  z-index: 3;
+  border-radius: var(--r-md);
+}
+
+/* Held to drag; a long press elsewhere on a card must not select its labels. */
+.variant-row {
+  user-select: none;
 }
 
 /* Each variant is one card: its picture, then name and × over its own labelled price, cost and stock. */
@@ -2388,6 +2425,72 @@ p {
   font-size: var(--fs-xs);
 }
 
+/* The pencil sits over the head's right end, outside the summary. */
+.product-section[data-category] {
+  position: relative;
+}
+
+.category-head {
+  padding-right: 48px;
+  list-style: none;
+}
+
+summary.category-head {
+  cursor: pointer;
+}
+
+.category-head::-webkit-details-marker {
+  display: none;
+}
+
+.category-head .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
+  transform: rotate(-90deg);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.category-fold[open] > .category-head .icon {
+  transform: none;
+}
+
+.category-edit {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+/* Category screen: short enough that Save shows without scrolling on a phone. */
+@media (max-width: 899px) {
+  #categoryEditScreen .form {
+    gap: var(--s3);
+  }
+}
+
+#categoryEditScreen .field-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+#categoryEditScreen .color-swatch {
+  min-height: 56px;
+  align-items: center;
+  padding-block: var(--s2);
+}
+
+#categoryEditScreen .swatch-name {
+  font-size: var(--fs-md);
+}
+
+#categoryEditScreen .swatch-price:empty {
+  display: none;
+}
+
 #addOverlay .btn + .btn {
   margin-top: var(--s2);
 }
@@ -2607,7 +2710,6 @@ p {
   gap: var(--s2);
   min-width: 0;
   min-height: 52px;
-  margin-bottom: var(--s3);
 }
 
 .event-name {
@@ -2658,10 +2760,6 @@ p {
 }
 
 /* A past event's dates sit right under its name (the 52px name row already leaves air below the text). */
-.event-name-row:has(+ .event-when) {
-  margin-bottom: 0;
-}
-
 .event-when {
   margin: calc(var(--s2) * -1) 0 0;
   font-size: var(--fs-xs);
@@ -3519,6 +3617,21 @@ body.is-editing-event .content {
 
 /* ---------- Stock mode ---------- */
 
+.sell-search {
+  padding: var(--s1) var(--s4) var(--s3);
+}
+
+.sell-search .input {
+  width: 100%;
+  min-height: 48px;
+}
+
+.search-none {
+  padding: var(--s6) var(--s4);
+  text-align: center;
+  color: var(--text-3);
+}
+
 .type-chips {
   display: flex;
   gap: var(--s2);
@@ -3548,6 +3661,7 @@ body.is-editing-event .content {
 .type-chips-wrap {
   flex-wrap: wrap;
   padding: 0;
+  overflow: visible; /* else each chip's larger hit area lets the row scroll 4px and cuts the pills */
 }
 
 .type-chip {
@@ -3793,13 +3907,14 @@ button.list-row {
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
-  z-index: 5;
+  bottom: 0;
+  z-index: 6;
   display: grid;
-  gap: var(--s2);
-  padding: calc(var(--s3) + env(safe-area-inset-top)) var(--s3) var(--s3);
+  gap: var(--s3);
+  padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
   background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
 }
 
 .bundle-bar[hidden],
@@ -3811,6 +3926,7 @@ button.list-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--s3);
 }
 
 .bundle-bar-head .btn {
@@ -3818,34 +3934,108 @@ button.list-row {
   border: 1px solid var(--line-strong);
 }
 
-.bundle-picks {
+.bundle-title {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  max-height: 120px; /* a third row peeks, so more picks are seen to scroll */
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bundle-count {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.bundle-progress {
+  display: flex;
+  gap: var(--s1);
+  height: 6px;
+}
+
+.bundle-progress i {
+  flex: 1;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+}
+
+.bundle-progress i.is-on {
+  background: var(--accent);
+}
+
+/* Big bundles: one bar, filled by --filled. */
+.bundle-progress i:only-child:not(.is-on) {
+  background: linear-gradient(90deg, var(--accent) var(--filled, 0%), var(--line-strong) 0);
+}
+
+.bundle-picks {
+  max-height: min(208px, 26dvh); /* four rows; more scroll */
   overflow-y: auto;
+  background: var(--surface-1);
+  border-radius: var(--r-md);
 }
 
 .bundle-pick {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--s2);
-  max-width: 100%;
-  min-height: 44px;
-  padding: 0 var(--s3);
-  border-radius: var(--r-pill);
-  background: var(--ink-soft, var(--bg));
+  gap: var(--s3);
+  min-height: 52px;
+  padding: 0 var(--s1) 0 var(--s3);
+}
+
+.bundle-pick + .bundle-pick {
+  border-top: 1px solid var(--line);
+}
+
+.bundle-thumb {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.bundle-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .bundle-pick-name {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: flex;
+  flex-direction: column;
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+
+.bundle-pick-name small {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.bundle-times {
+  flex: none;
+  font-weight: var(--fw-bold);
 }
 
 .bundle-pick-x {
   flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--text-3);
+  font-size: var(--fs-lg);
+}
+
+.bundle-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: var(--text-3);
+}
+
+.bundle-total strong {
+  font-size: var(--fs-lg);
+  color: var(--text);
 }
 
 .bundle-pay {
@@ -3858,14 +4048,92 @@ button.list-row {
   white-space: nowrap;
 }
 
-body.is-picking .pay-add:disabled {
+/* While picking: two columns of small tiles, and room to scroll the last ones above the sheet. */
+body.is-picking .content {
+  padding-bottom: calc(var(--bar-h, 0px) + var(--s4));
+}
+
+@media (max-width: 1039px) {
+  body.is-picking .sales-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tile.tile-pick {
+  padding: 0;
+}
+
+.tile-pick.is-out {
   opacity: 0.45;
 }
 
-/* While picking, a tile has one button, with no method name (the payment is chosen in the bar). The label keeps its space, so nothing moves. */
-body.is-picking .tile-group-pays,
-body.is-picking .tile-pay .pay-label {
-  visibility: hidden;
+.tile-pick .pay {
+  position: relative;
+}
+
+.tile.tile-pick .pay-add {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s1);
+  width: 100%;
+  min-height: 92px;
+  padding: var(--s3);
+  text-align: left;
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--r-lg);
+}
+
+.tile-pick .pay-add .product-name {
+  max-width: calc(100% - 32px); /* room for the badge */
+}
+
+.pick-sub {
+  min-height: 24px;
+  font-size: var(--fs-sm);
+  padding-right: 48px; /* the minus */
+}
+
+/* A picked tile's corner is the minus's; the badge says it was picked. */
+.tile-pick .pay-add:has(+ .pick-badge) > .icon {
+  display: none;
+}
+
+.tile-pick .pay-add > .icon {
+  position: absolute;
+  right: var(--s3);
+  bottom: var(--s3);
+  width: 20px;
+  height: 20px;
+}
+
+.pick-badge {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  min-width: 26px;
+  line-height: 26px;
+  text-align: center;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--tile);
+  font-weight: var(--fw-bold);
+  pointer-events: none;
+}
+
+.tile.tile-pick .pay-undo {
+  position: absolute;
+  right: var(--s1);
+  bottom: var(--s1);
+  top: auto;
+  width: 44px;
+  height: 44px;
+}
+
+.tile.tile-pick .pay-undo:disabled {
+  display: none;
 }
 
 @media (min-width: 720px) {
@@ -3874,35 +4142,23 @@ body.is-picking .tile-pay .pay-label {
   }
 }
 
-/* Phone landscape: the pick bar is one row, and the revenue is never the part that shrinks. */
+/* Phone landscape: little height, so no progress bar and a shorter list; pay stays in view. */
 @media (max-height: 500px) {
   .bundle-bar {
-    display: flex;
-    align-items: center;
-    padding-block: calc(var(--s2) + env(safe-area-inset-top)) var(--s2);
+    gap: var(--s1);
+    padding-block: var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));
   }
 
-  .bundle-bar-head {
-    flex: none;
-    gap: var(--s2);
+  .bundle-progress,
+  .bundle-total {
+    display: none;
   }
 
   .bundle-picks {
-    flex: 1;
-    min-width: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    max-height: 52px;
   }
 
-  .bundle-pick {
-    flex: none;
-    max-width: 180px;
-  }
-
-  .bundle-pay {
-    flex: none;
-  }
-
+  /* The revenue is never the part that shrinks. */
   .hero .hero-figure {
     flex: none;
   }
@@ -4131,4 +4387,126 @@ body.is-picking .tile-pay .pay-label {
 .type-chip.has-color[aria-pressed="true"] {
   background: var(--chip);
   color: var(--chip-ink);
+}
+
+/* A fully sold-out tile fades, as in bundle picking; filter, because the entrance animation owns opacity. A tap still restocks. */
+.tile.is-out:not(.tile-pick) {
+  filter: opacity(0.45);
+}
+
+/* Pictures in the Products list, only where a product has one. */
+.product-pic {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  object-fit: cover;
+}
+
+.product-edit-btn.has-pic {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--s3);
+}
+
+.product-edit-btn.has-pic .product-pic {
+  grid-row: span 2;
+}
+
+.product-group-title .product-pic {
+  margin-right: var(--s3);
+}
+
+.product-group-title .product-pic + .product-group-main {
+  flex: 1;
+}
+
+/* One bundle on the Category screen: a card like a variant's. */
+.bundle-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  align-items: end;
+  gap: var(--s2);
+  padding: var(--s2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+}
+
+.bundle-row + .bundle-row {
+  margin-top: var(--s2);
+}
+
+/* Products: each category is one card, folded or open; its rows sit inside, not in a second card. */
+#productHistoryList .product-section[data-category] {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.product-section[data-category] .category-head {
+  min-height: 56px;
+  padding-left: var(--s4);
+}
+
+.product-section[data-category] .category-edit {
+  top: 6px;
+  right: var(--s1);
+}
+
+.category-fold > .list-card {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+/* The Category screen's Bundle switch sits in the form, not in the Sell page's margins. */
+#categoryBundleField .bundle-switch {
+  margin: 0;
+}
+
+#categoryBundles {
+  margin-top: var(--s2);
+}
+
+/* Compact tiles also tighten the picking tiles, so products stay in view. */
+.is-compact .tile.tile-pick {
+  padding: 0;
+}
+
+.is-compact .tile.tile-pick .pay-add {
+  min-height: 82px; /* name above, the 44px minus below: they never touch */
+  padding: var(--s2) var(--s3);
+}
+
+/* Sell: the bundles take one row, scrolling sideways like the category chips. */
+.bundle-pills {
+  align-items: center;
+}
+
+.bundle-pills-label {
+  flex: none;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--text-3);
+}
+
+/* Picking tiles show the whole name: two lines, and smaller on a narrow tile before a word has to break. */
+.tile-pick .pay-add .product-name {
+  max-width: 100%;
+  font-size: min(var(--fs-lg), 11.5cqw);
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The count sits on the corner, so a picked tile's name keeps the full width. */
+.tile-pick .pick-badge {
+  top: calc(-1 * var(--s1));
+  right: calc(-1 * var(--s1));
+  box-shadow: 0 0 0 2px var(--bg);
 }

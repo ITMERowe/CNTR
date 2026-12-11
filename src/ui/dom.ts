@@ -1,3 +1,4 @@
+import { createIconElement } from './icons';
 // Static elements from index.html and the shared UI chrome: toast, confirm dialog, scroll lock, navigation.
 import { state } from '../state';
 import { t } from '../i18n';
@@ -7,9 +8,7 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 export const el = {
   grid: byId<HTMLDivElement>('grid'),
   typeChips: byId<HTMLDivElement>('typeChips'),
-  bundleSwitchRow: byId<HTMLLabelElement>('bundleSwitchRow'),
-  bundleSwitchText: byId<HTMLSpanElement>('bundleSwitchText'),
-  bundleToggle: byId<HTMLInputElement>('bundleToggle'),
+  bundleSwitches: byId<HTMLDivElement>('bundleSwitches'),
   bundleBar: byId<HTMLDivElement>('bundleBar'),
   // Categories (Products tab) and the Category screen
   addCategoryBtn: byId<HTMLButtonElement>('addCategoryBtn'),
@@ -25,8 +24,10 @@ export const el = {
   categoryPriceLabel: byId<HTMLSpanElement>('categoryPriceLabel'),
   categoryPrice: byId<HTMLInputElement>('categoryPrice'),
   categoryBundleField: byId<HTMLDivElement>('categoryBundleField'),
-  categoryBundleSize: byId<HTMLInputElement>('categoryBundleSize'),
-  categoryBundlePrice: byId<HTMLInputElement>('categoryBundlePrice'),
+  categoryBundleOn: byId<HTMLInputElement>('categoryBundleOn'),
+  categoryBundleBody: byId<HTMLDivElement>('categoryBundleBody'),
+  categoryBundles: byId<HTMLDivElement>('categoryBundles'),
+  addBundleBtn: byId<HTMLButtonElement>('addBundleBtn'),
   saveCategoryBtn: byId<HTMLButtonElement>('saveCategoryBtn'),
   deleteCategoryBtn: byId<HTMLButtonElement>('deleteCategoryBtn'),
   moveCategoryOverlay: byId<HTMLDivElement>('moveCategoryOverlay'),
@@ -60,7 +61,12 @@ export const el = {
   productsAddBtn: byId<HTMLButtonElement>('productsAddBtn'),
   sellMenuBtn: byId<HTMLButtonElement>('sellMenuBtn'),
   sellMenu: byId<HTMLDivElement>('sellMenu'),
+  sellSearchBtn: byId<HTMLButtonElement>('sellSearchBtn'),
+  sellSearch: byId<HTMLDivElement>('sellSearch'),
+  sellSearchInput: byId<HTMLInputElement>('sellSearchInput'),
+  searchNone: byId<HTMLParagraphElement>('searchNone'),
   autoSortToggle: byId<HTMLInputElement>('autoSortToggle'),
+  soldOutLastToggle: byId<HTMLInputElement>('soldOutLastToggle'),
   compactTilesToggle: byId<HTMLInputElement>('compactTilesToggle'),
   // Product editor
   productEditTitle: byId<HTMLHeadingElement>('productEditTitle'),
@@ -249,6 +255,14 @@ export function holdToDelete(onHeld: () => void, onAsk: () => void) {
       event.preventDefault(); // Android's long-press menu would end the hold
     },
   };
+}
+
+/** The red copy of the icon that a hold wipes in, for buttons built in code. */
+export function holdFill() {
+  const fill = Object.assign(document.createElement('span'), { className: 'hold-fill' });
+  fill.setAttribute('aria-hidden', 'true');
+  fill.append(createIconElement('close'));
+  return fill;
 }
 
 /** holdToDelete for a plain DOM button. */

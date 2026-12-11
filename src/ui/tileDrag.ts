@@ -1,10 +1,13 @@
 // Sell: hold a tile, then drag it to move it (up/down in one column; anywhere on tablets' multi-column grid). A plain tap still sells; a hold never does.
-// shortcut: the page doesn't scroll while dragging, so a tile moves only within what's on screen; add edge auto-scroll if long lists need it.
+// The product editor reuses it for variant cards. Near the top or bottom edge the page scrolls, so a long list can be crossed.
 import { feedback } from '../feedback';
 
 const HOLD_MS = 400;
 /** A finger that moves this far before the hold is up is scrolling, not picking up a tile. */
 const SLOP_PX = 8;
+/** A held finger this close to an edge of the page scrolls it, by SCROLL_PX a frame. */
+const EDGE_PX = 80;
+const SCROLL_PX = 8;
 
 interface Drag {
   tile: HTMLElement;
@@ -17,12 +20,19 @@ interface Drag {
   step: number;
   startX: number;
   startY: number;
+  /** The scrolling page and where it stood at pick up: the boxes above were measured there. */
+  scroller: Element;
+  startScroll: number;
+  x: number;
+  y: number;
   from: number;
   to: number;
 }
 
-/** `enabled` is read on each touch (off while tiles are auto-sorted); `onDrop` gets the product name and its new index. */
-export function initTileDrag(grid: HTMLElement, enabled: () => boolean, onDrop: (name: string, to: number) => void) {
+/** `enabled` is read on each touch (off while tiles are auto-sorted); `onDrop` gets the product name, its new index and the element.
+ *  A hold that starts on `ignore` does nothing (text fields keep their own long press). */
+export function initTileDrag(grid: HTMLElement, enabled: () => boolean, onDrop: (name: string, to: number, item: HTMLElement) => void, item = '.tile', ignore = '') {
+  let scrolling = 0;
   let timer = 0;
   let down: { x: number; y: number } | null = null;
   let drag: Drag | null = null;
@@ -30,12 +40,14 @@ export function initTileDrag(grid: HTMLElement, enabled: () => boolean, onDrop: 
   let swallowClick = false;
 
   function pickUp(tile: HTMLElement, x: number, y: number) {
-    const tiles = [...grid.querySelectorAll<HTMLElement>('.tile')];
+    const tiles = [...grid.querySelectorAll<HTMLElement>(item)];
     const rects = tiles.map((node) => node.getBoundingClientRect());
     const from = tiles.indexOf(tile);
     const style = getComputedStyle(grid);
     const cols = style.gridTemplateColumns.split(' ').length;
-    drag = { tile, tiles, rects, cols, step: rects[from].height + parseFloat(style.rowGap), startX: x, startY: y, from, to: from };
+    const scroller = grid.closest('.content') ?? document.documentElement;
+    drag = { tile, tiles, rects, cols, step: rects[from].height + (parseFloat(style.rowGap) || 0), startX: x, startY: y, scroller, startScroll: scroller.scrollTop, x, y, from, to: from };
+    scrolling = requestAnimationFrame(edgeScroll);
     swallowClick = true;
     grid.classList.add('is-reordering');
     tile.classList.add('is-dragging');
@@ -44,9 +56,11 @@ export function initTileDrag(grid: HTMLElement, enabled: () => boolean, onDrop: 
 
   function move(x: number, y: number) {
     if (!drag) return;
-    const { tile, tiles, rects, cols, step, startX, startY, from } = drag;
+    const { tile, tiles, rects, cols, step, startX, startY, from, scroller, startScroll } = drag;
+    drag.x = x;
+    drag.y = y;
     const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-    const dy = y - startY;
+    const dy = y - startY + scroller.scrollTop - startScroll;
     if (cols === 1) {
       // One column: it passes a tile once its middle passes that tile's middle; the others slide by its height.
       tile.style.transform = `translateY(${dy}px)`;
@@ -72,7 +86,18 @@ export function initTileDrag(grid: HTMLElement, enabled: () => boolean, onDrop: 
     });
   }
 
+  function edgeScroll() {
+    if (!drag) return;
+    const box = drag.scroller.getBoundingClientRect();
+    const by = drag.y < box.top + EDGE_PX ? -SCROLL_PX : drag.y > Math.min(box.bottom, innerHeight) - EDGE_PX ? SCROLL_PX : 0;
+    const before = drag.scroller.scrollTop;
+    if (by) drag.scroller.scrollTop += by;
+    if (drag.scroller.scrollTop !== before) move(drag.x, drag.y);
+    scrolling = requestAnimationFrame(edgeScroll);
+  }
+
   function release(commit = true) {
+    cancelAnimationFrame(scrolling);
     window.clearTimeout(timer);
     down = null;
     if (!drag) return;
@@ -82,15 +107,16 @@ export function initTileDrag(grid: HTMLElement, enabled: () => boolean, onDrop: 
     grid.classList.remove('is-reordering');
     tile.classList.remove('is-dragging');
     feedback('step');
-    if (commit && to !== from) onDrop(tile.dataset.product!, to);
+    if (commit && to !== from) onDrop(tile.dataset.product!, to, tile);
     // The click (if any) comes right after pointerup; after that, taps sell again.
     window.setTimeout(() => (swallowClick = false));
   }
 
   grid.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || !enabled()) return;
-    const tile = (event.target as Element).closest<HTMLElement>('.tile');
-    if (!tile) return;
+    const target = event.target as Element;
+    const tile = target.closest<HTMLElement>(item);
+    if (!tile || (ignore && target.closest(ignore))) return;
     down = { x: event.clientX, y: event.clientY };
     timer = window.setTimeout(() => pickUp(tile, event.clientX, event.clientY), HOLD_MS);
   });
@@ -103,7 +129,7 @@ export function initTileDrag(grid: HTMLElement, enabled: () => boolean, onDrop: 
   window.addEventListener('pointercancel', () => release(false));
   // While a tile is held the page must not scroll under it.
   grid.addEventListener('touchmove', (event) => drag && event.preventDefault(), { passive: false });
-  grid.addEventListener('contextmenu', (event) => event.preventDefault());
+  grid.addEventListener('contextmenu', (event) => ignore && (event.target as Element).closest(ignore) ? undefined : event.preventDefault());
   grid.addEventListener(
     'click',
     (event) => {

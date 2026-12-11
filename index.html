@@ -15,6 +15,7 @@
         <div class="topbar-row">
           <h1 class="page-title brand" id="sellTitle" aria-label="CNTR">CNTR</h1>
           <div class="topbar-actions">
+            <button class="icon-btn icon-btn-soft" id="sellSearchBtn" type="button" aria-expanded="false" aria-controls="sellSearch" title="Search" data-i18n-title="search" aria-label="Search" data-i18n-aria="search"><i data-icon="search"></i></button>
             <button class="icon-btn icon-btn-soft" id="openProductEdit" type="button" title="Add product" data-i18n-title="add_product" aria-label="Add product" data-i18n-aria="add_product"><i data-icon="plus"></i></button>
             <button class="icon-btn icon-btn-soft" id="sellMenuBtn" type="button" aria-expanded="false" aria-controls="sellMenu" title="Sell options" data-i18n-title="sell_options" aria-label="Sell options" data-i18n-aria="sell_options"><i data-icon="more"></i></button>
             <div class="menu" id="sellMenu" hidden>
@@ -22,6 +23,13 @@
                 <span class="group-row-label"><span data-i18n="auto_sort">Sort by best sellers</span><small data-i18n="auto_sort_hint">Turn off to drag tiles into your own order</small></span>
                 <span class="switch">
                   <input type="checkbox" id="autoSortToggle" role="switch" />
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+              <label class="group-row" for="soldOutLastToggle">
+                <span class="group-row-label"><span data-i18n="sold_last">Sold out last</span><small data-i18n="sold_last_hint">Sold-out tiles move to the bottom</small></span>
+                <span class="switch">
+                  <input type="checkbox" id="soldOutLastToggle" role="switch" />
                   <span class="switch-track" aria-hidden="true"></span>
                 </span>
               </label>
@@ -41,15 +49,13 @@
       <main class="content">
         <p class="storage-alert" id="storageAlert" role="alert" hidden></p>
         <section class="screen active" tabindex="-1" id="salesScreen">
+          <div class="sell-search" id="sellSearch" hidden>
+            <input class="input" id="sellSearchInput" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search products" data-i18n-placeholder="search.placeholder" aria-label="Search products" data-i18n-aria="search.placeholder" />
+          </div>
           <div class="type-chips" id="typeChips" role="group" aria-label="Categories" data-i18n-aria="category.categories" hidden></div>
-          <label class="group-row bundle-switch" id="bundleSwitchRow" for="bundleToggle" hidden>
-            <span class="group-row-label" id="bundleSwitchText">Bundle</span>
-            <span class="switch">
-              <input type="checkbox" id="bundleToggle" role="switch" />
-              <span class="switch-track" aria-hidden="true"></span>
-            </span>
-          </label>
+          <div class="type-chips bundle-pills" id="bundleSwitches" role="group" aria-label="Bundle" data-i18n-aria="bundle.title" hidden><span class="bundle-pills-label"></span></div>
           <div class="sales-grid" id="grid"></div>
+          <p class="search-none" id="searchNone" role="status" data-i18n="search.none" hidden>No product matches.</p>
         </section>
 
         <section class="screen" tabindex="-1" id="eventScreen">
@@ -85,7 +91,7 @@
               <button class="icon-btn" id="pastEventEditBtn" type="button" title="Edit event" data-i18n-title="edit_event" aria-label="Edit event" data-i18n-aria="edit_event"><i data-icon="pencil"></i></button>
             </div>
             <div class="stack" id="pastEventCard"></div>
-            <button class="btn btn-block btn-delete" id="pastEventDeleteBtn" type="button"><i data-icon="trash"></i><span data-i18n="delete_event">Delete event</span></button>
+            <button class="btn btn-block btn-delete hold-delete" id="pastEventDeleteBtn" type="button"><i data-icon="trash"></i><span data-i18n="delete_event">Delete event</span><span class="hold-fill" aria-hidden="true"><i data-icon="trash"></i><span data-i18n="hold.hint">Hold to delete</span></span></button>
             <div class="edit-bar" id="pastEventEditBar" hidden>
               <button type="button" class="btn btn-secondary" id="pastEventCancelBtn" data-i18n="cancel">Cancel</button>
               <button type="button" class="btn btn-primary" id="pastEventSaveBtn" data-i18n="save_changes">Save changes</button>
@@ -318,7 +324,7 @@
                   </label>
                   <label class="field">
                     <span class="field-label" id="editCostLabel">Cost</span>
-                    <input class="input" id="editCost" type="text" inputmode="decimal" autocomplete="off" />
+                    <input class="input" id="editCost" type="text" inputmode="decimal" placeholder="0" autocomplete="off" />
                   </label>
                 </div>
                 <label class="field" id="stockField" hidden>
@@ -337,6 +343,7 @@
                 <div class="payment-options" id="editPayments" role="group" aria-labelledby="editPaymentsLabel"></div>
               </div>
               <div class="field variants reveal" id="variantsField" hidden>
+                <p class="field-hint variant-hint" data-i18n="product.dragHint">Hold a card to move it.</p>
                 <div class="variant-list" id="editVariants"></div>
                 <button class="btn btn-secondary add-variant" id="addVariantBtn" type="button"><i data-icon="plus"></i><span data-i18n="product.addVariant">Add variant</span></button>
               </div>
@@ -363,14 +370,14 @@
                 <span class="field-label" data-i18n="color">Color</span>
                 <div id="categoryColorSlot"></div>
               </div>
-              <div class="field">
+              <div class="field field-inline">
                 <span class="field-label" id="categoryCountingLabel" data-i18n="category.counting">Counting</span>
                 <div class="type-chips type-chips-wrap" id="categoryCounting" role="group" aria-labelledby="categoryCountingLabel">
                   <button class="type-chip" type="button" data-value="simple" data-i18n="category.simple">Simple</button>
                   <button class="type-chip" type="button" data-value="stock" data-i18n="category.stock">Stock</button>
                 </div>
               </div>
-              <div class="field">
+              <div class="field field-inline">
                 <span class="field-label" id="categoryPricingLabel" data-i18n="category.pricing">Pricing</span>
                 <div class="type-chips type-chips-wrap" id="categoryPricing" role="group" aria-labelledby="categoryPricingLabel">
                   <button class="type-chip" type="button" data-value="category" data-i18n="category.onePrice">One price</button>
@@ -390,21 +397,21 @@
                 </label>
               </div>
               <div class="field reveal" id="categoryBundleField" hidden>
-                <span class="field-label" data-i18n="bundle.title">Bundle</span>
-                <div class="field-row">
-                  <label class="field">
-                    <span class="field-label" data-i18n="bundle.size">How many items</span>
-                    <input class="input" id="categoryBundleSize" type="text" inputmode="numeric" autocomplete="off" placeholder="3" />
-                  </label>
-                  <label class="field">
-                    <span class="field-label" id="categoryBundlePriceLabel" data-i18n="bundle.price">Price for all</span>
-                    <input class="input" id="categoryBundlePrice" type="text" inputmode="decimal" autocomplete="off" />
-                  </label>
+                <label class="group-row bundle-switch" for="categoryBundleOn">
+                  <span class="group-row-label" data-i18n="bundle.title">Bundle</span>
+                  <span class="switch">
+                    <input type="checkbox" id="categoryBundleOn" role="switch" />
+                    <span class="switch-track" aria-hidden="true"></span>
+                  </span>
+                </label>
+                <div id="categoryBundleBody" hidden>
+                  <div id="categoryBundles"></div>
+                  <button class="btn btn-secondary add-variant" id="addBundleBtn" type="button"><i data-icon="plus"></i><span data-i18n="bundle.add">Add bundle</span></button>
                 </div>
               </div>
               </div>
               <button class="btn btn-primary btn-block" id="saveCategoryBtn" type="button" data-i18n="save">Save</button>
-              <button class="btn btn-block btn-delete" id="deleteCategoryBtn" type="button"><i data-icon="trash"></i><span data-i18n="category.delete">Delete category</span></button>
+              <button class="btn btn-block btn-delete hold-delete" id="deleteCategoryBtn" type="button"><i data-icon="trash"></i><span data-i18n="category.delete">Delete category</span><span class="hold-fill" aria-hidden="true"><i data-icon="trash"></i><span data-i18n="hold.hint">Hold to delete</span></span></button>
             </div>
           </div>
         </section>

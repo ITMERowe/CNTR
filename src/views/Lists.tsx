@@ -6,6 +6,7 @@ import { FREE_PAYMENT, paymentClass, productPayments } from '../payments';
 import type { Category, PastEvent, Product, SaleRecord } from '../types';
 import { Icon } from './Icon';
 import { EmptyState, profitClass } from './ReportParts';
+import type { ComponentChildren } from 'preact';
 import { locale, t, tn } from '../i18n';
 
 /** A compact day/month block in place of a generic icon, so rows are told apart at a glance. */
@@ -74,17 +75,18 @@ function ProductRow({ product, active, index, variant, stocked, onEdit, onToggle
   const free = product.price === 0;
   return (
     <div class="product-item" style={{ '--i': index }}>
-      <button class="product-edit-btn" type="button" data-name={product.name} aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product.name)}>
+      <button class={product.image ? 'product-edit-btn has-pic' : 'product-edit-btn'} type="button" data-name={product.name} aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product.name)}>
+        {product.image && <img class="product-pic" src={product.image} alt="" />}
         <strong class="list-title">{variantLabel(product)}</strong>
         <span class="product-item-sub">
-          {/* Free (price 0), as on its Sell tile (one Free counter, no payments); its profit only matters when it has a cost. */}
+          {/* Free (price 0), as on its Sell tile: one Free counter, no payments. */}
           <span>
             {free ? FREE_PAYMENT : fmt(product.price)}
-            {free && !product.cost ? '' : ` · ${t('product.profitEach', { amount: fmt(product.price - product.cost) })}`}
             {stocked && product.stock !== undefined && <> · <span class="nowrap">{t(product.stock ? 'stock.left' : 'stock.soldOut', { count: product.stock })}</span></>}
           </span>
           {!variant && !free && <PayDots methods={productPayments(product)} />}
         </span>
+        <Icon name="pencil" />
       </button>
       <button
         class="product-toggle-btn"
@@ -122,10 +124,12 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
         <ProductRow key={product.name} product={product} active={activeNames.has(product.name)} index={items.indexOf(product)} variant={variant} stocked={stocked(product)} onEdit={onEdit} onToggle={onToggle} />
       );
       if (!tile[0].group) return row(tile[0], false);
+      const pic = tile.find((product) => product.image)?.image;
       return (
         // Folded to start; a tap on the name opens it (re-renders keep what the user chose).
         <details class="product-group" key={`group:${groupKey(tile[0])}`}>
           <summary class="product-group-title">
+            {pic && <img class="product-pic" src={pic} alt="" />}
             <span class="product-group-main">
               <span class="product-group-name">
                 <strong>{withType ? [tile[0].type, tile[0].group].filter(Boolean).join(' ') : tile[0].group}</strong>
@@ -152,20 +156,35 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
         const items = counter.filter((product) => inCategory(product, category.name));
         const onSell = items.filter((product) => activeNames.has(product.name)).length;
         const off = products.filter((product) => inCategory(product, category.name)).length - onSell;
+        const head = (
+          <>
+            <span class="category-dot" style={{ background: category.color ?? 'var(--accent)' }} aria-hidden="true" />
+            <h2 class="category-name">{category.name}</h2>
+            <span class="category-meta">
+              {category.counting === 'stock' && `${t('category.stock')} · `}
+              {t('products.onSellCount', { n: onSell })}
+              {off > 0 && ` · ${off} ${t('products.hidden').toLowerCase()}`}
+            </span>
+          </>
+        );
         return (
           <section class="product-section" data-section="counter" data-category={category.name} key={`category:${category.name}`}>
-            <div class="category-head">
-              <span class="category-dot" style={{ background: category.color ?? 'var(--accent)' }} aria-hidden="true" />
-              <h2 class="category-name">{category.name}</h2>
-              <span class="category-meta">
-                {t(category.counting === 'stock' ? 'category.stock' : 'category.simple')} · {t('products.onSellCount', { n: onSell })}
-                {off > 0 && ` · ${off} ${t('products.hidden').toLowerCase()}`}
-              </span>
-              <button class="icon-btn category-edit" type="button" aria-label={t('edit.named', { name: category.name })} onClick={() => onEditCategory(category.name)}>
-                <Icon name="pencil" />
-              </button>
-            </div>
-            {items.length > 0 && <div class="list list-card">{rows(items, false)}</div>}
+            {items.length > 0 ? (
+              // Folded to start, like the groups: re-renders keep what the seller opened.
+              <details class="category-fold">
+                <summary class="category-head">
+                  {head}
+                  <Icon name="chevron-down" />
+                </summary>
+                <div class="list list-card">{rows(items, false)}</div>
+              </details>
+            ) : (
+              <div class="category-head">{head}</div>
+            )}
+            {/* Beside the summary, not in it, so editing never folds. */}
+            <button class="icon-btn category-edit" type="button" aria-label={t('edit.named', { name: category.name })} onClick={() => onEditCategory(category.name)}>
+              <Icon name="pencil" />
+            </button>
           </section>
         );
       })}
@@ -246,18 +265,21 @@ export function EventChecklist({ events, checked }: { events: PastEvent[]; check
   );
 }
 
-/** Expense sheet: products the expense pays for (values are list indexes; `checked` holds product ids). A group's own box ticks all its variants. */
-export function ProductChecklist({ products, checked }: { products: Product[]; checked: string[] }) {
+/** Expense sheet: products the expense pays for (values are list indexes; `checked` holds product ids). With two or more categories,
+ *  each is one box that ticks all its products, folded; a group inside works the same way. */
+export function ProductChecklist({ products, checked, categories }: { products: Product[]; checked: string[]; categories: Category[] }) {
   const isChecked = (product: Product) => !!product.id && checked.includes(product.id);
-  // The group box follows its variants: ticked when all of them are.
-  const syncGroupBox = (event: Event) => {
-    const group = (event.currentTarget as HTMLElement).closest('.check-group');
-    const box = group?.querySelector<HTMLInputElement>('input.check-all');
-    if (box) box.checked = [...group!.querySelectorAll<HTMLInputElement>('input:not(.check-all)')].every((input) => input.checked);
+  // A category's or group's box follows what is inside it: ticked when all of it is.
+  const syncBoxes = (event: Event) => {
+    const list = (event.currentTarget as HTMLElement).closest('#expenseProducts')!;
+    for (const group of list.querySelectorAll('.check-group')) {
+      group.querySelector<HTMLInputElement>('input.check-all')!.checked = [...group.querySelectorAll<HTMLInputElement>('input:not(.check-all)')].every((input) => input.checked);
+    }
   };
   const tickAll = (event: Event) => {
     const box = event.currentTarget as HTMLInputElement;
-    for (const input of box.closest('.check-group')!.querySelectorAll<HTMLInputElement>('input:not(.check-all)')) input.checked = box.checked;
+    for (const input of box.closest('.check-group')!.querySelectorAll<HTMLInputElement>('input')) input.checked = box.checked;
+    syncBoxes(event);
   };
   const fold = (event: Event) => {
     const button = event.currentTarget as HTMLButtonElement;
@@ -267,41 +289,45 @@ export function ProductChecklist({ products, checked }: { products: Product[]; c
   };
   const row = (product: Product, label: string) => (
     <label class="check-row" key={product.id ?? product.name}>
-      <input type="checkbox" value={products.indexOf(product)} checked={isChecked(product)} onChange={syncGroupBox} />
+      <input type="checkbox" value={products.indexOf(product)} checked={isChecked(product)} onChange={syncBoxes} />
       <span class="check-box" aria-hidden="true" />
       <span class="check-text">
         <strong>{label}</strong>
       </span>
     </label>
   );
-  return (
-    <>
-      {groupTiles(products).map((tile) => {
-        const group = tile[0].group;
-        if (!group) return row(tile[0], tile[0].name);
-        // Folded unless only some of its variants are ticked, so the list stays short; the group's box still ticks them all.
-        const ticked = tile.filter(isChecked).length;
-        const id = `check-variants-${products.indexOf(tile[0])}`;
-        return (
-          <div class="check-group" key={`group:${group.toLowerCase()}`}>
-            <div class="check-group-head">
-              <label class="check-row">
-                <input class="check-all" type="checkbox" checked={ticked === tile.length} onChange={tickAll} />
-                <span class="check-box" aria-hidden="true" />
-                <span class="check-text">
-                  <strong>{group}</strong>
-                </span>
-              </label>
-              <button class="check-fold" type="button" aria-expanded={ticked > 0 && ticked < tile.length} aria-controls={id} aria-label={t('expense.variantsOf', { name: group })} onClick={fold}>
-                <Icon name="chevron-down" />
-              </button>
-            </div>
-            <div class="check-variants" id={id} hidden={!(ticked > 0 && ticked < tile.length)}>
-              {tile.map((product) => row(product, variantLabel(product)))}
-            </div>
-          </div>
-        );
-      })}
-    </>
-  );
+  // Folded unless only some of what is inside is ticked, so the list stays short; the box still ticks it all.
+  const box = (key: string, name: string, label: string, items: Product[], children: ComponentChildren) => {
+    const ticked = items.filter(isChecked).length;
+    const partly = ticked > 0 && ticked < items.length;
+    const id = `check-${key}`;
+    return (
+      <div class="check-group" key={id}>
+        <div class="check-group-head">
+          <label class="check-row">
+            <input class="check-all" type="checkbox" checked={ticked === items.length} onChange={tickAll} />
+            <span class="check-box" aria-hidden="true" />
+            <span class="check-text">
+              <strong>{name}</strong>
+            </span>
+          </label>
+          <button class="check-fold" type="button" aria-expanded={partly} aria-controls={id} aria-label={label} onClick={fold}>
+            <Icon name="chevron-down" />
+          </button>
+        </div>
+        <div class="check-variants" id={id} hidden={!partly}>
+          {children}
+        </div>
+      </div>
+    );
+  };
+  const rows = (items: Product[]) =>
+    groupTiles(items).map((tile) => {
+      const group = tile[0].group;
+      if (!group) return row(tile[0], tile[0].name);
+      return box(`group-${products.indexOf(tile[0])}`, group, t('expense.variantsOf', { name: group }), tile, tile.map((product) => row(product, variantLabel(product))));
+    });
+  const used = categories.map((category) => ({ name: category.name, items: products.filter((product) => inCategory(product, category.name)) })).filter((category) => category.items.length);
+  if (used.length < 2) return <>{rows(products)}</>;
+  return <>{used.map((category, index) => box(`category-${index}`, category.name, t('expense.productsOf', { name: category.name }), category.items, rows(category.items)))}</>;
 }

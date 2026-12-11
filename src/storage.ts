@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   compactMoney: false,
   newDayOnDateChange: false,
   autoSort: false,
+  soldOutLast: false,
   compactTiles: false,
   sound: true,
   theme: 'dark',
@@ -388,6 +389,7 @@ export function loadSettings(): AppSettings {
     // Settings saved before this option (or a damaged value) get the default.
     newDayOnDateChange: typeof stored.newDayOnDateChange === 'boolean' ? stored.newDayOnDateChange : DEFAULT_SETTINGS.newDayOnDateChange,
     autoSort: stored.autoSort === true,
+    soldOutLast: stored.soldOutLast === true,
     compactTiles: stored.compactTiles === true,
     sound: typeof stored.sound === 'boolean' ? stored.sound : DEFAULT_SETTINGS.sound,
     theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : resolveTheme(),

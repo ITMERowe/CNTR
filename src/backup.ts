@@ -70,9 +70,13 @@ function checkBundle(item: unknown) {
   return isObject(item) && isName(item.type) && isNumber(item.size) && isNumber(item.price) && isBundle(item.size as number, item.price as number);
 }
 
+function checkSizePrice(bundle: unknown) {
+  return isObject(bundle) && isNumber(bundle.size) && isNumber(bundle.price) && isBundle(bundle.size as number, bundle.price as number);
+}
+
 function checkCategory(item: unknown) {
-  const bundle = isObject(item) ? item.bundle : undefined;
-  const bundleOk = bundle === undefined || (isObject(bundle) && isNumber(bundle.size) && isNumber(bundle.price) && isBundle(bundle.size as number, bundle.price as number));
+  const { bundle, bundles } = isObject(item) ? item : ({} as Record<string, unknown>);
+  const bundleOk = (bundle === undefined || checkSizePrice(bundle)) && (bundles === undefined || (Array.isArray(bundles) && bundles.length <= 20 && bundles.every(checkSizePrice) && new Set(bundles.map((one) => (one as { size: number }).size)).size === bundles.length));
   return isObject(item) && isName(item.name) && (item.counting === 'simple' || item.counting === 'stock') && (item.pricing === 'category' || item.pricing === 'product') && (item.price === undefined || isNumber(item.price)) && (item.cost === undefined || isNumber(item.cost)) && (item.default === undefined || item.default === true) && (item.color === undefined || /^#[0-9a-f]{6}$/i.test(String(item.color))) && bundleOk;
 }
 

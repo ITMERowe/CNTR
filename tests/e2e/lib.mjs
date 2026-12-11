@@ -6,18 +6,23 @@ export const URL = process.env.CNTR_URL ?? 'http://localhost:4320/';
 // Edge on Windows dev machines; Chrome on CI (preinstalled on GitHub's Ubuntu runners). Override with CNTR_BROWSER.
 // Pages start as if the first-launch tutorial offer was already seen (even after localStorage.clear()),
 // so it doesn't cover what a suite tests; tutorial.test.mjs passes { welcome: true } to see it.
-export async function launch({ welcome = false } = {}) {
+export async function launch({ welcome = false, folds = false } = {}) {
   const browser = await chromium.launch({ channel: process.env.CNTR_BROWSER ?? (process.platform === 'win32' ? 'msedge' : 'chrome') });
   if (welcome) return browser;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
     const context = await newContext(options);
     await context.addInitScript(() => localStorage.setItem('cntrMeta.tutorialOffered', 'test'));
+    // Categories on Products start folded; suites that aren't about that get them open (folds: true keeps the app's way).
+    if (!folds) await context.addInitScript(() => new MutationObserver(() => document.querySelectorAll('.category-fold:not([data-opened])').forEach((fold) => { fold.dataset.opened = ''; fold.open = true; })).observe(document, { childList: true, subtree: true }));
     return context;
   };
   browser.newPage = async (options) => (await browser.newContext(options)).newPage();
   return browser;
 }
+
+/** Opens every category on Products (they start folded). */
+export const unfold = (page) => page.evaluate(() => document.querySelectorAll('.category-fold').forEach((fold) => (fold.open = true)));
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

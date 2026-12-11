@@ -1,8 +1,8 @@
 // Categories: the list in Products and the Category screen (counting, pricing, bundle, rename, delete), on data from Stock mode.
-import { URL, checks, launch, sleep } from './lib.mjs';
+import { URL, checks, launch, sleep, unfold } from './lib.mjs';
 
 const { check, done } = checks();
-const browser = await launch();
+const browser = await launch({ folds: true });
 const errors = [];
 const product = (id, name, type, price, stock) => ({ id, name, ...(type && { type }), price, cost: 7000, color: '#ff4d4d', ...(stock !== undefined && { stock }) });
 const SIMPLE = [product('s', 'Sticker', undefined, 5000)];
@@ -34,7 +34,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const stored = (key) => page.evaluate((k) => JSON.parse(localStorage[k] || '[]'), key);
   const category = async (name) => (await stored('cntrCategories')).find((item) => item.name === name);
   const typed = async (type) => (await stored('cntrProductHistory')).filter((item) => item.type === type);
-  const tab = async (name) => { await page.click(`.tabbar .tab[data-tab="${name}"]`); await sleep(300); };
+  const tab = async (name) => { await page.click(`.tabbar .tab[data-tab="${name}"]`); await sleep(300); if (name === 'productHistoryScreen') await unfold(page); };
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   const screen = () => page.evaluate(() => document.querySelector('.screen.active')?.id);
   const open = async (name) => { await page.locator(`#productHistoryList .product-section[data-category="${name}"] .category-edit`).click(); await sleep(300); };
@@ -43,6 +43,9 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const confirmOpen = () => page.evaluate(() => document.querySelector('#confirmModalOverlay').classList.contains('open'));
   const shot = async (name) => process.env.CNTR_SHOTS && page.screenshot({ path: `${process.env.CNTR_SHOTS}/category-${name}-${width}.png` });
 
+  await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
+  await sleep(300);
+  check(`${at} categories start folded`, (await page.locator('.category-fold').count()) > 0 && (await page.locator('.category-fold[open]').count()) === 0);
   await tab('productHistoryScreen');
   const rows = await page.locator('#productHistoryList .category-name').allTextContents();
   check(`${at} Products lists General and Poster`, rows.includes('General') && rows.includes('Poster'), rows);
@@ -50,12 +53,41 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   check(`${at} Products fits`, (await overflow()) === 0);
   await shot('list');
 
+  // Expense "For products": one folded box per category; it ticks everything inside and follows it.
+  await tab('eventScreen');
+  await page.click('#openAddExpenseBtn');
+  await sleep(300);
+  await page.click('label[for="expenseProductsToggle"]');
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('#expenseProducts > .check-group')].map((g) => ({ name: g.querySelector('strong').textContent, all: g.querySelector('.check-all').checked, ticked: g.querySelectorAll('.check-variants input:checked').length, open: !g.querySelector('.check-variants').hidden })));
+  const folded = await boxes();
+  const poster = page.locator('#expenseProducts > .check-group', { hasText: 'Poster' });
+  await poster.locator('.check-group-head .check-row').click();
+  const all = await boxes();
+  await poster.locator('.check-fold').click();
+  await poster.locator('.check-variants .check-row').first().click();
+  const one = await boxes();
+  const posterOf = (list) => list.find((g) => g.name === 'Poster');
+  check(`${at} For products lists folded categories`, folded.length === 3 && folded.every((g) => !g.open && !g.all), folded);
+  check(`${at} a category box ticks its products, and follows them`, posterOf(all).all && posterOf(all).ticked === 2 && !posterOf(one).all && posterOf(one).ticked === 1, { all, one });
+  await shot('expense');
+  await page.click('#expenseModalCloseBtn');
+  await sleep(300);
+  await tab('productHistoryScreen');
+
   // Add Keychain: Stock, one price.
   await page.click('#productsAddBtn');
   await page.click('#addCategoryBtn');
   await sleep(300);
   check(`${at} + opens the Category screen`, (await screen()) === 'categoryEditScreen');
   await page.fill('#categoryName', 'Keychain');
+  const accent = () => page.evaluate(() => document.querySelector('#categoryEditScreen').style.getPropertyValue('--accent'));
+  await page.click('#colorField');
+  await page.fill('#editColorHexInput', '#b85dff');
+  check(`${at} the screen takes the picked colour`, (await accent()).toLowerCase() === '#b85dff', await accent());
+  await page.fill('#editColorHexInput', '#fd6e6e');
+  check(`${at} the default colour leaves the app accent`, (await accent()) === '');
+  await page.keyboard.press('Escape');
+  check(`${at} chip rows can't scroll their pills out of view`, await page.evaluate(() => getComputedStyle(document.querySelector('#categoryCounting')).overflowY === 'visible'));
   await chip('categoryCounting', 'stock');
   await chip('categoryPricing', 'category');
   await page.fill('#categoryPrice', '15000');
@@ -142,10 +174,16 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   // Bundle: Stock only.
   await open('Print');
   check(`${at} bundle shown for Stock`, await page.isVisible('#categoryBundleField'));
-  await page.fill('#categoryBundleSize', '3');
-  await page.fill('#categoryBundlePrice', '100000');
+  await page.click('label[for="categoryBundleOn"]');
+  check(`${at} Bundle on starts one empty card`, (await page.locator('#categoryBundles .bundle-row').count()) === 1);
+  await page.fill('#categoryBundles input >> nth=0', '3');
+  await page.fill('#categoryBundles input >> nth=1', '100000');
+  await page.click('label[for="categoryBundleOn"]');
+  check(`${at} Bundle off hides the cards`, !(await page.isVisible('#categoryBundleBody')));
+  await page.click('label[for="categoryBundleOn"]');
+  check(`${at} Bundle back on keeps what was typed`, (await page.inputValue('#categoryBundles input >> nth=0')) === '3');
   await save();
-  check(`${at} bundle stored`, JSON.stringify((await category('Print')).bundle) === '{"size":3,"price":100000}', await category('Print'));
+  check(`${at} bundle stored`, JSON.stringify((await category('Print')).bundles) === '[{"size":3,"price":100000}]', await category('Print'));
   await open('General');
   check(`${at} bundle hidden for Simple`, !(await page.isVisible('#categoryBundleField')));
   check(`${at} General can be renamed but not deleted`, !(await page.isDisabled('#categoryName')) && !(await page.isVisible('#deleteCategoryBtn')));
@@ -154,7 +192,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
 
   // Delete with products: pick where they go; a name clash blocks that one.
   await open('Badge');
-  await page.click('#deleteCategoryBtn');
+  await page.press('#deleteCategoryBtn', 'Enter');
   await sleep(300);
   check(`${at} delete asks where the products go`, await page.evaluate(() => document.querySelector('#moveCategoryOverlay').classList.contains('open')));
   const blocked = page.locator('#moveCategoryList .list-row', { hasText: 'Print' });
@@ -172,7 +210,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
 
   // Into General: no type, no prefix; prices, stock and ids stay.
   await open('Keychain');
-  await page.click('#deleteCategoryBtn');
+  await page.press('#deleteCategoryBtn', 'Enter');
   await sleep(300);
   await page.locator('#moveCategoryList .list-row', { hasText: 'General' }).click();
   await sleep(300);
@@ -189,7 +227,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await page.fill('#categoryName', 'Spare');
   await save();
   await open('Spare');
-  await page.click('#deleteCategoryBtn');
+  await page.press('#deleteCategoryBtn', 'Enter');
   await sleep(300);
   check(`${at} an empty category asks plainly`, await confirmOpen());
   await page.click('#confirmModalConfirmBtn');
@@ -223,7 +261,7 @@ await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
 await sleep(300);
 await page.locator('#productHistoryList .product-section[data-category="Poster"] .category-edit').click();
 await sleep(300);
-await page.click('#deleteCategoryBtn');
+await page.press('#deleteCategoryBtn', 'Enter');
 await sleep(300);
 check('only category: says to add another first', (await page.textContent('#moveCategoryText')) === 'Add another category first' && (await page.isVisible('#moveCategoryCancelBtn')));
 await page.close();

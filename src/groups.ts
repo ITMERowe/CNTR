@@ -18,6 +18,13 @@ export function variantLabel(product: Product) {
 export const groupKey = (product: Product) => (product.group ? `${product.type ? `${product.type}\u0000` : ''}${product.group}`.toLowerCase() : '');
 
 /** Sell tiles in order: an ungrouped product alone, a group's variants together where its first variant is. */
+/** Tiles with the typed letters in a product's name or group name, any case; a group stays whole. */
+export function searchTiles(products: Product[], query: string): Product[] {
+  const wanted = query.trim().toLowerCase();
+  const has = (text?: string) => !!text && text.toLowerCase().includes(wanted);
+  return groupTiles(products).filter((tile) => tile.some((product) => has(product.name) || has(product.group))).flat();
+}
+
 export function groupTiles(products: Product[]) {
   const tiles: Product[][] = [];
   const byGroup = new Map<string, Product[]>();
@@ -77,6 +84,13 @@ export function planGroup(groupName: string, rows: VariantRow[], shared: { color
     save.push({ ...before, id: before?.id ?? generateUUID(), name, price: row.price, cost: row.cost, color: shared.color, payments: [...shared.payments], group, type: placed.type, image: row.image, stock: shared.stock ? (row.stock ?? 0) : before?.stock });
   }
   return { ok: true, save, remove: members.filter((product) => !save.some((saved) => saved.id === product.id)) };
+}
+
+/** Puts the items with these ids in the order of `ids`, in the places they already take; the rest don't move. */
+export function reorderByIds(list: Product[], ids: string[]) {
+  const places = list.flatMap((item, i) => (ids.includes(item.id!) ? [i] : []));
+  const sorted = places.map((i) => list[i]).sort((a, b) => ids.indexOf(a.id!) - ids.indexOf(b.id!));
+  places.forEach((place, i) => (list[place] = sorted[i]));
 }
 
 /** Switching Group off: possible with exactly one variant, which becomes a normal product keeping its full real name. */
