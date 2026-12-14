@@ -35,6 +35,9 @@ export function lastSaleAt(event: Pick<PastEvent, 'sales' | 'endedAt'>): string 
   return event.sales.length ? new Date(event.sales.reduce((last, sale) => Math.max(last, time(sale.timestamp)), 0)).toISOString() : event.endedAt;
 }
 
+/** Days that sold anything (at least 1): per-day figures skip days emptied by History edits. */
+export const sellingDays = (sales: SaleRecord[], dayBreaks: string[]) => splitDays(sales, dayBreaks).filter((day) => day.length).length || 1;
+
 /** The sales after the last End day. */
 export function todaySales(sales: SaleRecord[], dayBreaks: string[]): SaleRecord[] {
   const days = splitDays(sales, dayBreaks);

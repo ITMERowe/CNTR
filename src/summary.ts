@@ -51,6 +51,10 @@ export function eventHighlights(event: PastEvent) {
   const top = tally(sales, groupOf).sort((a, b) => b.revenue - a.revenue)[0];
   const topGroup = top ? { name: top.name, count: top.count, revenue: top.revenue, share: share(top.revenue, revenue) } : null;
 
+  // The earner, only when it is not the revenue leader (a high-cost volume item can look like the winner).
+  const earner = tally(sales, groupOf).map((g) => ({ name: g.name, profit: g.revenue - g.cost })).sort((a, b) => b.profit - a.profit)[0];
+  const topEarner = earner && earner.profit > 0 && earner.name !== top.name ? earner : null;
+
   const big = event.expenses.reduce<(typeof event.expenses)[number] | null>((max, cost) => (!max || cost.amount > max.amount ? cost : max), null);
   const biggestExpense = big && big.amount > 0 ? { name: big.name, amount: big.amount, shareOfExpenses: share(big.amount, expenses), shareOfRevenue: share(big.amount, revenue), salesToCover: salesToCover(big.amount) } : null;
 
@@ -72,7 +76,7 @@ export function eventHighlights(event: PastEvent) {
   return {
     net, revenue, productProfit, expenses, salesCount,
     breakEvenSales: net < 0 ? salesToCover(-net) : null,
-    days, bestDayChange, topGroup, biggestExpense,
+    days, bestDayChange, topGroup, topEarner, biggestExpense,
     busiestWindow: windows.length > 1 && busiest && busiest.count > 1 && windows.filter((w) => w.count === busiest.count).length === 1 ? busiest : null,
   };
 }

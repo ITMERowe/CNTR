@@ -4092,10 +4092,6 @@ body.is-picking .content {
   padding: 0;
 }
 
-.tile-pick.is-out {
-  opacity: 0.45;
-}
-
 .tile-pick .pay {
   position: relative;
 }
@@ -4419,9 +4415,17 @@ body.is-picking .content {
   color: var(--chip-ink);
 }
 
-/* A fully sold-out tile fades, as in bundle picking; filter, because the entrance animation owns opacity. A tap still restocks. */
-.tile.is-out:not(.tile-pick) {
-  filter: opacity(0.45);
+/* A fully sold-out tile (also while picking a bundle): only a tint of its colour, a dashed edge and page ink, so its
+   text stays readable in both themes. A tap still restocks. */
+.tile.is-out {
+  --ink: var(--text);
+  --ink-soft: var(--surface-2);
+  --ink-faint: var(--surface-2);
+  --ink-line: var(--line-strong);
+  background: var(--surface-1);
+  background: color-mix(in srgb, var(--tile) 18%, var(--bg));
+  outline: 1px dashed var(--text-3);
+  outline-offset: -1px;
 }
 
 /* Pictures in the Products list, only where a product has one. */
