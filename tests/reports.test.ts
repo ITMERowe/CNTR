@@ -50,3 +50,10 @@ test('report rows: a Stock category is one row with its variants; its bundle sal
   assert.deepEqual(rows.map((r) => [r.name, r.count, r.revenue]), [['Poster', 3, 150000], ['Poster bundles', 1, 80000], ['Mug', 1, 9000]]);
   assert.deepEqual(rows[0].items?.map((r) => [r.name, r.count]), [['Poster Nangong 1', 2], ['Poster Blanc 2', 1]]);
 });
+
+test('report rows: bundle sales stay a bundle row after the category stops counting stock', () => {
+  const now: Category = { name: 'Poster', counting: 'simple', pricing: 'product' };
+  const a: Product = { id: 'a', name: 'Poster A', type: 'Poster', price: 50000, cost: 0, color: '#aa0000' };
+  const rows = buildReportRows([{ ...sale(a.name, 40000, 0), bundleId: 'x1' }], [a], () => '', [now], (c) => `${c} bundles`);
+  assert.deepEqual(rows.map((r) => r.name), ['Poster bundles']);
+});

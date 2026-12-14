@@ -4,9 +4,8 @@ import { eventSummary, formatDay, splitDays, withLinkedCosts } from '../events';
 import { fmt } from '../formatters';
 import { paymentClass, productPayments, sortPayments } from '../payments';
 import { buildReportRows, marginPercent } from '../reports';
-import { state } from '../state';
 import { eventHighlights } from '../summary';
-import type { EventCost, Product, SaleRecord } from '../types';
+import type { EventCost, Product, SaleRecord, Category } from '../types';
 import { holdToDelete } from '../ui/dom';
 import { Icon } from './Icon';
 import { Card, EmptyState, Hero, Highlights, Kpi, PaymentSplit, ProductRows, profitClass } from './ReportParts';
@@ -21,6 +20,7 @@ interface Props {
   sales: SaleRecord[];
   dayBreaks: string[];
   expenses: EventCost[];
+  categories: Category[];
   /** Products to list (the counter's products live, the event's snapshot in History). */
   products: Product[];
   /** Products a linked expense can match (defaults to `products`; live adds the hidden ones). */
@@ -125,8 +125,8 @@ function CountEditor({ days, products, edit }: { days: SaleRecord[][]; products:
 }
 
 /** Per-product rows for a set of sales (only what sold). */
-function ProductBreakdown({ sales, products, colorFor }: { sales: SaleRecord[]; products: Product[]; colorFor: (name: string) => string }) {
-  return <ProductRows rows={buildReportRows(sales, products, colorFor, state.categories, (category) => t('report.bundleRow', { category }))} />;
+function ProductBreakdown({ sales, products, colorFor, categories }: { sales: SaleRecord[]; products: Product[]; colorFor: (name: string) => string; categories: Category[] }) {
+  return <ProductRows rows={buildReportRows(sales, products, colorFor, categories, (category) => t('report.bundleRow', { category }))} />;
 }
 
 export function EventScreen(props: Props) {
@@ -299,12 +299,12 @@ export function EventScreen(props: Props) {
                   <span class="products-day-meta">{tn('count.sale', day.length)}</span>
                   <Icon name="chevron-right" />
                 </summary>
-                <ProductBreakdown sales={day} products={products} colorFor={colorFor} />
+                <ProductBreakdown categories={props.categories} sales={day} products={products} colorFor={colorFor} />
               </details>
             ))
           ) : (
             <Card title={t('products')}>
-              <ProductBreakdown sales={withLinkedCosts(sales, expenses, linkable)} products={products} colorFor={colorFor} />
+              <ProductBreakdown categories={props.categories} sales={withLinkedCosts(sales, expenses, linkable)} products={products} colorFor={colorFor} />
             </Card>
           )}
         </div>

@@ -188,6 +188,7 @@ export function openSheet(overlay: HTMLElement) {
   for (const blocked of document.querySelectorAll<HTMLElement>('.app > header, .app > main, .app > nav')) blocked.inert = true;
   // Cancel (the safe action), not the first input or the primary/destructive button.
   const sheet = overlay.querySelector<HTMLElement>('.sheet');
+  if (sheet) sheet.tabIndex = -1; // focusable, so a sheet without Cancel still takes focus
   // preventScroll: Cancel sits at the bottom; a long sheet must still open at its top (title and first fields).
   (sheet?.querySelector<HTMLElement>('.sheet-actions .btn-secondary') ?? sheet)?.focus({ preventScroll: true });
   if (sheet) {

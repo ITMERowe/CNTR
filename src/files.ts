@@ -2,6 +2,8 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { MAX_BACKUP_BYTES } from './backup';
+import { t } from './i18n';
 
 const FOLDER = 'CNTR';
 
@@ -114,6 +116,8 @@ export function pickTextFile(input: HTMLInputElement): Promise<string | null> {
     input.onchange = () => {
       const file = input.files?.[0];
       if (!file) return resolve(null);
+      // Checked before reading: a wrong, huge file (a video) would run the WebView out of memory.
+      if (file.size > MAX_BACKUP_BYTES) return reject(new Error(t('backup.tooLarge')));
       file.text().then(resolve, reject);
     };
     input.click();

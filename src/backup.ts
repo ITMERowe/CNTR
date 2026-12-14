@@ -9,7 +9,7 @@ import { t } from './i18n.ts';
 export const BACKUP_APP = 'CNTR';
 export const BACKUP_FORMAT = 1;
 // Backups are compact JSON (about 160 bytes a sale): 200 MB is over a million sales, and still stops a wrong, huge file.
-const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
+export const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
 
 export interface BackupFile {
   app: typeof BACKUP_APP;

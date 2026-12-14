@@ -2,7 +2,7 @@ import { inCategory } from '../categories';
 import { eventSummary, formatDay, lastSaleAt } from '../events';
 import { fmt } from '../formatters';
 import { groupKey, groupTiles, variantLabel } from '../groups';
-import { FREE_PAYMENT, paymentClass, productPayments } from '../payments';
+import { paymentClass, productPayments } from '../payments';
 import type { Category, PastEvent, Product, SaleRecord } from '../types';
 import { Icon } from './Icon';
 import { EmptyState, profitClass } from './ReportParts';
@@ -27,7 +27,7 @@ export function RecentSales({ sales, colorFor }: { sales: SaleRecord[]; colorFor
   return (
     <>
       {sales.map((sale, index) => (
-        <div class="list-row" key={`${new Date(sale.timestamp).getTime()}-${index}`} style={{ '--i': index }}>
+        <div class="list-row sale-row" key={`${new Date(sale.timestamp).getTime()}-${index}`} style={{ '--i': index }}>
           <span class="sale-bar" style={{ background: colorFor(sale.product) || 'var(--surface-3)' }} aria-hidden="true" />
           <div class="list-main">
             <strong class="list-title">{sale.product}</strong>
@@ -81,7 +81,7 @@ function ProductRow({ product, active, index, variant, stocked, onEdit, onToggle
         <span class="product-item-sub">
           {/* Free (price 0), as on its Sell tile: one Free counter, no payments. */}
           <span>
-            {free ? FREE_PAYMENT : fmt(product.price)}
+            {free ? t('price.free') : fmt(product.price)}
             {stocked && product.stock !== undefined && <> · <span class="nowrap">{t(product.stock ? 'stock.left' : 'stock.soldOut', { count: product.stock })}</span></>}
           </span>
           {!variant && !free && <PayDots methods={productPayments(product)} />}
@@ -106,7 +106,7 @@ function ProductRow({ product, active, index, variant, stocked, onEdit, onToggle
 /** A folded group says what is inside: how many, the price when they share one, and the stock left. */
 function groupSummary(tile: Product[], stocked: boolean) {
   const parts = [tn('count.variant', tile.length)];
-  if (tile.every((product) => product.price === tile[0].price)) parts.push(tile[0].price ? fmt(tile[0].price) : FREE_PAYMENT);
+  if (tile.every((product) => product.price === tile[0].price)) parts.push(tile[0].price ? fmt(tile[0].price) : t('price.free'));
   const left = tile.reduce((sum, product) => sum + (product.stock ?? 0), 0);
   if (stocked && tile.some((product) => product.stock !== undefined)) parts.push(t(left ? 'stock.left' : 'stock.soldOut', { count: left }));
   return parts.join(' · ');
@@ -206,6 +206,9 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
 const netByEvent = new WeakMap<PastEvent, number>();
 const eventNet = (event: PastEvent) => netByEvent.get(event) ?? netByEvent.set(event, eventSummary(event.sales, event.expenses, event.products).net).get(event)!;
 
+const lastByEvent = new WeakMap<PastEvent, string>();
+const lastSale = (event: PastEvent) => lastByEvent.get(event) ?? lastByEvent.set(event, lastSaleAt(event)).get(event)!;
+
 export function EventList({ events, onOpen }: { events: PastEvent[]; onOpen: (id: string) => void }) {
   if (!events.length) return <EmptyState icon="event" title={t('history.none')} text={t('history.noneText')} />;
   return (
@@ -213,7 +216,7 @@ export function EventList({ events, onOpen }: { events: PastEvent[]; onOpen: (id
       {[...events].reverse().map((event, index) => {
         const net = eventNet(event);
         const first = formatDay(event.startedAt);
-        const last = formatDay(lastSaleAt(event));
+        const last = formatDay(lastSale(event));
         const days = event.dayBreaks.length + 1;
         return (
           <div

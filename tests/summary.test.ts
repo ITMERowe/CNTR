@@ -48,8 +48,8 @@ test('Comifuro 23 highlights', () => {
   assert.deepEqual([h.revenue, h.productProfit, h.expenses, h.net, h.salesCount], [4015000, 3781000, 4409000, -628000, 66]);
   assert.equal(h.breakEvenSales, 11);
   assert.deepEqual(h.days, [
-    { day: 1, count: 25, revenue: 1345000, profit: 1273000, avgSale: 53800 },
-    { day: 2, count: 41, revenue: 2670000, profit: 2508000, avgSale: 65122 },
+    { day: 1, count: 25, revenue: 1345000, profit: 1273000 },
+    { day: 2, count: 41, revenue: 2670000, profit: 2508000 },
   ]);
   // Revenue change is 98.51%, which Math.round makes 99.
   assert.deepEqual(h.bestDayChange, { day: 2, vsDay: 1, salesPct: 64, revenuePct: 99 });

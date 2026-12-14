@@ -1,6 +1,5 @@
 import { fmt } from '../formatters';
 import { variantLabel } from '../groups';
-import { FREE_PAYMENT } from '../payments';
 import type { Product } from '../types';
 import { Icon } from './Icon';
 import { t } from '../i18n';
@@ -9,13 +8,14 @@ interface Props {
   members: Product[];
   count: (product: Product) => number;
   isOut: (product: Product) => boolean;
+  stocked: (product: Product) => boolean;
   /** Picking a bundle: sold out and Free variants can't go in. */
   picking: boolean;
   onChoose: (product: Product) => void;
 }
 
 /** The variant sheet: a picture, name, price and what is left per variant. */
-export function VariantList({ members, count, isOut, picking, onChoose }: Props) {
+export function VariantList({ members, count, isOut, stocked, picking, onChoose }: Props) {
   return (
     <div class="variant-grid">
       {members.map((product) => {
@@ -26,8 +26,8 @@ export function VariantList({ members, count, isOut, picking, onChoose }: Props)
             <span class="variant-thumb">{product.image ? <img src={product.image} alt="" /> : <Icon name="package" />}</span>
             <strong>{variantLabel(product)}</strong>
             <small>
-              {product.price ? fmt(product.price) : FREE_PAYMENT}
-              {(out || product.stock !== undefined) && ` · ${out ? t('stock.soldOut') : t('stock.left', { count: product.stock! })}`}
+              {product.price ? fmt(product.price) : t('price.free')}
+              {(out || (stocked(product) && product.stock !== undefined)) && ` · ${out ? t('stock.soldOut') : t('stock.left', { count: product.stock! })}`}
             </small>
             {out && !picking && <small class="variant-restock">{t('stock.add')}</small>}
             {n > 0 && <small class="variant-sold">{picking ? `×${n}` : t('sell.groupSold', { count: n })}</small>}

@@ -60,12 +60,18 @@ function loadProductLists() {
   state.productHistory = storage.loadProductHistory();
   syncProductState();
   if (assignProductIds()) storeProducts();
+  // Pictures still riding on their products (an import, older data) are filed now: a stock sale saves the lists without them.
+  else storage.savePictures(everyProduct());
 }
 
 /** Both lists and their pictures, in one batch. */
-function storeProducts() {
+function saveProductLists() {
   storage.saveProducts(state.products);
   storage.saveProductHistory(state.productHistory);
+}
+
+function storeProducts() {
+  saveProductLists();
   storage.savePictures(everyProduct());
 }
 
@@ -77,7 +83,7 @@ export function addStock(id: string | undefined, delta: number) {
   const product = everyProduct().find((item) => item.id === id);
   if (!product || !isStock(state.categories, product)) return false;
   if (!changeStock([state.products, state.productHistory], id, delta)) return false;
-  storeProducts();
+  saveProductLists(); // not the pictures: stock never changes one, and rebuilding them would slow the tap
   return true;
 }
 

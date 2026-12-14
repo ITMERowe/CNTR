@@ -2,7 +2,7 @@
 import { ensureProductHistory, generateUUID } from '../data';
 import { feedback } from '../feedback';
 import { CURRENCY_SYMBOLS, formatInputNumber, parseCurrencyInput } from '../formatters';
-import { DEFAULT_PAYMENTS, FREE_PAYMENT, PAYMENT_METHODS, paymentClass, productPayments, togglePayment } from '../payments';
+import { DEFAULT_PAYMENTS, PAYMENT_METHODS, paymentClass, productPayments, togglePayment } from '../payments';
 import { deleteProduct, renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
 import { loadSettings, roomFor } from '../storage';
 import { initTileDrag } from './tileDrag';
@@ -344,7 +344,7 @@ function updatePreview() {
   }
   el.editPreviewName.textContent = el.editName.value.trim() || t('product_name');
   const price = onePrice() ?? parseCurrencyInput(el.editPrice.value, currency());
-  el.editPreviewPrice.textContent = price > 0 ? money(price) : FREE_PAYMENT;
+  el.editPreviewPrice.textContent = price > 0 ? money(price) : t('price.free');
 }
 
 /** Opens the editor for a product by name, whether it is active or only in history. */

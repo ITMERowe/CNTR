@@ -37,6 +37,8 @@ interface Props {
   onRestock: (product: Product) => void;
   /** Sold out: a Stock category's product at 0 (Simple categories never are). */
   isOut: (product: Product) => boolean;
+  /** The product's category counts stock; a number kept from before is not shown otherwise. */
+  stocked: (product: Product) => boolean;
   /** Set while a bundle is being picked: each product is one pick tile (counts by name) instead of selling. */
   picking?: Picking;
   /** Searching mixes categories, so each tile says its own ("Poster Miku"). */
@@ -50,7 +52,7 @@ interface Picking {
   onUnpick: (product: Product) => void;
 }
 
-export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onChoose, onAddProduct, onRestock, isOut, picking, withType }: Props) {
+export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onChoose, onAddProduct, onRestock, isOut, stocked: counted, picking, withType }: Props) {
   const title = (product: Product) => (withType ? product.name : shortName(product));
   const groupTitle = (product: Product) => (withType ? [product.type, product.group].filter(Boolean).join(' ') : product.group!);
   if (!products.length) {
@@ -68,8 +70,8 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
     const count = names.reduce((sum, item) => sum + (picking!.counts.get(item) ?? 0), 0);
     const out = (members ?? [product]).every((item) => isOut(item) || item.price === 0);
     const soldOutAll = (members ?? [product]).every(isOut);
-    const stocked = (members ?? [product]).filter((item) => item.stock !== undefined);
-    const sub = soldOutAll ? t('stock.soldOut') : stocked.length ? t('stock.left', { count: stocked.reduce((sum, item) => sum + item.stock!, 0) }) : members ? tn('count.variant', members.length) : product.price ? fmt(product.price) : FREE_PAYMENT;
+    const stocked = (members ?? [product]).filter((item) => counted(item) && item.stock !== undefined);
+    const sub = soldOutAll ? t('stock.soldOut') : stocked.length ? t('stock.left', { count: stocked.reduce((sum, item) => sum + item.stock!, 0) }) : members ? tn('count.variant', members.length) : product.price ? fmt(product.price) : t('price.free');
     const payment = payMethods(product)[0];
     return (
       <article class={`${needsDarkText(product.color) ? 'tile on-light' : 'tile'} tile-pick${out ? ' is-out' : ''}`} key={`pick:${members ? groupKey(product) : product.name}`} data-product={product.name} data-group={members && product.group} style={{ '--tile': product.color, '--i': index }}>
@@ -95,7 +97,7 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
     <div class="tile-head">
       <div class="tile-meta">
         <h2 class={nameClass(title(product))}>{title(product)}</h2>
-        <Price product={product} out={isOut(product)} />
+        <Price stocked={counted(product)} product={product} out={isOut(product)} />
       </div>
       <button class="tile-edit settings-btn" type="button" aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product)}>
         <Icon name="pencil" />
@@ -126,7 +128,7 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
         const freeSold = tile.some((product) => counts.get(`${FREE_PAYMENT}\u0000${product.name}`));
         const methods = !paid.length ? all : freeSold ? [...paid, FREE_PAYMENT] : paid;
         const out = tile.every(isOut);
-        const price = tile.every((product) => product.price === first.price) ? (first.price ? fmt(first.price) : FREE_PAYMENT) : '';
+        const price = tile.every((product) => product.price === first.price) ? (first.price ? fmt(first.price) : t('price.free')) : '';
         return (
           <article class={`${className} tile-group`} key={`group:${groupKey(first)}`} data-product={first.name} data-group={first.group} style={style}>
             <div class="tile-head">
@@ -147,11 +149,11 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
 }
 
 /** "Sold out" takes the price's place (compact tiles keep it), so selling the last one never grows the tile. */
-function Price({ product, out }: { product: Product; out: boolean }) {
+function Price({ product, out, stocked }: { product: Product; out: boolean; stocked: boolean }) {
   if (out) return <span class="tile-stock">{t('stock.soldOut')}</span>;
   // A Stock category shows what is left, not the price.
-  if (product.stock !== undefined) return <span class="product-price">{t('stock.left', { count: product.stock })}</span>;
-  return <span class="product-price">{product.price === 0 ? FREE_PAYMENT : fmt(product.price)}</span>;
+  if (stocked && product.stock !== undefined) return <span class="product-price">{t('stock.left', { count: product.stock })}</span>;
+  return <span class="product-price">{product.price === 0 ? t('price.free') : fmt(product.price)}</span>;
 }
 
 /** A free product has nothing to pay with: one plain counter instead of per-payment-method buttons. */

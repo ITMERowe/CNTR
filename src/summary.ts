@@ -34,7 +34,6 @@ export function eventHighlights(event: PastEvent) {
       count: daySales.length,
       revenue: dayRevenue,
       profit: dayRevenue - daySales.reduce((sum, sale) => sum + sale.cost, 0),
-      avgSale: daySales.length ? Math.round(dayRevenue / daySales.length) : 0,
     };
   });
   const selling = days.filter((day) => day.count > 0);

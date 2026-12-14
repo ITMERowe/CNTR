@@ -2,7 +2,7 @@ import { buildBackup } from './backup';
 import { saveAutoBackup } from './files';
 import { initialLanguage, t } from './i18n';
 import { localStorageStore, openSqliteStore, type KvStore } from './kv';
-import { categoryUpdate, DATA_KEYS, migrateFromLegacy } from './migrate';
+import { categoryUpdate, DATA_KEYS, MIGRATED_FLAG, migrateFromLegacy } from './migrate';
 import type { AppSettings, Category, Currency, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
 export const PRODUCT_STORAGE_KEY = 'cntrProducts';
@@ -66,7 +66,7 @@ function setSaveProblem(message: string | null) {
   onProblem(saveProblem ?? startupProblem?.() ?? null);
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function flush(): Promise<void> {
   flushing ??= (async () => {
@@ -121,10 +121,16 @@ export type StorageStartup = { ok: true; usingDatabase: boolean } | { ok: false;
  */
 export async function initStorage(isNative: boolean): Promise<StorageStartup> {
   let usingDatabase = false;
+  let stored: Map<string, string> | undefined;
   if (isNative) {
     try {
       const database = await openSqliteStore();
-      await migrateFromLegacy(database, localStorage);
+      // One full read at launch: only a first launch (nothing copied yet) reads again.
+      stored = await database.readAll();
+      if (!stored.has(MIGRATED_FLAG)) {
+        await migrateFromLegacy(database, localStorage);
+        stored = undefined;
+      }
       store = database;
       usingDatabase = true;
     } catch (error) {
@@ -146,7 +152,7 @@ export async function initStorage(isNative: boolean): Promise<StorageStartup> {
     }
   }
   try {
-    for (const [key, value] of await store.readAll()) cache.set(key, value);
+    for (const [key, value] of stored ?? (await store.readAll())) cache.set(key, value);
     freshInstall = ![...cache.keys()].some((key) => DATA_KEYS.includes(key) || key.startsWith('cntrMeta.tutorial'));
   } catch (error) {
     return { ok: false, error: t('storage.cannotRead', { error: errorText(error) }) };
@@ -292,8 +298,8 @@ export const saveCategories = (list: Category[]) => writeJson(CATEGORIES_KEY, li
 
 
 const pad = (n: number) => String(n).padStart(2, '0');
-// Same as main.ts fileStamp: automatic backups are pruned by name order.
-const fileStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+// Automatic backups are pruned by name order.
+export const fileStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 
 /**
  * Once, when `cntrCategories` is missing and there are products: saves an automatic backup, then writes the categories

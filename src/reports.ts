@@ -74,7 +74,8 @@ export function buildReportRows(sales: SaleRecord[], products: Product[], colorF
     const product = byName.get(name);
     return product && isStock(categories, product) ? product.type || GENERAL : undefined;
   };
-  const isBundle = (sale: SaleRecord) => Boolean(sale.bundleId) && stockOf(sale.product) !== undefined;
+  // A bundle sale was a bundle when sold, whatever its category counts today.
+  const isBundle = (sale: SaleRecord) => Boolean(sale.bundleId) && byName.has(sale.product);
   const sold = buildProductBreakdown(sales.filter((sale) => !isBundle(sale)), products, colorFor).filter((row) => row.count > 0);
   const out: ProductTotals[] = [];
   const groups = new Map<string, ProductTotals[]>();
@@ -90,7 +91,7 @@ export function buildReportRows(sales: SaleRecord[], products: Product[], colorF
   }
   const bundles = new Map<string, { ids: Set<string>; revenue: number; profit: number; color: string }>();
   for (const sale of sales.filter(isBundle)) {
-    const category = stockOf(sale.product) as string;
+    const category = byName.get(sale.product)!.type || GENERAL;
     const entry = bundles.get(category) ?? { ids: new Set<string>(), revenue: 0, profit: 0, color: byName.get(sale.product)?.color ?? '' };
     entry.ids.add(sale.bundleId as string);
     entry.revenue += sale.price;

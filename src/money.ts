@@ -41,7 +41,7 @@ const numberFormats = new Map<Currency, Intl.NumberFormat>();
 function formatNumeric(value: number, currency: Currency) {
   let format = numberFormats.get(currency);
   if (!format) {
-    format = new Intl.NumberFormat(CURRENCY_LOCALES[currency], { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    format = new Intl.NumberFormat(CURRENCY_LOCALES[currency], { minimumFractionDigits: 0, maximumFractionDigits: hasCents(currency) ? 2 : 0 });
     numberFormats.set(currency, format);
   }
   return format.format(value);

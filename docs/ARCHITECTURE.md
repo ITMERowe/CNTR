@@ -74,7 +74,7 @@ The Sell tab shows `todayLiveSales()` (after the last End day); `removeLastSale(
 
 ## Storage
 
-Data is a set of JSON values under these keys. On the phone they live in an SQLite table `kv (key, value)` in the app's private storage (`src/kv.ts`; iOS: `Library/CapacitorDatabase`, not iCloud-synced). `readAll()` reads each value in 250,000-character pieces, because Android reads a result row through a 2 MB window and all past events are one value. In a browser they stay in `localStorage`. The JSON format is the same in both and in backups.
+Data is a set of JSON values under these keys. On the phone they live in an SQLite table `kv (key, value)` in the app's private storage (`src/kv.ts`; iOS: `Library/CapacitorDatabase`, not iCloud-synced). `readAll()` reads each value in 250,000-character pieces, because Android reads a result row through a 2 MB window and all past events are one value. A launch reads the database once (more on the first, which copies the old `localStorage` data). In a browser they stay in `localStorage`. The JSON format is the same in both and in backups.
 
 | Key | Contents |
 |---|---|

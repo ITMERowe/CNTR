@@ -1001,6 +1001,11 @@ p {
   margin-left: auto;
 }
 
+/* The title gives way, never the button. */
+.card-head .icon-btn {
+  flex-shrink: 0;
+}
+
 .card-title {
   font-size: var(--fs-md);
   line-height: var(--lh-tight);
@@ -1169,7 +1174,20 @@ p {
 }
 
 .cost-item .list-main {
-  flex-basis: 5em;
+  flex-basis: 4em;
+}
+
+/* Wrapped buttons stay under the amount, on the right. */
+.cost-item .list-actions {
+  margin-left: auto;
+}
+
+.sale-row .list-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .cost-item .list-value {
@@ -2251,8 +2269,10 @@ p {
   font-weight: var(--fw-bold);
   letter-spacing: -0.02em;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .swatch-price {
@@ -2645,6 +2665,7 @@ summary.category-head {
 }
 
 .sheet-header .icon-btn {
+  flex-shrink: 0;
   margin-right: calc(var(--s2) * -1);
   color: var(--text-2);
 }
@@ -2824,8 +2845,16 @@ summary.category-head {
   white-space: nowrap;
 }
 
-.day-profit {
+/* "Day 2" and its Today chip stay whole; the chip drops below on a narrow phone. */
+.day-title {
+  flex-wrap: wrap;
   white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .tab {
+    letter-spacing: -0.02em;
+  }
 }
 
 .day-profit.is-positive {
@@ -3317,7 +3346,7 @@ body.is-editing-event .content {
   bottom: 0;
   z-index: 5;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr)); /* a long label never widens its tab past the pill */
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   padding: var(--s1) calc(var(--s2) + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(var(--s2) + env(safe-area-inset-left));
   background: var(--bg);
@@ -4362,6 +4391,7 @@ body.is-picking .content {
 .report-side,
 .report-products {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long day line never widens the column */
   gap: var(--s3);
   min-width: 0;
 }

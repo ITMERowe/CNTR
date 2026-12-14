@@ -17,8 +17,6 @@ export function splitFigure(formatted: string): { sign: string; symbol: string; 
   return space < 0 ? { sign, symbol: '', number: rest } : { sign, symbol: rest.slice(0, space), number: rest.slice(space + 1) };
 }
 
-export const PRESET_COLORS = ['#F76495', '#FF4D4D', '#F9B234', '#51C43F', '#30C7FF', '#4F6EFF', '#B85DFF'];
-
 export function normalizeHex(value: string) {
   const hex = value.trim().replace(/^#/, '').slice(0, 6);
   return `#${hex.toUpperCase()}`;

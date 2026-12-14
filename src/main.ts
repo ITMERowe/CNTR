@@ -56,6 +56,8 @@ import {
   storedValues,
   tutorialActive,
   tutorialOffered,
+  errorText,
+  fileStamp,
 } from './storage';
 import { practiceData, runTour, TOUR_SESSION_KEY, TOUR_STEPS, tourRunning } from './tutorial';
 import { initialLanguage, language, locale, setLanguage, t, tn, translateStatic, type Lang } from './i18n';
@@ -368,7 +370,7 @@ function renderVariants() {
   if (!choosing) return;
   const { key, payment } = choosing;
   el.variantOverlay.classList.toggle('is-compact', loadSettings().compactTiles);
-  renderView(h(VariantList, { members: choices(key, payment), count: (product: Product) => soldWith(product, payment), isOut, picking: picking !== null, onChoose: pickVariant }), el.variantList);
+  renderView(h(VariantList, { members: choices(key, payment), count: (product: Product) => soldWith(product, payment), isOut, stocked: (product: Product) => isStock(state.categories, product), picking: picking !== null, onChoose: pickVariant }), el.variantList);
 }
 
 function closeVariants() {
@@ -415,6 +417,7 @@ function render() {
       onAddProduct: () => openProductEditor(-1),
       onRestock: openRestock,
       isOut,
+      stocked: (product: Product) => isStock(state.categories, product),
     }),
     el.grid,
   );
@@ -443,6 +446,7 @@ function renderOtherScreen() {
       sales: state.sales,
       dayBreaks: state.liveEvent.dayBreaks,
       expenses: state.eventCosts,
+      categories: state.categories,
       products: state.products,
       // Hidden products too, so a linked expense still covers their sales.
       costProducts: everyProduct(),
@@ -489,6 +493,7 @@ function renderPastEvent() {
       dayBreaks: event.dayBreaks,
       expenses: event.expenses,
       products: event.products,
+      categories: state.categories,
       colorFor: snapshotColor,
       key: event.id,
       live: false,
@@ -761,7 +766,7 @@ async function saveEditing() {
 }
 
 function adjustDraft(day: number, product: string, payment: string, delta: 1 | -1) {
-  if (!draft) return;
+  if (!draft || saving) return; // the copy being saved is already taken; a later tap would be lost
   const apply = () => {
     if (!draft) return;
     draft = adjustCount(draft, day, product, payment, delta);
@@ -1195,9 +1200,6 @@ function goBack() {
 
 // ---- Backup ----
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const pad = (n: number) => String(n).padStart(2, '0');
-const fileStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 const formatWhen = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function updateLastBackupText() {
@@ -1381,7 +1383,10 @@ async function withAutoBackup(action: () => void, backup: () => Promise<void> = 
     return;
   }
   // A second End event (or delete) confirmed while the first one's backup is still being written would run twice.
-  if (backupRunning) return;
+  if (backupRunning) {
+    showToast(t('autoBackup.busy'));
+    return;
+  }
   backupRunning = true;
   try {
     await backup();
