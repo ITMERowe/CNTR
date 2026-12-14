@@ -3,13 +3,13 @@ import { useRef, useState } from 'preact/hooks';
 import { eventSummary, formatDay, splitDays, withLinkedCosts } from '../events';
 import { fmt } from '../formatters';
 import { paymentClass, productPayments, sortPayments } from '../payments';
-import { buildProductBreakdown, marginPercent } from '../reports';
+import { buildReportRows, marginPercent } from '../reports';
 import { eventHighlights } from '../summary';
-import type { EventCost, Product, SaleRecord } from '../types';
+import type { EventCost, Product, SaleRecord, Category } from '../types';
 import { holdToDelete } from '../ui/dom';
 import { Icon } from './Icon';
 import { Card, EmptyState, Hero, Highlights, Kpi, PaymentSplit, ProductRows, profitClass } from './ReportParts';
-import { t, tn } from '../i18n';
+import { locale, t, tn } from '../i18n';
 
 export interface EventEditHandlers {
   onAdjust: (day: number, product: string, payment: string, delta: 1 | -1) => void;
@@ -20,6 +20,7 @@ interface Props {
   sales: SaleRecord[];
   dayBreaks: string[];
   expenses: EventCost[];
+  categories: Category[];
   /** Products to list (the counter's products live, the event's snapshot in History). */
   products: Product[];
   /** Products a linked expense can match (defaults to `products`; live adds the hidden ones). */
@@ -124,9 +125,8 @@ function CountEditor({ days, products, edit }: { days: SaleRecord[][]; products:
 }
 
 /** Per-product rows for a set of sales (only what sold). */
-function ProductBreakdown({ sales, products, colorFor }: { sales: SaleRecord[]; products: Product[]; colorFor: (name: string) => string }) {
-  const rows = buildProductBreakdown(sales, products, colorFor).sort((a, b) => b.count - a.count || b.revenue - a.revenue);
-  return <ProductRows rows={rows.filter((row) => row.count > 0)} />;
+function ProductBreakdown({ sales, products, colorFor, categories }: { sales: SaleRecord[]; products: Product[]; colorFor: (name: string) => string; categories: Category[] }) {
+  return <ProductRows rows={buildReportRows(sales, products, colorFor, categories, (category) => t('report.bundleRow', { category }))} />;
 }
 
 export function EventScreen(props: Props) {
@@ -156,6 +156,7 @@ export function EventScreen(props: Props) {
   return (
     <>
       <div class="event-name-row">
+        <h1 class="event-heading">
         {props.onRename ? (
           <button class="event-name" id="eventNameBtn" type="button" onClick={props.onRename} aria-label={t('event.renameLabel', { name })}>
             <span class="event-name-text">{name}</span>
@@ -166,6 +167,7 @@ export function EventScreen(props: Props) {
             <span class="event-name-text">{name}</span>
           </span>
         )}
+        </h1>
         {live && <span class="chip chip-live">{t('live')}</span>}
       </div>
 
@@ -181,93 +183,101 @@ export function EventScreen(props: Props) {
         </p>
       )}
 
-      {allEmpty && !edit ? (
-        <Card>
-          <EmptyState
-            icon="event"
-            title={t('sales.none')}
-            text={t('event.emptyText')}
-            action={props.onGoToSell && (
-              <button class="btn btn-primary btn-block" type="button" onClick={props.onGoToSell}>
-                {t('event.goToSell')}
-              </button>
-            )}
-          />
-        </Card>
-      ) : isEmpty && !edit ? (
-        <Card>
-          <EmptyState icon="event" title={t('sales.none')} text={t('event.emptyText')} />
-        </Card>
-      ) : (
-        <>
+      {!(isEmpty && !edit) && (
+        <div class="report-totals">
           <Hero label={summary.net < 0 ? t('deficit') : t('net_profit')} value={fmt(summary.net)} tone={summary.net < 0 ? 'negative' : undefined} />
           <div class="kpi-row">
             <Kpi label={t('revenue')} value={fmt(summary.revenue)} hint={tn('count.sale', summary.count)} />
-            <Kpi label={t('profit')} value={fmt(summary.productProfit)} hint={t('margin', { pct: marginPercent(summary.revenue, summary.productProfit).toFixed(1) })} tone={summary.productProfit < 0 ? 'is-negative' : undefined} />
-            <Kpi label={t('expenses')} value={fmt(summary.expenses)} hint={tn('count.item', expenses.length)} />
+            <Kpi label={t('profit')} value={fmt(summary.productProfit)} hint={t('margin', { pct: marginPercent(summary.revenue, summary.productProfit).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })} tone={summary.productProfit < 0 ? 'is-negative' : undefined} />
           </div>
-          {!live && !edit && sales.length > 0 && (
-            <Card title={t('highlights')}>
-              <Highlights h={eventHighlights({ id: '', name, startedAt: '', endedAt: '', dayBreaks, products: linkable, sales, expenses })} />
-            </Card>
-          )}
-        </>
+        </div>
       )}
 
-      {dayBreaks.length > 0 && <DayCards days={days} live={live} />}
+      <div class="report-side">
+        {allEmpty && !edit ? (
+          <Card>
+            <EmptyState
+              icon="event"
+              title={t('sales.none')}
+              text={t('event.emptyText')}
+              action={props.onGoToSell && (
+                <button class="btn btn-primary btn-block" type="button" onClick={props.onGoToSell}>
+                  {t('event.goToSell')}
+                </button>
+              )}
+            />
+          </Card>
+        ) : isEmpty && !edit ? (
+          <Card>
+            <EmptyState icon="event" title={t('sales.none')} text={t('event.emptyText')} />
+          </Card>
+        ) : null}
 
-      {edit && <CountEditor days={days} products={products} edit={edit} />}
-
-      <Card
-        title={t('expenses')}
-        action={
-          props.onAddExpense && (
-            <button class="icon-btn icon-btn-soft" id="openAddExpenseBtn" type="button" title={t('add_expense')} aria-label={t('add_expense')} onClick={props.onAddExpense}>
-              <Icon name="plus" />
-            </button>
-          )
-        }
-      >
-        {expenses.length ? (
-          <div class="list">
-            {expenses.map((cost, index) => (
-              <div class="list-row cost-item" key={cost.id} style={{ '--i': index }}>
-                <div class="list-main">
-                  <strong class="list-title">{cost.name}</strong>
-                </div>
-                <span class="list-value">{fmt(cost.amount)}</span>
-                {props.onEditExpense && props.onDeleteExpense && (
-                  <div class="list-actions">
-                    <button class="icon-btn icon-btn-sm edit-cost" type="button" data-id={cost.id} title={t('expense.edit')} aria-label={t('edit.named', { name: cost.name })} onClick={() => props.onEditExpense!(cost.id)}>
-                      <Icon name="pencil" />
-                    </button>
-                    <button
-                      class="icon-btn icon-btn-sm icon-btn-danger hold-delete delete-cost"
-                      type="button"
-                      data-id={cost.id}
-                      title={t('hold.hint')}
-                      aria-label={t('hold.deleteNamed', { name: cost.name })}
-                      {...holdToDelete(() => props.onDeleteExpense!(cost.id, false), () => props.onDeleteExpense!(cost.id, true))}
-                    >
-                      <Icon name="trash" />
-                      <span class="hold-fill" aria-hidden="true"><Icon name="trash" /></span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p class="card-note">{props.onAddExpense ? t('expenses.none') : t('expenses.noneShort')}</p>
+        {!live && !edit && sales.length > 0 && (
+          <Card title={t('highlights')}>
+            <Highlights h={eventHighlights({ id: '', name, startedAt: '', endedAt: '', dayBreaks, products: linkable, sales, expenses })} />
+          </Card>
         )}
-      </Card>
 
-      {!edit && sales.length > 0 && (
-        <Card title={t('payment_mix')}>
-          <PaymentSplit sales={sales} />
+        {dayBreaks.length > 0 && <DayCards days={days} live={live} />}
+
+        {edit && <CountEditor days={days} products={products} edit={edit} />}
+
+        <Card
+          title={t('expenses')}
+          action={
+            <>
+              {expenses.length > 0 && <span class="list-value card-total">{fmt(summary.expenses)}</span>}
+              {props.onAddExpense && (
+                <button class="icon-btn icon-btn-soft" id="openAddExpenseBtn" type="button" title={t('add_expense')} aria-label={t('add_expense')} onClick={props.onAddExpense}>
+                  <Icon name="plus" />
+                </button>
+              )}
+            </>
+          }
+        >
+          {expenses.length ? (
+            <div class="list">
+              {expenses.map((cost, index) => (
+                <div class="list-row cost-item" key={cost.id} style={{ '--i': index }}>
+                  <div class="list-main">
+                    <strong class="list-title">{cost.name}</strong>
+                  </div>
+                  <span class="list-value">{fmt(cost.amount)}</span>
+                  {props.onEditExpense && props.onDeleteExpense && (
+                    <div class="list-actions">
+                      <button class="icon-btn icon-btn-sm edit-cost" type="button" data-id={cost.id} title={t('expense.edit')} aria-label={t('edit.named', { name: cost.name })} onClick={() => props.onEditExpense!(cost.id)}>
+                        <Icon name="pencil" />
+                      </button>
+                      <button
+                        class="icon-btn icon-btn-sm icon-btn-danger hold-delete delete-cost"
+                        type="button"
+                        data-id={cost.id}
+                        title={t('hold.hint')}
+                        aria-label={t('hold.deleteNamed', { name: cost.name })}
+                        {...holdToDelete(() => props.onDeleteExpense!(cost.id, false), () => props.onDeleteExpense!(cost.id, true))}
+                      >
+                        <Icon name="trash" />
+                        <span class="hold-fill" aria-hidden="true"><Icon name="trash" /></span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p class="card-note">{props.onAddExpense ? t('expenses.none') : t('expenses.noneShort')}</p>
+          )}
         </Card>
-      )}
 
+        {!edit && sales.length > 0 && (
+          <Card title={t('payment_mix')}>
+            <PaymentSplit sales={sales} />
+          </Card>
+        )}
+      </div>
+
+      <div class="report-products">
       {!edit && soldDays > 1 && (
         <div class="view-switch" role="group" aria-label={t('products')} data-swap={swap} onAnimationEnd={() => setSwap(undefined)}>
           {[false, true].map((value) => (
@@ -289,16 +299,17 @@ export function EventScreen(props: Props) {
                   <span class="products-day-meta">{tn('count.sale', day.length)}</span>
                   <Icon name="chevron-right" />
                 </summary>
-                <ProductBreakdown sales={day} products={products} colorFor={colorFor} />
+                <ProductBreakdown categories={props.categories} sales={day} products={products} colorFor={colorFor} />
               </details>
             ))
           ) : (
             <Card title={t('products')}>
-              <ProductBreakdown sales={withLinkedCosts(sales, expenses, linkable)} products={products} colorFor={colorFor} />
+              <ProductBreakdown categories={props.categories} sales={withLinkedCosts(sales, expenses, linkable)} products={products} colorFor={colorFor} />
             </Card>
           )}
         </div>
       )}
+      </div>
 
       {live && (
         <div class="event-actions">

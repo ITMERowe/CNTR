@@ -58,6 +58,7 @@ function applyCurrentColor() {
   // The colour field doubles as a live preview of the product tile.
   el.colorField.style.setProperty('--tile', hex);
   el.colorField.classList.toggle('on-light', needsDarkText(hex));
+  el.colorField.dispatchEvent(new CustomEvent('colorchange'));
   el.hueValue.textContent = `${Math.round(currentHSV.h)}°`;
   el.pickerSurface.style.setProperty('--picker-hue', `hsl(${currentHSV.h},100%,50%)`);
   el.hueThumb.style.left = `${(currentHSV.h / 360) * 100}%`;
@@ -98,6 +99,17 @@ function trackPointer(area: HTMLElement, update: (x: number, y: number) => void)
     // Android cancels the pointer on system gestures; without this the drag never ends.
     window.addEventListener('pointercancel', up);
   });
+}
+
+/** Where the one picker lives in the product editor, to put it back. */
+let home: { parent: Node; next: Node | null } | null = null;
+
+/** There is one picker: the Category screen borrows it into `slot`; null returns it to the product editor. */
+export function movePicker(slot: HTMLElement | null) {
+  const field = el.colorField.parentElement!;
+  home ??= { parent: field.parentNode!, next: field.nextSibling };
+  if (slot) slot.append(field);
+  else home.parent.insertBefore(field, home.next);
 }
 
 export function initColorPicker() {

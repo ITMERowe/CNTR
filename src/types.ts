@@ -11,6 +11,12 @@ export interface Product {
   payments?: string[];
   /** Group name (e.g. "Poster"): products sharing it are one tile on Sell, with the group's colour and payments. Reports ignore it. */
   group?: string;
+  /** A variant's picture (small JPEG data URL), shown in Sell's variant sheet. Past events don't keep it. */
+  image?: string;
+  /** The product's category name (e.g. "Poster"); none means General. A named category starts the full name. */
+  type?: string;
+  /** How many are left, used in Stock categories. A new product in a Simple category has none; one moved there keeps its number. */
+  stock?: number;
 }
 
 export interface SaleRecord {
@@ -21,6 +27,17 @@ export interface SaleRecord {
   cost: number;
   payment: string;
   timestamp: Date;
+  /** Shared by the sales of one bundle; `price` is then the item's part of the bundle price. */
+  bundleId?: string;
+  /** Whether the sale took 1 from stock, so undo gives back only what was taken; missing on older sales. */
+  stockTaken?: boolean;
+}
+
+/** Old Stock mode bundle: `size` items of one type for `price`. Categories hold bundles now; read only by the update. */
+export interface Bundle {
+  type: string;
+  size: number;
+  price: number;
 }
 
 export interface HSV {
@@ -66,14 +83,32 @@ export interface AppSettings {
   newDayOnDateChange: boolean;
   /** Sell: best sellers today first (re-sorted only when Sell is opened, so a tile never moves mid-tap). */
   autoSort: boolean;
+  /** Sell: sold-out tiles go after the rest (frozen like the best-seller order). */
+  soldOutLast: boolean;
   /** Sell: shorter tiles (no price, smaller counters), so more fit on screen. */
   compactTiles: boolean;
-  /** Sell: groups folded to their header row (lowercased group names). */
-  collapsedGroups: string[];
   /** Soft tones on sales, undo and finished actions (vibration is separate and always on). */
   sound: boolean;
   /** Colour theme. Resolved from the phone's own setting once, the first time there is no stored choice yet; after that it is just Light/Dark, chosen in Settings. */
   theme: 'light' | 'dark';
   /** App language; chosen once on first launch (see initialLanguage), then only by the user. */
   language: 'en' | 'id';
+}
+
+/** The top level above products. `counting` decides if its products have stock; `pricing` if one price covers them all. */
+export interface Category {
+  name: string;
+  counting: 'simple' | 'stock';
+  pricing: 'category' | 'product';
+  /** The seller's colour for its chip and headers (#RRGGBB); none = the app's own. Products keep their own colours. */
+  color?: string;
+  /** Pricing 'category': the one price, and the one cost. A category saved before cost existed has no cost: its products keep their own. */
+  price?: number;
+  cost?: number;
+  /** Stock categories only: `size` items for `price`. */
+  bundles?: { size: number; price: number }[];
+  /** The one bundle of older data and backups: read through `bundlesOf`, never written again. */
+  bundle?: { size: number; price: number };
+  /** The category that holds products with no type; it may be renamed, never deleted. Missing everywhere = the one named General. */
+  default?: true;
 }

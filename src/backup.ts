@@ -1,13 +1,15 @@
 // Backup files: build, validate and turn into CSV. Type-only imports, so Node can test it directly.
+import { isBundle } from './bundle.ts';
+import { applyCategoryPrice, GENERAL, repairCategories } from './categories.ts';
 import { splitDays, withLinkedCosts } from './events.ts';
-import { DATA_KEYS } from './migrate.ts'; // explicit extension so `node --test` can load it
-import type { EventCost, Product, SaleRecord } from './types.ts';
+import { categoryUpdate, DATA_KEYS, updateBlocked } from './migrate.ts'; // explicit extension so `node --test` can load it
+import type { Category, EventCost, Product, SaleRecord } from './types.ts';
 import { t } from './i18n.ts';
 
 export const BACKUP_APP = 'CNTR';
 export const BACKUP_FORMAT = 1;
 // Backups are compact JSON (about 160 bytes a sale): 200 MB is over a million sales, and still stops a wrong, huge file.
-const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
+export const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
 
 export interface BackupFile {
   app: typeof BACKUP_APP;
@@ -49,15 +51,44 @@ export const MAX_NAME = 1000;
 // A huge name in a hand-made backup would only slow the phone down; real names are far shorter.
 const isName = (value: unknown) => isString(value) && (value as string).length <= MAX_NAME;
 
+// What the app itself makes: a shrunk JPEG, far under this length.
+const isPicture = (value: unknown) => isString(value) && (value as string).startsWith('data:image/jpeg') && (value as string).length <= 200_000;
+
 function checkProduct(item: unknown) {
   // `payments` is optional (older backups have none): 1 or 2 method names.
   const payments = isObject(item) ? item.payments : undefined;
   const paymentsOk = payments === undefined || (Array.isArray(payments) && payments.length >= 1 && payments.length <= 2 && payments.every(isString));
-  return isObject(item) && (item.id === undefined || isString(item.id)) && isName(item.name) && isNumber(item.price) && isNumber(item.cost) && isString(item.color) && paymentsOk && (item.group === undefined || isName(item.group));
+  return isObject(item) && (item.id === undefined || isString(item.id)) && isName(item.name) && isNumber(item.price) && isNumber(item.cost) && isString(item.color) && paymentsOk && (item.group === undefined || isName(item.group)) && (item.image === undefined || isPicture(item.image))
+    && (item.type === undefined || isName(item.type)) && (item.stock === undefined || (Number.isInteger(item.stock) && (item.stock as number) >= 0));
 }
 
 function checkSale(item: unknown) {
-  return isObject(item) && isName(item.product) && (item.productId === undefined || isString(item.productId)) && isNumber(item.price) && isNumber(item.cost) && isString(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
+  return isObject(item) && isName(item.product) && (item.productId === undefined || isString(item.productId)) && isNumber(item.price) && isNumber(item.cost) && (item.bundleId === undefined || isString(item.bundleId)) && (item.stockTaken === undefined || typeof item.stockTaken === 'boolean') && isString(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
+}
+
+function checkBundle(item: unknown) {
+  return isObject(item) && isName(item.type) && isNumber(item.size) && isNumber(item.price) && isBundle(item.size as number, item.price as number);
+}
+
+function checkSizePrice(bundle: unknown) {
+  return isObject(bundle) && isNumber(bundle.size) && isNumber(bundle.price) && isBundle(bundle.size as number, bundle.price as number);
+}
+
+function checkCategory(item: unknown) {
+  const { bundle, bundles } = isObject(item) ? item : ({} as Record<string, unknown>);
+  const bundleOk = (bundle === undefined || checkSizePrice(bundle)) && (bundles === undefined || (Array.isArray(bundles) && bundles.length <= 20 && bundles.every(checkSizePrice) && new Set(bundles.map((one) => (one as { size: number }).size)).size === bundles.length));
+  return isObject(item) && isName(item.name) && (item.counting === 'simple' || item.counting === 'stock') && (item.pricing === 'category' || item.pricing === 'product') && (item.price === undefined || isNumber(item.price)) && (item.cost === undefined || isNumber(item.cost)) && (item.default === undefined || item.default === true) && (item.color === undefined || /^#[0-9a-f]{6}$/i.test(String(item.color))) && bundleOk;
+}
+
+// shortcut: the label is English only (no i18n key yet); add one when the Category screen brings its copy (Task 4).
+const CATEGORIES_LABEL = 'Categories';
+
+function checkCategories(value: unknown): string | null {
+  const problem = checkList(value, checkCategory, CATEGORIES_LABEL);
+  if (problem) return problem;
+  const names = (value as Category[]).map((category) => category.name.toLowerCase());
+  const repeat = names.findIndex((name, i) => names.indexOf(name) !== i);
+  return repeat >= 0 ? t('backup.badItem', { label: CATEGORIES_LABEL, n: repeat + 1 }) : null;
 }
 
 function checkCost(item: unknown) {
@@ -92,6 +123,11 @@ function checkEvent(event: unknown, index: number): string | null {
 const CHECKS: Record<string, (value: unknown) => string | null> = {
   cntrProducts: (value) => checkList(value, checkProduct, t('products')),
   cntrProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
+  cntrCategories: checkCategories,
+  cntrPictures: (value) => (isObject(value) && Object.values(value as object).every(isPicture) ? null : t('backup.damaged', { label: t('products') })),
+  cntrStockProducts: (value) => checkList(value, checkProduct, t('products')),
+  cntrStockProductHistory: (value) => checkList(value, checkProduct, t('backup.productHistory')),
+  cntrStockBundles: (value) => checkList(value, checkBundle, t('bundle.title')),
   cntrSales: (value) => checkList(value, checkSale, t('sales')),
   cntrEventCosts: (value) => checkList(value, checkCost, t('expenses')),
   cntrLiveEvent: checkLiveEvent,
@@ -153,8 +189,69 @@ export function salesCsv(backup: BackupFile): string {
     });
   };
   const live = isObject(backup.data.cntrLiveEvent) ? (backup.data.cntrLiveEvent as StoredEvent) : null;
-  if (Array.isArray(backup.data.cntrSales)) add(live?.name || 'Current event', live?.dayBreaks ?? [], backup.data.cntrSales as StoredSale[], backup.data.cntrEventCosts, [...list<Product>(backup.data.cntrProducts), ...list<Product>(backup.data.cntrProductHistory)]);
+  if (Array.isArray(backup.data.cntrSales)) add(live?.name || 'Current event', live?.dayBreaks ?? [], backup.data.cntrSales as StoredSale[], backup.data.cntrEventCosts, ['cntrProducts', 'cntrProductHistory', 'cntrStockProducts', 'cntrStockProductHistory'].flatMap((key) => list<Product>(backup.data[key])));
   const events = Array.isArray(backup.data.cntrEvents) ? (backup.data.cntrEvents as StoredEvent[]) : [];
   for (const event of events) add(event.name ?? '', event.dayBreaks, event.sales, event.expenses, event.products);
   return '﻿' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/**
+ * Adds a backup's products to the ones already here. A name already here (any case) is kept as it is. A product whose
+ * category is missing brings it (from the file, else Simple); an existing category keeps its settings, a Simple one
+ * drops the stock number, and a One-price one sets the price. An old backup is first moved to categories the way the update does it. Returns the changed
+ * stored values, how many products are new, and how many categories are new.
+ */
+export function importProducts(stored: Map<string, string>, file: Map<string, string>, newId: () => string) {
+  const list = <T>(from: Map<string, string>, key: string): T[] => {
+    const value: unknown = JSON.parse(from.get(key) ?? '[]');
+    return Array.isArray(value) ? (value as T[]) : [];
+  };
+  const lower = (text?: string) => (text ?? '').toLowerCase();
+  // An old file (two lists per mode) becomes one list plus categories; a new one already is.
+  const moved = categoryUpdate(file)?.values ?? file;
+  // The file's pictures ride on its products; the next product save here files them under cntrPictures.
+  const pictures = JSON.parse(file.get('cntrPictures') ?? '{}') as Record<string, string>;
+  const withPicture = (product: Product) => (product.id && pictures[product.id] ? { ...product, image: pictures[product.id] } : product);
+  const fileActive = list<Product>(moved, 'cntrProducts').map(withPicture);
+  const fileHistory = list<Product>(moved, 'cntrProductHistory').map(withPicture);
+  const fileCategories = repairCategories(list<Category>(moved, 'cntrCategories'), [...fileActive, ...fileHistory]);
+  const active = list<Product>(stored, 'cntrProducts');
+  const history = list<Product>(stored, 'cntrProductHistory');
+  const categories = repairCategories(list<Category>(stored, 'cntrCategories'), history);
+  const storedCount = categories.length;
+  const names = new Set([...active, ...history].map((product) => lower(product.name)));
+  const ids = new Set([...active, ...history].map((product) => product.id));
+  const onCounter = new Set(fileActive.map((product) => lower(product.name)));
+  const categoryFor = (name: string) => categories.find((category) => lower(category.name) === lower(name));
+  let added = 0;
+  for (const incoming of [...fileActive, ...fileHistory]) {
+    if (names.has(lower(incoming.name))) continue;
+    names.add(lower(incoming.name));
+    const type = incoming.type || GENERAL;
+    let category = categoryFor(type);
+    // A category stored before the import sets the price when it has one price; one the import brings keeps the file's prices.
+    const here = category !== undefined && categories.indexOf(category) < storedCount;
+    if (!category) {
+      category = { ...(fileCategories.find((item) => lower(item.name) === lower(type)) as Category) };
+      categories.push(category);
+    }
+    // A group shares one colour and payments: a variant joining a group that is here takes them.
+    const mate = history.find((product) => incoming.group && lower(product.group) === lower(incoming.group) && lower(product.type) === lower(incoming.type));
+    const joined: Product = { ...incoming, ...(mate && { color: mate.color, payments: mate.payments }) };
+    const product = here ? applyCategoryPrice([joined], category)[0] : joined;
+    if (category.counting === 'simple') delete product.stock;
+    if (!product.id || ids.has(product.id)) product.id = newId();
+    ids.add(product.id);
+    history.push(product);
+    if (onCounter.has(lower(product.name))) active.push({ ...product });
+    added++;
+  }
+  const changes = new Map<string, string>();
+  if (added) {
+    changes.set('cntrProducts', JSON.stringify(active));
+    changes.set('cntrProductHistory', JSON.stringify(history));
+  }
+  // A list still waiting for the category update is damaged: writing categories would stop the update for good.
+  if (!updateBlocked(stored) && (added || categories.length > storedCount)) changes.set('cntrCategories', JSON.stringify(categories));
+  return { changes, added, categories: categories.length - storedCount };
 }

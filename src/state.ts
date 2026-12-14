@@ -1,9 +1,13 @@
 // App state and the rules for changing it. No DOM access here: screens read from `state`
 // and call these functions, then re-render.
+import { splitPrice, undoTarget } from './bundle';
 import { generateUUID } from './data';
 import { breakTime, defaultEventName, saleTime, snapshotProducts, splitDays, todaySales } from './events';
 import * as storage from './storage';
-import type { EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
+import { loadedCategories } from './migrate';
+import { isStock } from './categories';
+import { changeStock } from './stock';
+import type { Category, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
 // Filled by initState() once storage has loaded.
 export const state = {
@@ -11,6 +15,8 @@ export const state = {
   products: [] as Product[],
   /** Every product ever created, including deactivated ones. */
   productHistory: [] as Product[],
+  /** Every category, in the seller's order. */
+  categories: [] as Category[],
   /** The live event's sales, all days. */
   sales: [] as SaleRecord[],
   /** The live event's expenses. */
@@ -25,10 +31,9 @@ function newLiveEvent(startedAt: string): LiveEventMeta {
   return { id: generateUUID(), name: null, startedAt, dayBreaks: [] };
 }
 
-/** Loads the state from storage; call once, after initStorage(). Returns true if the live event was just created. */
-export function initState() {
-  state.products = storage.loadProducts();
-  state.productHistory = storage.loadProductHistory();
+/** Loads the state from storage; call once, after initStorage(). `created`: the live event was just created. Products the category update renamed: storage.loadRenamedNotice(). */
+export async function initState() {
+  await storage.runCategoryUpdate();
   state.sales = storage.loadSales();
   state.eventCosts = storage.loadEventCosts();
   state.pastEvents = storage.loadPastEvents();
@@ -41,12 +46,45 @@ export function initState() {
     state.liveEvent = newLiveEvent((first ?? new Date()).toISOString());
     storage.saveLiveEvent(state.liveEvent);
   }
+  loadProductLists();
+  storage.loadCategories(); // a damaged value is copied aside and the seller told, before anything can save over it
+  const { categories, save } = loadedCategories(storage.storedValues([storage.CATEGORIES_KEY]), state.productHistory);
+  state.categories = categories;
+  if (save) storage.saveCategories(categories);
+  return { created: !live };
+}
+
+/** The one product list, from storage. */
+function loadProductLists() {
+  state.products = storage.loadProducts();
+  state.productHistory = storage.loadProductHistory();
   syncProductState();
-  if (assignProductIds()) {
-    storage.saveProducts(state.products);
-    storage.saveProductHistory(state.productHistory);
-  }
-  return !live;
+  if (assignProductIds()) storeProducts();
+  // Pictures still riding on their products (an import, older data) are filed now: a stock sale saves the lists without them.
+  else storage.savePictures(everyProduct());
+}
+
+/** Both lists and their pictures, in one batch. */
+function saveProductLists() {
+  storage.saveProducts(state.products);
+  storage.saveProductHistory(state.productHistory);
+}
+
+function storeProducts() {
+  saveProductLists();
+  storage.savePictures(everyProduct());
+}
+
+/** Active products, then history. */
+export const everyProduct = () => [...state.products, ...state.productHistory];
+
+/** Adds to a product's stock (negative for a sale) and saves it. A Simple category's kept number is left alone. Returns whether stock changed. */
+export function addStock(id: string | undefined, delta: number) {
+  const product = everyProduct().find((item) => item.id === id);
+  if (!product || !isStock(state.categories, product)) return false;
+  if (!changeStock([state.products, state.productHistory], id, delta)) return false;
+  saveProductLists(); // not the pictures: stock never changes one, and rebuilding them would slow the tap
+  return true;
 }
 
 /** Keeps the last entry for each product name. */
@@ -93,11 +131,13 @@ function assignProductIds() {
 export function saveProducts() {
   syncProductState();
   storage.saveProducts(state.products);
+  storage.savePictures(everyProduct());
 }
 
 export function saveProductHistory() {
   state.productHistory.splice(0, state.productHistory.length, ...dedupeByName(state.productHistory));
   storage.saveProductHistory(state.productHistory);
+  storage.savePictures(everyProduct());
 }
 
 export function saveSales() {
@@ -109,7 +149,7 @@ export function saveEventCosts() {
 }
 
 export function productColor(name: string) {
-  return state.productHistory.find((product) => product.name === name)?.color ?? '';
+  return everyProduct().find((product) => product.name === name)?.color ?? '';
 }
 
 /** Renames a product's live sales. A new price or cost applies only to sales made after it: a sale keeps what it was sold for. */
@@ -131,8 +171,8 @@ export function deleteProduct(name: string) {
   saveProducts();
 }
 
-/** Records a sale. Returns true if it started a new day (the "new day when the date changes" setting). */
-export function recordSale(product: Product, payment: string) {
+/** The time for a sale made now, starting a new day first if the "new day when the date changes" setting says so. */
+function startSale() {
   const now = new Date();
   const today = todayLiveSales();
   const last = today[today.length - 1];
@@ -141,23 +181,46 @@ export function recordSale(product: Product, payment: string) {
     state.liveEvent = { ...state.liveEvent, dayBreaks: [...state.liveEvent.dayBreaks, breakTime(now, state.sales, state.liveEvent.dayBreaks)] };
     storage.saveLiveEvent(state.liveEvent);
   }
-  state.sales.push({ product: product.name, productId: product.id, price: product.price, cost: product.cost, payment, timestamp: saleTime(now, state.liveEvent.dayBreaks) });
+  return { newDay, timestamp: saleTime(now, state.liveEvent.dayBreaks) };
+}
+
+/** Records a sale. Returns true if it started a new day. */
+export function recordSale(product: Product, payment: string) {
+  const { newDay, timestamp } = startSale();
+  state.sales.push({ product: product.name, productId: product.id, price: product.price, cost: product.cost, payment, timestamp, stockTaken: addStock(product.id, -1) });
   saveSales();
   return newDay;
 }
 
-/** Removes today's most recent matching sale (never one from an ended day); returns false if there was none. */
+/** Records a bundle: one sale per pick at its part of `price`. Returns true if it started a new day. */
+export function recordBundle(picks: Product[], price: number, payment: string) {
+  const { newDay, timestamp } = startSale();
+  const shares = splitPrice(price, picks.length);
+  const bundleId = generateUUID();
+  picks.forEach((product, i) => state.sales.push({ product: product.name, productId: product.id, price: shares[i], cost: product.cost, payment, timestamp, bundleId, stockTaken: addStock(product.id, -1) }));
+  saveSales();
+  return newDay;
+}
+
+/** The sales a minus would remove now (never one from an ended day): none, one, or a whole bundle. */
+function undoSales(productName: string, payment: string) {
+  const today = todayLiveSales();
+  const target = undoTarget(today, productName, payment);
+  if (!target) return [];
+  return target.bundleId ? today.filter((sale) => sale.bundleId === target.bundleId) : [target];
+}
+
+export const undoSize = (productName: string, payment: string) => undoSales(productName, payment).length;
+
+/** Removes them and returns their stock. Returns how many were removed. */
 export function removeLastSale(productName: string, payment: string) {
-  const today = new Set(todayLiveSales());
-  for (let i = state.sales.length - 1; i >= 0; i--) {
-    const sale = state.sales[i];
-    if (today.has(sale) && sale.product === productName && sale.payment === payment) {
-      state.sales.splice(i, 1);
-      saveSales();
-      return true;
-    }
-  }
-  return false;
+  const gone = new Set(undoSales(productName, payment));
+  if (!gone.size) return 0;
+  state.sales.splice(0, state.sales.length, ...state.sales.filter((sale) => !gone.has(sale)));
+  saveSales();
+  // Sales from before `stockTaken` give their stock back: most of them took it.
+  for (const sale of gone) if (sale.stockTaken !== false) addStock(sale.productId, 1);
+  return gone.size;
 }
 
 // ---- Live event ----
@@ -206,7 +269,8 @@ export function endEvent(nextName: string): PastEvent {
     startedAt: firstSale ? firstSale.toISOString() : state.liveEvent.startedAt,
     endedAt: now,
     dayBreaks,
-    products: snapshotProducts(state.sales, state.productHistory),
+    // No pictures in past events: they are for picking while selling.
+    products: snapshotProducts(state.sales, state.productHistory).map(({ image, ...product }) => product),
     sales: state.sales.map((sale) => ({ ...sale })),
     expenses: state.eventCosts.map((cost) => ({ ...cost })),
   };

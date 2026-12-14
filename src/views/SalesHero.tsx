@@ -22,7 +22,8 @@ function useCountUp(value: number, duration = 200) {
     const step = (now: number) => {
       const t = Math.min(1, (now - startedAt) / duration);
       const eased = 1 - (1 - t) ** 3;
-      onScreen.current = Math.round(start + (value - start) * eased);
+      // Whole units while counting; the last frame is the exact amount (cents currencies).
+      onScreen.current = t < 1 ? Math.round(start + (value - start) * eased) : value;
       setShown(onScreen.current);
       if (t < 1) frame = requestAnimationFrame(step);
     };
@@ -47,7 +48,7 @@ export function SalesHero({ revenue, profit, count }: { revenue: number; profit:
       <span class="hero-meta">
         <span>{tn('count.sale', count)}</span>
         <span class="dot" aria-hidden="true" />
-        <span class={profit < 0 ? 'is-negative' : profit > 0 ? 'is-positive' : undefined}>{t('profit.amount', { amount: fmt(profit) })}</span>
+        <span class={profit < 0 ? 'is-negative' : profit > 0 ? 'is-positive' : undefined}>{t('profit.beforeCosts', { amount: fmt(profit) })}</span>
       </span>
     </>
   );

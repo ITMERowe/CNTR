@@ -1,17 +1,21 @@
 // Add / edit / remove a product, or a whole group of variants (Group switch on).
 import { ensureProductHistory, generateUUID } from '../data';
 import { feedback } from '../feedback';
-import { CURRENCY_SYMBOLS, chooseUniqueColor, formatInputNumber, parseCurrencyInput } from '../formatters';
-import { DEFAULT_PAYMENTS, FREE_PAYMENT, PAYMENT_METHODS, paymentClass, productPayments, togglePayment } from '../payments';
+import { CURRENCY_SYMBOLS, formatInputNumber, parseCurrencyInput } from '../formatters';
+import { DEFAULT_PAYMENTS, PAYMENT_METHODS, paymentClass, productPayments, togglePayment } from '../payments';
 import { deleteProduct, renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
-import { loadSettings } from '../storage';
-import { closeColorPicker, getPickerColor, initColorPicker, setPickerColor } from './colorPicker';
-import { activeScreenId, el, openConfirmModal, openScreen, showToast, wireHold } from './dom';
+import { loadSettings, roomFor } from '../storage';
+import { initTileDrag } from './tileDrag';
+import { closeColorPicker, getPickerColor, initColorPicker, movePicker, setPickerColor } from './colorPicker';
+import { activeScreenId, el, openConfirmModal, openScreen, showToast, wireHold, holdFill } from './dom';
 import { createIconElement } from './icons';
 import { t } from '../i18n';
 import { MAX_NAME } from '../backup';
-import { groupedName, groupMembers, planGroup, ungroup, variantLabel, type VariantRow } from '../groups';
+import { groupedName, groupMembers, planGroup, reorderByIds, shortName, ungroup, variantLabel, type VariantRow } from '../groups';
+import { GENERAL, placedName } from '../categories';
+import { soldOut, stockView } from '../stock';
 import type { Product } from '../types';
+import { allCategories, openCategoryEditor } from './categoryEditor';
 
 // Exactly one of these is set while editing; neither means "add a new product".
 let editingIndex = -1;
@@ -25,11 +29,32 @@ let selectedPayments: string[] = DEFAULT_PAYMENTS;
 let paymentPickOrder: string[] = DEFAULT_PAYMENTS;
 /** The group form as it opened, so Back can tell whether there is anything to lose. */
 let openedForm = '';
+/** The picked category's name ('' when there is none); nothing is written until Save. */
+let pickedName = '';
+/** The colour the category gave, while the seller hasn't picked another: it follows a category change. */
+let categoryColor: string | null = null;
 
 const currency = () => loadSettings().currency;
 const money = (value: number) => (value ? formatInputNumber(value, currency()) : '');
 /** A variant cell's number without the currency symbol, which its column header already shows. */
 const bare = (raw: string | number) => formatInputNumber(raw, currency()).replace(/^\S+ /, '');
+const count = (value: string) => Math.min(1_000_000, Number.parseInt(value.replace(/\D/g, ''), 10) || 0);
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const picked = () => allCategories().find((category) => same(category.name, pickedName));
+const pickedStock = () => picked()?.counting === 'stock';
+/** The category's one price; undefined when each product has its own. */
+const onePrice = () => {
+  const category = picked();
+  return category?.pricing === 'category' ? (category.price ?? 0) : undefined;
+};
+/** The category's one cost; undefined when each product has its own (or the category predates cost). */
+const oneCost = () => {
+  const category = picked();
+  return category?.pricing === 'category' ? category.cost : undefined;
+};
+const defaultColor = () => picked()?.color ?? '#FD6E6E';
+/** The stored type: '' for General. */
+const pickedType = () => (pickedName && !same(pickedName, GENERAL) ? pickedName : '');
 /** Every product once, active ones first (in Sell order), then hidden ones. */
 const allProducts = () => [...new Map([...state.products, ...state.productHistory].map((product) => [product.id ?? product.name, product])).values()];
 
@@ -45,30 +70,101 @@ export function openProductEditor(index: number, historyIndex: number | null = n
 
   el.productEditTitle.textContent = source ? t('product.edit') : t('add_product');
   const symbol = CURRENCY_SYMBOLS[currency()];
-  el.editPriceLabel.textContent = el.variantPriceLabel.textContent = t('product.priceLabel', { symbol });
+  el.editPriceLabel.textContent = t('product.priceLabel', { symbol });
   el.editCostLabel.textContent = t('product.costLabel', { symbol });
-  el.variantCostLabel.textContent = t('product.costShort', { symbol });
-  el.editName.value = source?.name ?? '';
+  el.editName.value = source ? shortName(source) : '';
+  // The product's category; adding: Sell's chosen one, else General, else the first.
+  const categories = allCategories();
+  const wanted = source ? source.type || GENERAL : stockView.type || GENERAL;
+  pickedName = (categories.find((category) => same(category.name, wanted)) ?? categories.find((category) => same(category.name, GENERAL)) ?? categories[0])?.name ?? '';
+  renderCategoryOptions();
+  el.editStock.value = source?.stock ? String(source.stock) : '';
   el.editPrice.value = money(source?.price ?? 0);
   el.editCost.value = money(source?.cost ?? 0);
-  members = source?.group ? groupMembers(allProducts(), source.group) : [];
+  members = source ? groupMembers(allProducts(), source) : [];
   el.editGroup.value = members[0]?.group ?? '';
-  el.editVariants.replaceChildren(...members.map((member) => variantRow({ id: member.id, variant: variantLabel(member), price: member.price, cost: member.cost })));
-  setGroupMode(members.length > 0);
-  setPickerColor(source?.color ?? chooseUniqueColor(state.products, '#F76495'));
+  if (source) {
+    el.editVariants.replaceChildren(...members.map((member) => variantRow({ id: member.id, variant: variantLabel(member), price: member.price, cost: member.cost, stock: member.stock, image: member.image })));
+    setGroupMode(members.length > 0);
+  } else {
+    el.editVariants.replaceChildren();
+    setGroupMode(false);
+  }
+  showCategoryFields();
+  movePicker(null);
+  setPickerColor(source?.color ?? defaultColor());
+  categoryColor = !source || same(source.color, defaultColor()) ? pickedColor() : null;
   selectedPayments = source ? productPayments(source) : DEFAULT_PAYMENTS;
   paymentPickOrder = [...selectedPayments];
   renderPaymentOptions();
   updatePreview();
-  el.editGroup.removeAttribute('aria-invalid');
+  for (const input of [el.editGroup, el.editName]) input.removeAttribute('aria-invalid');
+  el.editPrice.placeholder = t('product.freePlaceholder');
   openedForm = groupForm();
   openScreen('productEditScreen');
 }
 
+/** Price shows for per-product pricing only (product and each variant); Stock for Stock categories only. */
+function showCategoryFields() {
+  const stock = pickedStock();
+  const fixed = onePrice() !== undefined;
+  el.stockField.hidden = !stock;
+  el.editPriceField.hidden = fixed;
+  el.editCost.closest('label')!.hidden = oneCost() !== undefined;
+  el.groupNameLabel.textContent = t(stock ? 'stock.character' : 'product.groupName');
+  // 7: the example under Character is a character, not a type.
+  el.editGroup.placeholder = t(stock ? 'stock.characterPlaceholder' : 'product.groupPlaceholder');
+  for (const row of el.editVariants.children) showCells(row);
+}
+
+function showCells(row: Element) {
+  const [, price, cost, stock] = row.querySelectorAll('input');
+  price.hidden = onePrice() !== undefined;
+  cost.hidden = oneCost() !== undefined;
+  stock.hidden = !pickedStock();
+}
+
+/** One chip per category; with none (General is always loaded, so only damaged state), a button that adds one. */
+function renderCategoryOptions() {
+  const categories = allCategories();
+  if (!categories.length) {
+    const add = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn-secondary', textContent: t('category.add') });
+    add.addEventListener('click', () => guardProductEditor(() => openCategoryEditor(null)));
+    el.typeOptions.replaceChildren(add);
+    return;
+  }
+  const focused = [...el.typeOptions.children].indexOf(document.activeElement!);
+  el.typeOptions.replaceChildren(
+    ...categories.map((category) => {
+      const chip = Object.assign(document.createElement('button'), { type: 'button', className: 'type-chip', textContent: category.name });
+      chip.dataset.value = category.name;
+      chip.setAttribute('aria-pressed', String(category.name === pickedName));
+      return chip;
+    }),
+  );
+  if (focused >= 0) (el.typeOptions.children[focused] as HTMLElement | undefined)?.focus();
+}
+
+/** The fields follow the picked category at once; a new product nobody has typed in yet refills for it. */
+function pickCategory(name: string) {
+  const follows = pickedColor() === categoryColor;
+  pickedName = name;
+  if (follows) {
+    setPickerColor(defaultColor());
+    categoryColor = pickedColor();
+  }
+  feedback('step');
+  renderCategoryOptions();
+  showCategoryFields();
+  updatePreview();
+}
+
 /** The group's name and filled rows ('' with Group off or nothing typed): what Back compares with how the editor opened. */
 function groupForm() {
-  const rows = readRows().filter((row) => row.id || row.variant.trim() || row.price || row.cost);
-  return el.editGroupToggle.checked && (el.editGroup.value.trim() || rows.length) ? JSON.stringify([el.editGroup.value, rows]) : '';
+  const shared = [pickedType(), pickedColor(), [...selectedPayments].sort()];
+  if (!el.editGroupToggle.checked) return JSON.stringify([el.editName.value, el.editPrice.value, el.editCost.value, el.editStock.value, ...shared]);
+  const rows = readRows().filter((row) => row.id || row.variant.trim() || row.price || row.cost || row.stock || row.image);
+  return JSON.stringify([el.editGroup.value, rows, ...shared]);
 }
 
 function setGroupMode(on: boolean) {
@@ -80,7 +176,52 @@ function setGroupMode(on: boolean) {
   el.removeProductBtn.setAttribute('aria-label', el.removeProductBtn.title);
 }
 
-/** One variant row: name | price | cost | remove. Its id (if any) ties it to the product it saves into. */
+/** The picture is shrunk before it is stored: the lists live in the database and in every backup. */
+async function shrink(file: File) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+/** The variant's picture square: tap to add or change; the small × takes it off (kept on the row until Save). */
+function pictureField(row: HTMLElement, image?: string) {
+  const field = Object.assign(document.createElement('div'), { className: 'variant-picture' });
+  const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+  const choose = Object.assign(document.createElement('button'), { type: 'button', className: 'variant-picture-add' });
+  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'variant-picture-remove hold-delete' });
+  remove.setAttribute('aria-label', t('variant.removePicture'));
+  remove.append(createIconElement('close'), holdFill());
+  const show = (value?: string) => {
+    if (value) row.dataset.image = value;
+    else delete row.dataset.image;
+    choose.replaceChildren(value ? Object.assign(document.createElement('img'), { src: value, alt: '' }) : createIconElement('plus'));
+    choose.setAttribute('aria-label', t(value ? 'variant.changePicture' : 'variant.addPicture'));
+    remove.hidden = !value;
+  };
+  choose.addEventListener('click', () => file.click());
+  wireHold(remove, () => show(), () => show());
+  file.addEventListener('change', async () => {
+    const picked = file.files?.[0];
+    file.value = '';
+    if (!picked) return;
+    try {
+      const picture = await shrink(picked);
+      if (roomFor(picture.length)) show(picture);
+      else showToast(t('variant.noSpace'));
+    } catch {
+      showToast(t('variant.badPicture'));
+    }
+  });
+  show(image);
+  // The file input stays out of the row, whose inputs are read by position.
+  field.append(choose, remove);
+  return field;
+}
+
+/** One variant card: picture | name and × / price, cost, stock. Its id (if any) ties it to the product it saves into. */
 function variantRow(row: VariantRow = { variant: '', price: 0, cost: 0 }) {
   const div = Object.assign(document.createElement('div'), { className: 'variant-row' });
   if (row.id) div.dataset.id = row.id;
@@ -91,12 +232,14 @@ function variantRow(row: VariantRow = { variant: '', price: 0, cost: 0 }) {
     field.placeholder = placeholder;
     return field;
   };
+  const labelled = (label: string, field: HTMLInputElement) => {
+    const wrap = Object.assign(document.createElement('label'), { className: 'variant-num' });
+    wrap.append(Object.assign(document.createElement('span'), { textContent: label }), field);
+    return wrap;
+  };
   const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'icon-btn variant-remove hold-delete' });
   remove.setAttribute('aria-label', t('product.removeVariant'));
-  const fill = Object.assign(document.createElement('span'), { className: 'hold-fill' });
-  fill.setAttribute('aria-hidden', 'true');
-  fill.append(createIconElement('close'));
-  remove.append(createIconElement('close'), fill);
+  remove.append(createIconElement('close'), holdFill());
   // Held like Delete, so Save doesn't ask again. A keyboard press asks first for a saved variant; a new row just goes.
   const removeRow = () => { div.remove(); feedback('step'); updatePreview(); };
   const askRemove = () => {
@@ -105,19 +248,30 @@ function variantRow(row: VariantRow = { variant: '', price: 0, cost: 0 }) {
     openConfirmModal(t('product.removeVariantsMessage', { names: `'${name}'` }), t('delete'), removeRow, { title: t('product.removeVariantsTitle') });
   };
   wireHold(remove, removeRow, askRemove);
-  div.append(
-    input(row.variant, t('product.variant'), false, t('product.variantPlaceholder')),
-    input(bare(row.price || ''), el.variantPriceLabel.textContent ?? '', true, t('product.freePlaceholder')),
-    input(bare(row.cost || ''), el.variantCostLabel.textContent ?? '', true, '0'),
-    remove,
+  const symbol = CURRENCY_SYMBOLS[currency()];
+  const priceLabel = t('product.priceLabel', { symbol });
+  const costLabel = t('product.costShort', { symbol });
+  const stock = input(row.stock ? String(row.stock) : '', t('stock.stock'), false, '0');
+  stock.inputMode = 'numeric';
+  const numbers = Object.assign(document.createElement('div'), { className: 'variant-nums' });
+  numbers.append(
+    labelled(priceLabel, input(bare(row.price || ''), priceLabel, true, t('product.freePlaceholder'))),
+    labelled(costLabel, input(bare(row.cost || ''), costLabel, true, '0')),
+    labelled(t('stock.stock'), stock),
   );
+  div.append(pictureField(div, row.image), input(row.variant, t('product.variant'), false, t('product.variantPlaceholder')), remove, numbers);
+  showCells(div);
   return div;
 }
 
+/** The rows as the picked category saves them: its one price, and stock only in a Stock category. */
 function readRows(): VariantRow[] {
+  const fixed = onePrice();
+  const fixedCost = oneCost();
+  const stocked = pickedStock();
   return [...el.editVariants.children].map((div) => {
-    const [variant, price, cost] = [...div.querySelectorAll('input')].map((input) => input.value);
-    return { id: (div as HTMLElement).dataset.id, variant, price: parseCurrencyInput(price, currency()) || 0, cost: parseCurrencyInput(cost, currency()) || 0 };
+    const [variant, price, cost, stock] = [...div.querySelectorAll('input')].map((input) => input.value);
+    return { id: (div as HTMLElement).dataset.id, image: (div as HTMLElement).dataset.image, variant, price: fixed ?? (parseCurrencyInput(price, currency()) || 0), cost: fixedCost ?? (parseCurrencyInput(cost, currency()) || 0), ...(stocked && { stock: count(stock) }) };
   });
 }
 
@@ -130,7 +284,7 @@ function onGroupToggle() {
     el.editGroup.value = el.editName.value.trim();
     const price = parseCurrencyInput(el.editPrice.value, currency()) || 0;
     const cost = parseCurrencyInput(el.editCost.value, currency()) || 0;
-    el.editVariants.replaceChildren(variantRow({ id: edited?.id, variant: '', price, cost }), variantRow());
+    el.editVariants.replaceChildren(variantRow({ id: edited?.id, variant: '', price, cost, stock: count(el.editStock.value) }), variantRow());
   } else {
     const single = ungroup(el.editGroup.value, readRows());
     if (!single) {
@@ -144,6 +298,7 @@ function onGroupToggle() {
     const historyIndex = state.productHistory.findIndex((product) => product.id === single.id);
     editingHistoryIndex = editingIndex < 0 && historyIndex >= 0 ? historyIndex : null;
     el.editName.value = single.name;
+    el.editStock.value = single.stock ? String(single.stock) : '';
     el.editPrice.value = money(single.price);
     el.editCost.value = money(single.cost);
   }
@@ -154,6 +309,7 @@ function onGroupToggle() {
 
 /** One toggle per method; a third tap swaps out the oldest pick, so every chip stays readable and tappable. */
 function renderPaymentOptions() {
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.method;
   el.editPayments.replaceChildren(
     ...PAYMENT_METHODS.map((method) => {
       const button = Object.assign(document.createElement('button'), { type: 'button', className: `payment-option ${paymentClass(method)}`, textContent: method });
@@ -162,6 +318,7 @@ function renderPaymentOptions() {
       return button;
     }),
   );
+  if (focused) el.editPayments.querySelector<HTMLElement>(`[data-method="${focused}"]`)?.focus();
 }
 
 function onPaymentOptionClick(event: MouseEvent) {
@@ -186,8 +343,8 @@ function updatePreview() {
     return;
   }
   el.editPreviewName.textContent = el.editName.value.trim() || t('product_name');
-  const price = parseCurrencyInput(el.editPrice.value, currency());
-  el.editPreviewPrice.textContent = price > 0 ? el.editPrice.value : FREE_PAYMENT;
+  const price = onePrice() ?? parseCurrencyInput(el.editPrice.value, currency());
+  el.editPreviewPrice.textContent = price > 0 ? money(price) : t('price.free');
 }
 
 /** Opens the editor for a product by name, whether it is active or only in history. */
@@ -210,14 +367,14 @@ function editedProduct() {
 /** Back: leaving changed group rows asks first (Keep editing / Discard), like a past-event edit. */
 function leaveProductEditor() {
   if (groupForm() === openedForm) closeProductEditor();
-  else openConfirmModal(t('discard.groupMessage'), t('discard.button'), closeProductEditor, { title: t('discard.title'), cancelLabel: t('discard.keep') });
+  else openConfirmModal(t('discard.productMessage'), t('discard.button'), closeProductEditor, { title: t('discard.title'), cancelLabel: t('discard.keep') });
 }
 
 
 /** A tab switch from the editor: changed group rows ask first, like Back does; otherwise `leave` runs at once. */
 export function guardProductEditor(leave: () => void) {
   if (activeScreenId() !== 'productEditScreen' || groupForm() === openedForm) leave();
-  else openConfirmModal(t('discard.groupMessage'), t('discard.button'), leave, { title: t('discard.title'), cancelLabel: t('discard.keep') });
+  else openConfirmModal(t('discard.productMessage'), t('discard.button'), leave, { title: t('discard.title'), cancelLabel: t('discard.keep') });
 }
 
 function closeProductEditor() {
@@ -252,16 +409,30 @@ const pickedColor = () => {
 };
 
 function saveEditedProduct() {
-  if (el.editGroupToggle.checked) {
-    saveGroup();
+  if (!picked()) {
+    feedback('warn');
+    showToast(t('category.needed'));
+    (el.typeOptions.firstElementChild as HTMLElement | null)?.focus();
     return;
   }
-  const name = el.editName.value.trim().slice(0, MAX_NAME) || t('product.defaultName', { n: state.products.length + 1 });
-  const price = parseCurrencyInput(el.editPrice.value, currency()) || 0;
-  const cost = parseCurrencyInput(el.editCost.value, currency()) || 0;
+  const type = pickedType();
+  const stock = pickedStock();
+  stockView.type = pickedName;
+  if (el.editGroupToggle.checked) {
+    saveGroup(type, stock);
+    return;
+  }
+  const typed = el.editName.value.trim() || t('product.defaultName', { n: state.products.length + 1 });
+  let editing = editedProduct();
+  // Same category and name: name and type stay exactly as they are (the shared rule in categories.ts).
+  const placed = placedName(editing, pickedName, typed, MAX_NAME);
+  const name = placed.name;
+  // `type` undefined (not left out) so a product moved to General drops it; in a Simple category an existing product keeps its stock number, a new one gets none.
+  const stockFields = { type: placed.type, stock: stock ? count(el.editStock.value) : editing?.stock };
+  const price = onePrice() ?? (parseCurrencyInput(el.editPrice.value, currency()) || 0);
+  const cost = oneCost() ?? (parseCurrencyInput(el.editCost.value, currency()) || 0);
   const color = pickedColor();
 
-  let editing = editedProduct();
   const originalName = editing?.name ?? null;
   // Product names are the identity key for sales and history, so a clash would silently merge two products (ignoring case, so they never look alike).
   // A new product may still take a hidden product's exact name: that replaces it, as before.
@@ -273,6 +444,8 @@ function saveEditedProduct() {
   if (name !== originalName && clashes) {
     feedback('warn');
     showToast(t('toast.nameTaken', { name }));
+    el.editName.setAttribute('aria-invalid', 'true');
+    el.editName.focus();
     return;
   }
   // Group switched off: the variants whose rows were removed go, exactly as a removed row does on a group save.
@@ -285,7 +458,7 @@ function saveEditedProduct() {
 
   if (editing && originalName !== null) {
     // `group: undefined` (not left out) so ungrouping also clears the history copy; JSON drops it.
-    Object.assign(editing, { name, price, cost, color, payments: [...selectedPayments], group: undefined });
+    Object.assign(editing, { name, price, cost, color, payments: [...selectedPayments], group: undefined, ...stockFields });
     if (active) {
       ensureProductHistory(editing, state.productHistory, originalName);
     } else {
@@ -297,15 +470,15 @@ function saveEditedProduct() {
     saveProducts();
     saveSales();
     saveProductHistory();
-    showToast(t('toast.saved', { name }));
+    showToast(stock && stockFields.stock === 0 ? t('stock.savedSoldOut') : t('toast.saved', { name }));
   } else {
     // A new product gets a colour no tile uses yet.
-    const newProduct = { id: generateUUID(), name, price, cost, color: chooseUniqueColor(state.products, color), payments: [...selectedPayments] };
+    const newProduct = { id: generateUUID(), name, price, cost, color, payments: [...selectedPayments], ...stockFields };
     state.products.push(newProduct);
     ensureProductHistory(newProduct, state.productHistory);
     saveProducts();
     saveProductHistory();
-    showToast(t('toast.added', { name }));
+    showToast(stock && stockFields.stock === 0 ? t('stock.savedSoldOut') : t('toast.added', { name }));
   }
 
   feedback('step');
@@ -316,7 +489,7 @@ const GROUP_ERRORS = { groupName: 'product.groupNameNeeded', noVariant: 'product
 
 /** Points at what a refused group save is about: the group name, or the first empty or clashing variant. */
 function markInvalid(error: keyof typeof GROUP_ERRORS, name: string) {
-  const names = [...el.editVariants.querySelectorAll<HTMLInputElement>('.variant-row input:first-child')];
+  const names = [...el.editVariants.querySelectorAll<HTMLInputElement>('.variant-row > input')];
   const clashing = names.filter((input) => groupedName(el.editGroup.value.trim(), input.value.trim()).slice(0, MAX_NAME).toLowerCase() === name.toLowerCase());
   const field = error === 'groupName' || error === 'groupTaken' ? el.editGroup : error === 'noVariant' ? names[0] : clashing[error === 'twice' ? 1 : 0];
   if (!field) return el.addVariantBtn.focus();
@@ -325,10 +498,10 @@ function markInvalid(error: keyof typeof GROUP_ERRORS, name: string) {
 }
 
 /** Saves every row as a variant of the group, all or nothing; a removed row's product is hidden exactly like Delete. */
-function saveGroup() {
-  const color = members.length ? pickedColor() : chooseUniqueColor(state.products, pickedColor());
+function saveGroup(type: string, stock: boolean) {
+  const color = pickedColor();
   const ids = new Set(members.map((member) => member.id));
-  const plan = planGroup(el.editGroup.value, readRows(), { color, payments: selectedPayments }, members, allProducts().filter((product) => !ids.has(product.id)));
+  const plan = planGroup(el.editGroup.value, readRows(), { color, payments: selectedPayments, type, stock }, members, allProducts().filter((product) => !ids.has(product.id)));
   if (!plan.ok) {
     feedback('warn');
     showToast(t(GROUP_ERRORS[plan.error], { name: plan.name ?? '' }));
@@ -348,11 +521,15 @@ function saveGroup() {
     for (const list of [state.products, state.productHistory]) for (const item of list) if (item.id === product.id) Object.assign(item, product);
     renameSales(oldName, product);
   }
+  // The cards' order is the order on Sell, in the variant sheet and next time here.
+  const order = plan.save.map((product) => product.id!);
+  reorderByIds(state.products, order);
+  reorderByIds(state.productHistory, order);
   saveProducts();
   saveProductHistory();
   saveSales();
   const group = plan.save[0].group ?? '';
-  showToast(t(members.length ? 'toast.saved' : 'toast.added', { name: group }));
+  showToast(stock && plan.save.some(soldOut) ? t('stock.savedSoldOut') : t(members.length ? 'toast.saved' : 'toast.added', { name: group }));
   feedback('step');
   closeProductEditor();
 }
@@ -367,7 +544,15 @@ export function initProductEditor(changed: () => void) {
       updatePreview();
     });
   }
-  el.editName.addEventListener('input', updatePreview);
+  el.editName.addEventListener('input', () => {
+    el.editName.removeAttribute('aria-invalid');
+    updatePreview();
+  });
+  el.typeOptions.addEventListener('click', (event) => {
+    const name = (event.target as HTMLElement).closest<HTMLElement>('.type-chip')?.dataset.value;
+    if (name !== undefined) pickCategory(name);
+  });
+  el.editStock.addEventListener('input', () => (el.editStock.value = el.editStock.value.replace(/\D/g, '')));
   el.editGroup.addEventListener('input', () => {
     el.editGroup.removeAttribute('aria-invalid');
     updatePreview();
@@ -379,6 +564,11 @@ export function initProductEditor(changed: () => void) {
     input.removeAttribute('aria-invalid');
     updatePreview();
   });
+  initTileDrag(el.editVariants, () => el.editVariants.children.length > 1, (_, to, row) => {
+    const others = [...el.editVariants.children].filter((child) => child !== row);
+    el.editVariants.insertBefore(row, others[to] ?? null);
+    updatePreview();
+  }, '.variant-row', 'input, .variant-remove');
   el.addVariantBtn.addEventListener('click', () => {
     const row = variantRow();
     el.editVariants.append(row);

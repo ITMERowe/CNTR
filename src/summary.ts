@@ -34,7 +34,6 @@ export function eventHighlights(event: PastEvent) {
       count: daySales.length,
       revenue: dayRevenue,
       profit: dayRevenue - daySales.reduce((sum, sale) => sum + sale.cost, 0),
-      avgSale: daySales.length ? Math.round(dayRevenue / daySales.length) : 0,
     };
   });
   const selling = days.filter((day) => day.count > 0);
@@ -45,12 +44,15 @@ export function eventHighlights(event: PastEvent) {
   // Null when the best day is the first day with sales: there is no earlier day to compare with.
   const bestDayChange = best && before ? { day: best.day, vsDay: before.day, salesPct: change(best.count, before.count), revenuePct: change(best.revenue, before.revenue) } : null;
 
-  const groupOf = (sale: SaleRecord) => event.products.find((product) => product.name === sale.product)?.group || sale.product;
+  const groupOf = (sale: SaleRecord) => {
+    const product = event.products.find((item) => item.name === sale.product);
+    return product?.group ? [product.type, product.group].filter(Boolean).join(' ') : sale.product;
+  };
   const top = tally(sales, groupOf).sort((a, b) => b.revenue - a.revenue)[0];
   const topGroup = top ? { name: top.name, count: top.count, revenue: top.revenue, share: share(top.revenue, revenue) } : null;
 
   const big = event.expenses.reduce<(typeof event.expenses)[number] | null>((max, cost) => (!max || cost.amount > max.amount ? cost : max), null);
-  const biggestExpense = big ? { name: big.name, amount: big.amount, shareOfExpenses: share(big.amount, expenses), shareOfRevenue: share(big.amount, revenue), salesToCover: salesToCover(big.amount) } : null;
+  const biggestExpense = big && big.amount > 0 ? { name: big.name, amount: big.amount, shareOfExpenses: share(big.amount, expenses), shareOfRevenue: share(big.amount, revenue), salesToCover: salesToCover(big.amount) } : null;
 
   // Busiest clock half-hour (10:00-10:30, local time) across all days. Null when every sale is in one, or when the top count is 1 or tied: nothing stands out.
   const windows = dayLists.flatMap((daySales, index) => {

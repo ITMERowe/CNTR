@@ -83,7 +83,7 @@ export function CompareView({ events }: { events: PastEvent[] }) {
 
       <Section title={t('compare.results')}>
         <Row label={t('net_profit')} a={a.net} b={b.net} metric="net" />
-        {multiDay && <Row label={t('compare.netPerDay')} a={Math.round(a.net / dayCount(left))} b={Math.round(b.net / dayCount(right))} />}
+        {multiDay && <Row label={t('compare.netPerDay')} a={a.net / dayCount(left)} b={b.net / dayCount(right)} />}
         <Row label={t('revenue')} a={a.revenue} b={b.revenue} />
         <Row label={t('profit')} a={a.profit} b={b.profit} />
         <Row label={t('expenses')} a={a.expenses} b={b.expenses} />

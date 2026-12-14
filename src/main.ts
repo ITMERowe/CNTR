@@ -4,9 +4,12 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { h, render as renderView } from 'preact';
 import { generateUUID } from './data';
-import { fmt, formatInputNumber, parseCurrencyInput } from './formatters';
+import { splitDays } from './events';
+import { bundlesOf, sharedPayments, stockLeft, undoTarget } from './bundle';
+import { GENERAL, inCategory, isStock } from './categories';
+import { fmt, formatInputNumber, parseCurrencyInput, chipInk } from './formatters';
 import { version as packageVersion } from '../package.json';
-import { buildBackup, parseBackup, salesCsv } from './backup';
+import { buildBackup, importProducts, parseBackup, salesCsv } from './backup';
 import { DATA_KEYS, DROPPED_KEYS } from './migrate';
 import { pickTextFile, saveAutoBackup, saveDayBackup, saveFile, saveSafetyCopy } from './files';
 import { adjustCount, lastSaleAt, withLinkedCosts } from './events';
@@ -14,6 +17,8 @@ import { feedback } from './feedback';
 import { totals } from './reports';
 import {
   addExpense,
+  everyProduct,
+  addStock,
   expenseRecord,
   deletePastEvent,
   endDay,
@@ -23,9 +28,11 @@ import {
   liveDayCount,
   liveEventName,
   productColor,
+  recordBundle,
   recordSale,
   removeExpense,
   removeLastSale,
+  undoSize,
   renameLiveEvent,
   replacePastEvent,
   saveProducts,
@@ -34,9 +41,11 @@ import {
   updateExpense,
 } from './state';
 import {
+  clearRenamedNotice,
   endTutorialData,
   initStorage,
   loadLastBackup,
+  loadRenamedNotice,
   loadSettings,
   markTutorialOffered,
   onStorageProblem,
@@ -47,6 +56,8 @@ import {
   storedValues,
   tutorialActive,
   tutorialOffered,
+  errorText,
+  fileStamp,
 } from './storage';
 import { practiceData, runTour, TOUR_SESSION_KEY, TOUR_STEPS, tourRunning } from './tutorial';
 import { initialLanguage, language, locale, setLanguage, t, tn, translateStatic, type Lang } from './i18n';
@@ -63,7 +74,7 @@ import {
   openScreen,
   openSheet,
   showMessage,
-  showToast,
+  showToast, wireHold,
   unlockBodyScroll,
   updateHeaderActions,
   wireSheetFade,
@@ -71,14 +82,18 @@ import {
 import { closeColorPicker } from './ui/colorPicker';
 import { hydrateIcons } from './ui/icons';
 import { editProductByName, guardProductEditor, initProductEditor, openProductEditor } from './ui/productEditor';
-import { groupTiles } from './groups';
+import { allCategories, guardCategoryEditor, initCategoryEditor, openCategoryEditor } from './ui/categoryEditor';
+import { groupKey, groupTiles, searchTiles, variantLabel } from './groups';
+import { soldOut, stockView, tilePlace } from './stock';
 import { initTileDrag } from './ui/tileDrag';
 import { initMasonry } from './ui/masonry';
 import { initSwitches } from './ui/switches';
 import { CompareView } from './views/Compare';
 import { EventScreen } from './views/EventScreen';
 import { EventChecklist, EventList, ProductChecklist, ProductList, RecentSales } from './views/Lists';
+import { FREE_PAYMENT, productPayments } from './payments';
 import { SalesGrid, type TapPulse } from './views/SalesGrid';
+import { VariantList } from './views/VariantList';
 import { SalesHero } from './views/SalesHero';
 
 // ---- Sales counter ----
@@ -87,6 +102,11 @@ import { SalesHero } from './views/SalesHero';
 let pulse: TapPulse | null = null;
 let pulseId = 0;
 const isNative = Capacitor.isNativePlatform();
+
+/** The bundle being picked on Sell; never stored. */
+let picking: { type: string; size: number; picks: Product[] } | null = null;
+// The bar vanishes on payment: a double tap must not land on the tile that was under it.
+let paidAt = 0;
 
 function addSale(product: Product, payment: string) {
   const newDay = recordSale(product, payment);
@@ -98,7 +118,18 @@ function addSale(product: Product, payment: string) {
 }
 
 function undoSale(product: Product, payment: string) {
-  if (!removeLastSale(product.name, payment)) {
+  const size = undoSize(product.name, payment);
+  if (size > 1) askRemoveBundle(size, () => removeSale(product, payment));
+  else removeSale(product, payment);
+}
+
+function askRemoveBundle(count: number, remove: () => void) {
+  openConfirmModal(t('bundle.undoMessage', { count }), t('bundle.remove'), remove, { title: t('bundle.undoTitle') });
+}
+
+function removeSale(product: Product, payment: string) {
+  const removed = removeLastSale(product.name, payment);
+  if (!removed) {
     feedback('warn');
     showToast(t('toast.nothingToUndo'));
     return;
@@ -106,7 +137,152 @@ function undoSale(product: Product, payment: string) {
   pulse = { product: product.name, payment, direction: 'down', id: ++pulseId };
   feedback('undo');
   render();
-  showToast(t('toast.removedOne', { name: product.name }));
+  showToast(removed > 1 ? t('bundle.undone') : t('toast.removedOne', { name: product.name }));
+}
+
+/** The picked category's bundles; ones kept on a category that became Simple stay hidden. */
+function activeBundles() {
+  const category = allCategories().find((item) => item.name.toLowerCase() === stockView.type.toLowerCase());
+  return category?.counting === 'stock' ? bundlesOf(category) : [];
+}
+
+/** The bundle being picked. */
+const activeBundle = () => activeBundles().find((bundle) => bundle.size === picking?.size);
+
+/** One row of pills, one per bundle; at most one is pressed. */
+function renderBundlePills() {
+  const bundles = activeBundles();
+  const wrap = el.bundleSwitches;
+  wrap.hidden = !bundles.length;
+  const label = wrap.firstElementChild!;
+  label.textContent = t('bundle.title');
+  while (wrap.children.length > bundles.length + 1) wrap.lastElementChild!.remove();
+  while (wrap.children.length < bundles.length + 1) wrap.append(Object.assign(document.createElement('button'), { type: 'button', className: 'type-chip' }));
+  bundles.forEach((bundle, i) => {
+    const chip = wrap.children[i + 1] as HTMLElement;
+    chip.dataset.size = String(bundle.size);
+    chip.textContent = `${bundle.size} · ${fmt(bundle.price)}`;
+    chip.setAttribute('aria-label', t('bundle.switch', { size: bundle.size, price: fmt(bundle.price) }));
+    chip.setAttribute('aria-pressed', String(picking?.size === bundle.size));
+  });
+  fadeChips(wrap);
+}
+
+/** Stock behaviour (sold out, restock) only for products of Stock categories. */
+const isOut = (product: Product) => isStock(state.categories, product) && soldOut(product);
+
+/** When the pick bar last closed: it covers the category chips and tab bar, so a double tap on Pay must not land its second tap on either. */
+let pickBarClosedAt = 0;
+
+/** Shows the switches and the pick bar; drops picks once their type is no longer on screen. */
+function renderBundle() {
+  let bundle = activeBundle();
+  const wasPicking = !el.bundleBar.hidden; // paying and Cancel clear `picking` before this runs
+  if (picking && (!bundle || picking.type !== stockView.type || picking.picks.length > bundle.size)) picking = null;
+  if (picking) {
+    // Saving the list replaces the product objects: follow them by id, and drop everything if a pick changed or is gone.
+    const now = picking.picks.map((pick) => state.products.find((item) => item.id === pick.id && item.price === pick.price && String(item.payments) === String(pick.payments)));
+    if (now.every((item) => item !== undefined)) picking.picks = now as Product[];
+    else picking = null;
+  }
+  if (!picking) bundle = undefined;
+  renderBundlePills();
+  if (wasPicking && !picking) pickBarClosedAt = Date.now();
+  el.bundleBar.hidden = !picking;
+  document.body.classList.toggle('is-picking', Boolean(picking));
+  if (!picking || !bundle) {
+    el.bundleBar.replaceChildren();
+    return;
+  }
+  const button = (className: string, text: string, onTap: () => void, label?: string) => {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = className;
+    node.textContent = text;
+    if (label) node.setAttribute('aria-label', label);
+    node.addEventListener('click', onTap);
+    return node;
+  };
+  const row = (className: string, ...children: Node[]) => {
+    const node = document.createElement('div');
+    node.className = className;
+    node.append(...children);
+    return node;
+  };
+  const { picks } = picking;
+  const text = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, textContent: string) => Object.assign(document.createElement(tag), { className, textContent });
+  const progress = text('span', 'bundle-count', t('bundle.progress', { count: picks.length, size: bundle.size }));
+  progress.setAttribute('role', 'status');
+  // One segment per item; a big bundle gets a single filling bar.
+  const bar = row('bundle-progress', ...Array.from({ length: bundle.size > 8 ? 1 : bundle.size }, (_, i) => text('i', bundle.size <= 8 && i < picks.length ? 'is-on' : '', '')));
+  if (bundle.size > 8) bar.style.setProperty('--filled', `${(100 * picks.length) / bundle.size}%`);
+  // One row per product, so repeats don't crowd the sheet.
+  const list = row('bundle-picks', ...[...new Set(picks)].map((product) => {
+    const count = picks.filter((item) => item === product).length;
+    const thumb = text('span', 'bundle-thumb', '');
+    thumb.style.background = product.color;
+    if (product.image) thumb.append(Object.assign(document.createElement('img'), { src: product.image, alt: '' }));
+    const name = text('span', 'bundle-pick-name', product.group || product.name);
+    if (product.group) name.append(text('small', '', variantLabel(product)));
+    const remove = button('bundle-pick-x', '×', () => dropPick(picks.lastIndexOf(product)), t('bundle.drop', { name: product.name }));
+    return row('bundle-pick', thumb, name, ...(count > 1 ? [text('span', 'bundle-times', `×${count}`)] : []), remove);
+  }));
+  const full = picks.length === bundle.size;
+  el.bundleBar.replaceChildren(
+    row('bundle-bar-head', row('bundle-title', text('strong', '', t('bundle.of', { size: bundle.size })), progress), button('btn btn-secondary', t('cancel'), () => setPicking(null))),
+    bar,
+    ...(picks.length ? [list] : []),
+    row('bundle-total', text('span', '', full ? t('bundle.total') : t('bundle.more', { n: bundle.size - picks.length })), text('strong', '', fmt(bundle.price))),
+    ...(full ? [row('bundle-pay', ...sharedPayments(picks).map((payment) => button('btn btn-primary', payment, () => payBundle(payment))))] : []),
+  );
+  // The grid gets that much scroll room, so its last tiles can come above the sheet.
+  el.bundleBar.parentElement!.style.setProperty('--bar-h', `${el.bundleBar.offsetHeight}px`);
+}
+
+function setPicking(size: number | null) {
+  picking = size ? { type: stockView.type, size, picks: [] } : null;
+  feedback('step');
+  render();
+}
+
+function dropPick(index: number) {
+  if (index >= 0) picking?.picks.splice(index, 1);
+  feedback('step');
+  render();
+}
+
+function pick(product: Product) {
+  const bundle = activeBundle();
+  if (!picking || !bundle || picking.picks.length >= bundle.size) return;
+  const refuse = (message: string) => {
+    feedback('warn');
+    showToast(message);
+  };
+  if (!stockLeft(picking.picks, product)) return refuse(t('bundle.noStock', { name: product.name }));
+  if (!sharedPayments([...picking.picks, product]).length) return refuse(t('bundle.noMethod'));
+  picking.picks.push(product);
+  feedback('step');
+  render();
+}
+
+function payBundle(payment: string) {
+  const bundle = activeBundle();
+  if (!picking || !bundle || picking.picks.length !== bundle.size) return;
+  // Cleared first, so a second tap finds nothing to pay.
+  const { picks } = picking;
+  picking = null;
+  paidAt = Date.now();
+  const newDay = recordBundle(picks, bundle.price, payment);
+  pulse = null;
+  feedback('sale');
+  render();
+  showToast(newDay ? t('toast.newDay', { day: liveDayCount() }) : t('bundle.sold', { payment }));
+}
+
+function pickCounts() {
+  const counts = new Map<string, number>();
+  for (const product of picking?.picks ?? []) counts.set(product.name, (counts.get(product.name) ?? 0) + 1);
+  return counts;
 }
 
 /** Today's counts per product and payment (the Sell tab starts from zero after End day). */
@@ -126,13 +302,16 @@ const sortKey = (product: Product) => product.id ?? product.name;
 
 /** The tiles in Sell's order: the hand-made order, or best sellers today first (ties keep the hand-made order). */
 function sellProducts() {
-  if (!loadSettings().autoSort) return state.products;
+  const { autoSort, soldOutLast } = loadSettings();
+  if (!autoSort && !soldOutLast) return state.products;
   if (!sellOrder || activeScreenId() !== 'salesScreen') {
     const sold = new Map<string, number>();
     for (const sale of todayLiveSales()) sold.set(sale.product, (sold.get(sale.product) ?? 0) + 1);
     // A group sorts by its variants' units together, and stays one tile.
     const units = (tile: Product[]) => tile.reduce((sum, product) => sum + (sold.get(product.name) ?? 0), 0);
-    sellOrder = groupTiles(state.products).sort((a, b) => units(b) - units(a)).flat().map(sortKey);
+    // A group is sold out only when every variant is.
+    const gone = (tile: Product[]) => Number(soldOutLast && tile.every(isOut));
+    sellOrder = groupTiles(state.products).sort((a, b) => gone(a) - gone(b) || (autoSort ? units(b) - units(a) : 0)).flat().map(sortKey);
   }
   const order = sellOrder;
   const rank = (product: Product) => {
@@ -145,10 +324,11 @@ function sellProducts() {
 /** Drag-and-drop on Sell: moves the tile holding the product (a group moves whole) to tile `to` in the hand-made order. */
 function moveProduct(name: string, to: number) {
   const tiles = groupTiles(state.products);
-  const from = tiles.findIndex((tile) => tile.some((product) => product.name === name));
-  if (from < 0) return;
-  tiles.splice(to, 0, ...tiles.splice(from, 1));
-  state.products.splice(0, state.products.length, ...tiles.flat());
+  // With sold-out tiles shown last, `to` counts the shown order: find the tile standing there in the hand-made one.
+  const target = groupTiles(sellProducts())[to]?.[0];
+  const order = tilePlace(tiles, name, target ? tiles.findIndex((tile) => tile.includes(target)) : to);
+  sellOrder = null;
+  state.products.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
   saveProducts();
   render();
 }
@@ -161,45 +341,115 @@ let viewingId: string | null = null;
 let pastEventBack = 'historyScreen';
 let draft: PastEvent | null = null;
 
-/** Folds or unfolds a Sell group; names of groups that no longer exist drop out of the list. */
-function toggleGroup(group: string) {
-  const key = group.toLowerCase();
-  const live = new Set(state.products.map((product) => product.group?.toLowerCase()));
-  const list = loadSettings().collapsedGroups.filter((name) => live.has(name));
-  saveSettings({ ...loadSettings(), collapsedGroups: list.includes(key) ? list.filter((name) => name !== key) : [...list, key] });
-  feedback('step');
-  render();
+/** The group whose variant sheet is open, and the payment half that opened it. */
+let choosing: { key: string; payment: string } | null = null;
+
+const methodsOf = (product: Product) => (product.price === 0 ? [FREE_PAYMENT] : productPayments(product));
+const soldWith = (product: Product, payment: string) => (picking ? (pickCounts().get(product.name) ?? 0) : (salesCounts().get(`${product.price === 0 ? FREE_PAYMENT : payment}\u0000${product.name}`) ?? 0));
+const choices = (key: string, payment: string) => state.products.filter((product) => groupKey(product) === key && (picking !== null || product.price === 0 || methodsOf(product).includes(payment)));
+
+function chooseVariant(members: Product[], payment: string, mode: 'add' | 'undo') {
+  const key = groupKey(members[0]);
+  if (mode === 'undo') return undoInGroup(key, payment);
+  choosing = { key, payment };
+  el.variantTitle.textContent = [members[0].group, picking ? '' : payment].filter(Boolean).join(' · ');
+  renderVariants();
+  openSheet(el.variantOverlay);
+}
+
+/** A group's − takes back its most recent sale with that payment (or pick), at once; the toast names it. */
+function undoInGroup(key: string, payment: string) {
+  if (picking) return dropPick(picking.picks.map(groupKey).lastIndexOf(key));
+  const members = state.products.filter((product) => groupKey(product) === key);
+  const sale = [...todayLiveSales()].reverse().find((item) => item.payment === payment && members.some((product) => product.name === item.product));
+  const product = members.find((item) => item.name === sale?.product);
+  if (product) undoSale(product, payment);
+}
+
+function renderVariants() {
+  if (!choosing) return;
+  const { key, payment } = choosing;
+  el.variantOverlay.classList.toggle('is-compact', loadSettings().compactTiles);
+  renderView(h(VariantList, { members: choices(key, payment), count: (product: Product) => soldWith(product, payment), isOut, stocked: (product: Product) => isStock(state.categories, product), picking: picking !== null, onChoose: pickVariant }), el.variantList);
+}
+
+function closeVariants() {
+  choosing = null;
+  closeSheet(el.variantOverlay);
+}
+
+function pickVariant(product: Product) {
+  if (!choosing) return;
+  const { payment } = choosing;
+  closeVariants();
+  if (picking) pick(product);
+  else if (isOut(product)) openRestock(product);
+  else addSale(product, product.price === 0 ? FREE_PAYMENT : payment);
 }
 
 function render() {
   const today = todayLiveSales();
-  const { revenue, profit } = totals(withLinkedCosts(today, state.eventCosts, [...state.products, ...state.productHistory]));
+  const { revenue, profit } = totals(withLinkedCosts(today, state.eventCosts, everyProduct()));
   renderView(h(SalesHero, { revenue, profit, count: today.length }), el.stats);
+  // Before the grid: the chips pick the type the bundle belongs to.
+  const ordered = sellProducts();
+  let shown = renderTypeChips(ordered);
+  renderBundle();
+  // A search looks in every category, so the category and bundle rows step aside.
+  const query = searchQuery();
+  if (query) {
+    shown = searchTiles(ordered, query);
+    el.typeChips.hidden = el.bundleSwitches.hidden = true;
+  }
+  el.grid.hidden = !!query && !shown.length;
+  el.searchNone.hidden = !el.grid.hidden;
   renderView(
     h(SalesGrid, {
-      products: sellProducts(),
+      products: shown,
+      withType: !!query,
+      picking: picking ? { counts: pickCounts(), onPick: pick, onUnpick: (product: Product) => dropPick(picking!.picks.map((item) => item.id).lastIndexOf(product.id)) } : undefined,
       counts: salesCounts(),
       pulse,
       onAdd: addSale,
       onUndo: undoSale,
       onEdit: (product: Product) => openProductEditor(state.products.indexOf(product)),
-      collapsed: loadSettings().collapsedGroups,
-      onToggleGroup: toggleGroup,
+      onChoose: chooseVariant,
       onAddProduct: () => openProductEditor(-1),
+      onRestock: openRestock,
+      isOut,
+      stocked: (product: Product) => isStock(state.categories, product),
     }),
     el.grid,
   );
   el.grid.classList.toggle('is-compact', loadSettings().compactTiles);
+  renderOtherScreen();
+  updateHeaderActions();
+}
 
-  renderView(
+const searchQuery = () => (el.sellSearch.hidden ? '' : el.sellSearchInput.value.trim());
+
+function setSearch(open: boolean) {
+  if (open && picking) setPicking(null);
+  el.sellSearch.hidden = !open;
+  el.sellSearchBtn.setAttribute('aria-expanded', String(open));
+  el.sellSearchInput.value = '';
+  render();
+  if (open) el.sellSearchInput.focus();
+}
+
+/** The other screens are drawn only while shown (and again when opened). */
+function renderOtherScreen() {
+  const screen = activeScreenId();
+  if (screen === 'eventScreen') renderView(
     h(EventScreen, {
       name: liveEventName(),
       sales: state.sales,
       dayBreaks: state.liveEvent.dayBreaks,
       expenses: state.eventCosts,
+      categories: state.categories,
       products: state.products,
       // Hidden products too, so a linked expense still covers their sales.
-      costProducts: [...state.products, ...state.productHistory],
+      costProducts: everyProduct(),
       colorFor: productColor,
       live: true,
       onRename: () => openNameSheet('rename-live'),
@@ -212,12 +462,13 @@ function render() {
     }),
     el.eventReport,
   );
-  renderView(h(RecentSales, { sales: state.sales.slice(-8).reverse(), colorFor: productColor }), el.historyRecentSales);
-  renderView(h(EventList, { events: state.pastEvents, onOpen: openPastEvent }), el.pastEventList);
-  el.compareEventsBtn.hidden = state.pastEvents.length < 2;
-  renderPastEvent();
-  renderProductList();
-  updateHeaderActions();
+  if (screen === 'historyScreen') {
+    renderView(h(RecentSales, { sales: state.sales.slice(-8).reverse(), colorFor: productColor }), el.historyRecentSales);
+    renderView(h(EventList, { events: state.pastEvents, onOpen: openPastEvent }), el.pastEventList);
+    el.compareEventsBtn.hidden = state.pastEvents.length < 2;
+  }
+  if (screen === 'pastEventScreen') renderPastEvent();
+  if (screen === 'productHistoryScreen') renderProductList();
 }
 
 /** The open past event: read-only, or its edit copy with count steppers while editing. */
@@ -242,6 +493,7 @@ function renderPastEvent() {
       dayBreaks: event.dayBreaks,
       expenses: event.expenses,
       products: event.products,
+      categories: state.categories,
       colorFor: snapshotColor,
       key: event.id,
       live: false,
@@ -258,6 +510,72 @@ function renderPastEvent() {
     }),
     el.pastEventCard,
   );
+}
+
+function fadeChips(row: HTMLElement) {
+  row.classList.toggle('is-more-left', row.scrollLeft > 1);
+  row.classList.toggle('is-more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+}
+for (const row of [el.typeChips, el.bundleSwitches]) {
+  row.addEventListener('scroll', () => fadeChips(row), { passive: true });
+  new ResizeObserver(() => fadeChips(row)).observe(row);
+}
+
+/** The category chips above the tiles (hidden when there is one); returns the products of the chosen category. */
+function renderTypeChips(products: Product[]) {
+  const categories = allCategories();
+  const types = categories.map((category) => category.name);
+  const current = types.find((type) => type.toLowerCase() === stockView.type.toLowerCase());
+  stockView.type = current ?? types[0] ?? GENERAL;
+  el.typeChips.hidden = types.length < 2;
+  const focused = [...el.typeChips.children].indexOf(document.activeElement!);
+  el.typeChips.replaceChildren(
+    ...types.map((type, index) => {
+      const chip = Object.assign(document.createElement('button'), { type: 'button', className: 'type-chip', textContent: type });
+      chip.setAttribute('aria-pressed', String(type === stockView.type));
+      const color = categories[index].color;
+      chip.classList.add('has-color');
+      chip.style.setProperty('--chip', color ?? 'var(--accent)');
+      chip.style.setProperty('--chip-ink', color ? chipInk(color) : 'var(--on-accent)');
+      chip.addEventListener('click', () => {
+        if (Date.now() - pickBarClosedAt < 400) return;
+        stockView.type = type;
+        feedback('step');
+        render();
+      });
+      return chip;
+    }),
+  );
+  if (focused >= 0) (el.typeChips.children[focused] as HTMLElement | undefined)?.focus();
+  fadeChips(el.typeChips);
+  return products.filter((product) => inCategory(product, stockView.type));
+}
+
+let restockId: string | undefined;
+
+function openRestock(product: Product) {
+  restockId = product.id;
+  el.restockTitle.textContent = t('stock.restockTitle', { name: product.name });
+  el.restockInput.value = '';
+  el.restockAddBtn.disabled = true;
+  openSheet(el.restockOverlay);
+  el.restockInput.focus();
+}
+
+/** The typed amount, or 0 when it isn't a usable one (Add stays off). */
+function restockAmount() {
+  const text = el.restockInput.value.trim();
+  return /^\d+$/.test(text) && Number(text) <= 1_000_000 ? Number(text) : 0;
+}
+
+function submitRestock() {
+  const amount = restockAmount();
+  if (!amount) return;
+  addStock(restockId, amount);
+  closeSheet(el.restockOverlay);
+  feedback('success');
+  render();
+  showToast(t('toast.restocked', { count: amount }));
 }
 
 /** Re-renders after products, prices or currency changed. */
@@ -282,8 +600,11 @@ function renderProductList() {
     h(ProductList, {
       products: ordered,
       activeNames: new Set(state.products.map((product) => product.name)),
+      categories: allCategories(),
+      onEditCategory: openCategoryEditor,
       onEdit: editProductByName,
       onToggle: toggleProduct,
+      stocked: (product: Product) => isStock(state.categories, product),
       onAdd: () => openProductEditor(-1),
     }),
     el.productHistoryList,
@@ -445,28 +766,32 @@ async function saveEditing() {
 }
 
 function adjustDraft(day: number, product: string, payment: string, delta: 1 | -1) {
-  if (!draft) return;
-  draft = adjustCount(draft, day, product, payment, delta);
-  feedback('step');
-  render();
+  if (!draft || saving) return; // the copy being saved is already taken; a later tap would be lost
+  const apply = () => {
+    if (!draft) return;
+    draft = adjustCount(draft, day, product, payment, delta);
+    feedback('step');
+    render();
+  };
+  const target = delta === -1 ? undoTarget(splitDays(draft.sales, draft.dayBreaks)[day] ?? [], product, payment) : undefined;
+  if (target?.bundleId) askRemoveBundle(draft.sales.filter((sale) => sale.bundleId === target.bundleId).length, apply);
+  else apply();
 }
 
-function confirmDeletePastEvent() {
+/** Held: deletes at once (after the automatic backup). A keyboard or screen reader press asks first. */
+function removePastEvent(ask: boolean) {
   const event = viewingId ? findPastEvent(viewingId) : undefined;
   if (!event) return;
-  openConfirmModal(
-    t('deleteEvent.message', { name: event.name }),
-    t('delete'),
-    () =>
-      void withAutoBackup(() => {
-        if (deletePastEvent(event.id)) {
-          feedback('remove');
-          showToast(t('toast.eventDeleted'));
-        }
-        closePastEvent();
-      }),
-    { title: t('deleteEvent.title') },
-  );
+  const remove = () =>
+    void withAutoBackup(() => {
+      if (deletePastEvent(event.id)) {
+        feedback('remove');
+        showToast(t('toast.eventDeleted'));
+      }
+      closePastEvent();
+    });
+  if (!ask) remove();
+  else openConfirmModal(t('deleteEvent.message', { name: event.name }), t('delete'), remove, { title: t('deleteEvent.title') });
 }
 
 // ---- Name sheet: rename the live event, name it when ending, rename while editing ----
@@ -523,7 +848,8 @@ const linkableProducts = () => (editingPastEvent() ? draft!.products : state.pro
 
 function updateExpenseButtonState() {
   const amount = parseCurrencyInput(el.eventCostAmount.value, loadSettings().currency);
-  el.addCostBtn.disabled = !el.eventCostName.value.trim() || !(amount > 0);
+  // 0 is a real amount (nothing paid this time, products still linked); an empty field is not.
+  el.addCostBtn.disabled = !el.eventCostName.value.trim() || !el.eventCostAmount.value || !(amount >= 0);
 }
 
 /** Opens the expense dialog to add (`id` null) or edit an expense. */
@@ -537,7 +863,7 @@ function openExpenseModal(id: string | null) {
   el.eventCostAmount.value = cost ? formatInputNumber(cost.amount, loadSettings().currency) : '';
   const products = linkableProducts();
   el.expenseProductsField.hidden = !products.length;
-  renderView(h(ProductChecklist, { products, checked: cost?.productIds ?? [] }), el.expenseProducts);
+  renderView(h(ProductChecklist, { products, checked: cost?.productIds ?? [], categories: allCategories() }), el.expenseProducts);
   // Most expenses aren't for products: the list stays folded unless this one already links some.
   el.expenseProductsBody.hidden = !(el.expenseProductsToggle.checked = !!cost?.productIds?.length);
   updateExpenseButtonState();
@@ -554,7 +880,7 @@ function closeExpenseModal() {
 function submitExpense() {
   const name = el.eventCostName.value.trim();
   const amount = parseCurrencyInput(el.eventCostAmount.value, loadSettings().currency);
-  if (!name || !(amount > 0)) return;
+  if (!name || !el.eventCostAmount.value || !(amount >= 0)) return;
   // Ticked rows are indexes into the listed products; links to products no longer listed are kept.
   let products = linkableProducts();
   // A group's own box (value "on") is not a product: its variants' boxes carry the picks.
@@ -649,7 +975,10 @@ function goTo(screenId: string) {
 
 function wireNavigation() {
   document.querySelectorAll<HTMLButtonElement>('.tabbar .tab').forEach((button) => {
-    onClick(button, () => leaveEditing(() => guardProductEditor(() => goTo(button.dataset.tab ?? 'salesScreen'))));
+    onClick(button, () => {
+      if (Date.now() - pickBarClosedAt < 400) return;
+      leaveEditing(() => guardProductEditor(() => guardCategoryEditor(() => goTo(button.dataset.tab ?? 'salesScreen'))));
+    });
   });
 
   onClick(el.openAboutMenuBtn, () => goTo('aboutScreen'));
@@ -658,13 +987,21 @@ function wireNavigation() {
   onClick(el.pastEventEditBtn, startEditing);
   onClick(el.pastEventCancelBtn, cancelEditing);
   onClick(el.pastEventSaveBtn, saveEditing);
-  onClick(el.pastEventDeleteBtn, confirmDeletePastEvent);
+  wireHold(el.pastEventDeleteBtn, () => removePastEvent(false), () => removePastEvent(true));
   onClick(el.compareEventBackBtn, () => goTo('historyScreen'));
 }
 
 function wireHeader() {
   onClick(el.openProductEdit, () => openProductEditor(-1));
-  onClick(el.productsAddBtn, () => openProductEditor(-1));
+  onClick(el.productsAddBtn, () => openSheet(el.addOverlay));
+  onClick(el.variantCloseBtn, closeVariants);
+  el.variantOverlay.addEventListener('click', (event) => event.target === el.variantOverlay && closeVariants());
+  onClick(el.addCloseBtn, () => closeSheet(el.addOverlay));
+  onClick(el.addProductChoice, () => {
+    closeSheet(el.addOverlay);
+    openProductEditor(-1);
+  });
+  el.addOverlay.addEventListener('click', (event) => event.target === el.addOverlay && closeSheet(el.addOverlay));
 
   // Sell's ⋮ menu: Sort by best sellers, Compact tiles. Closes on a tap outside it, Escape or Android back.
   onClick(el.sellMenuBtn, () => {
@@ -691,13 +1028,21 @@ function wireHeader() {
     sellOrder = null; // sort now, while the menu is open, not on the next visit
     render();
   });
+  el.soldOutLastToggle.checked = loadSettings().soldOutLast;
+  el.soldOutLastToggle.addEventListener('change', () => {
+    saveSettings({ ...loadSettings(), soldOutLast: el.soldOutLastToggle.checked });
+    sellOrder = null;
+    render();
+  });
   el.compactTilesToggle.checked = loadSettings().compactTiles;
   el.compactTilesToggle.addEventListener('change', () => {
     saveSettings({ ...loadSettings(), compactTiles: el.compactTilesToggle.checked });
     render();
   });
 
-  initTileDrag(el.grid, () => !loadSettings().autoSort, moveProduct);
+  // Every grid tap (sale, minus, restock, pencil) right after a bundle is paid is the tail of a double tap.
+  el.grid.addEventListener('click', (event) => Date.now() - paidAt < 400 && event.stopPropagation(), true);
+  initTileDrag(el.grid, () => !loadSettings().autoSort && !picking && !searchQuery(), moveProduct);
   initMasonry(el.grid);
   initSwitches();
 }
@@ -725,16 +1070,13 @@ function wireSettings() {
     document.querySelectorAll<HTMLElement>('.sheet-overlay.open [id$="CloseBtn"]').forEach((button) => button.click());
     applyLanguage(language);
     updateLastBackupText();
-    updateThemeState();
     render();
   });
   el.themeToggle.checked = loadSettings().theme === 'dark';
-  updateThemeState();
   el.themeToggle.addEventListener('change', () => {
     const theme: AppSettings['theme'] = el.themeToggle.checked ? 'dark' : 'light';
     saveSettings({ ...loadSettings(), theme });
     revealTheme(theme, el.themeToggle.parentElement!);
-    updateThemeState();
     feedback('step');
   });
   el.soundToggle.checked = loadSettings().sound;
@@ -745,6 +1087,26 @@ function wireSettings() {
 }
 
 function wireDialogs() {
+  // Restock
+  el.bundleSwitches.addEventListener('click', (event) => {
+    const chip = (event.target as HTMLElement).closest<HTMLElement>('.type-chip');
+    if (chip) setPicking(chip.getAttribute('aria-pressed') === 'true' ? null : Number(chip.dataset.size));
+  });
+  document.addEventListener('screenchange', renderOtherScreen);
+  document.addEventListener('screenchange', () => {
+    if (picking && activeScreenId() !== 'salesScreen') setPicking(null);
+    if (!el.sellSearch.hidden && activeScreenId() !== 'salesScreen') setSearch(false);
+  });
+  el.sellSearchBtn.addEventListener('click', () => setSearch(el.sellSearch.hidden));
+  el.sellSearchInput.addEventListener('input', render);
+  onClick(el.restockAddBtn, submitRestock);
+  for (const button of [el.restockCancelBtn, el.restockCloseBtn]) onClick(button, () => closeSheet(el.restockOverlay));
+  onBackdropClick(el.restockOverlay, () => closeSheet(el.restockOverlay));
+  el.restockInput.addEventListener('input', () => {
+    el.restockAddBtn.disabled = !restockAmount();
+    el.restockInput.toggleAttribute('aria-invalid', Boolean(el.restockInput.value) && !restockAmount());
+  });
+  el.restockInput.addEventListener('keydown', (event) => event.key === 'Enter' && submitRestock());
   // Save / rename
   onClick(el.saveModalSaveBtn, submitSaveModal);
   onClick(el.saveModalCancelBtn, closeSaveModal);
@@ -811,8 +1173,11 @@ function wireDialogs() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
+    if (el.variantOverlay.classList.contains('open')) closeVariants();
+    if (el.addOverlay.classList.contains('open')) closeSheet(el.addOverlay);
     if (el.saveModalOverlay.classList.contains('open')) closeSaveModal();
     if (el.compareModalOverlay.classList.contains('open')) closeCompareModal();
+    if (el.restockOverlay.classList.contains('open')) closeSheet(el.restockOverlay);
     if (el.expenseModalOverlay.classList.contains('open')) closeExpenseModal();
     if (el.confirmModalOverlay.classList.contains('open')) el.confirmModalCloseBtn.click();
   });
@@ -826,6 +1191,7 @@ function goBack() {
   if (!el.sellMenu.hidden) closeSellMenu();
   else if (el.colorPickerMenu.classList.contains('open')) closeColorPicker();
   else if (sheet) sheet.querySelector<HTMLElement>('[id$="CloseBtn"]')?.click();
+  else if (!el.sellSearch.hidden && activeScreenId() === 'salesScreen') setSearch(false);
   else if (draft && activeScreenId() === 'pastEventScreen') leaveEditing(render);
   else if (backBtn?.offsetParent) backBtn.click();
   else if (activeScreenId() !== 'salesScreen') goTo('salesScreen');
@@ -834,17 +1200,11 @@ function goBack() {
 
 // ---- Backup ----
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const pad = (n: number) => String(n).padStart(2, '0');
-const fileStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 const formatWhen = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function updateLastBackupText() {
   const last = loadLastBackup();
   el.lastBackupText.textContent = last ? formatWhen(last) : t('never');
-}
-
-function updateThemeState() {
 }
 
 /** Saves a file and reports where it went. Returns true if it was saved somewhere. */
@@ -888,6 +1248,51 @@ function exportCsv() {
   if (blockedByTutorial()) return;
   const now = new Date();
   void exportFile(`cntr-sales-${fileStamp(now)}.csv`, salesCsv(buildBackup(storedValues(), now)), 'text/csv', t('export.salesCsv'));
+}
+
+/** Adds the products from a backup file; sales, events and settings stay. */
+async function importFromBackup() {
+  if (blockedByTutorial()) return;
+  let text: string | null;
+  try {
+    text = await pickTextFile(el.restoreFileInput);
+  } catch (error) {
+    showMessage(t('restore.unreadable'), t('nothingChanged', { error: errorText(error) }));
+    return;
+  }
+  if (text === null) return;
+  const parsed = parseBackup(text);
+  if (!parsed.ok) {
+    showMessage(t('import.cannot'), parsed.error);
+    return;
+  }
+  const { changes, added, categories } = importProducts(storedValues(), parsed.values, generateUUID);
+  if (!added && !categories) {
+    showMessage(t('import.title'), t('import.nothing'));
+    return;
+  }
+  // What the file adds: products, categories, or both.
+  const what = () => {
+    if (!categories) return tn('count.product', added);
+    if (!added) return tn('count.category', categories);
+    return t('import.both', { products: tn('count.product', added), categories: tn('count.category', categories) });
+  };
+  openConfirmModal(
+    t('import.message', { products: what() }),
+    t('import.button'),
+    () => {
+      lockForReload(true);
+      // One all-or-nothing write of everything, with the product lists swapped for the merged ones.
+      replaceAllData(new Map([...storedValues(), ...changes])).then(
+        () => location.reload(),
+        (error) => {
+          lockForReload(false);
+          showMessage(t('import.cannot'), t('nothingChanged', { error: errorText(error) }));
+        },
+      );
+    },
+    { title: t('import.title') },
+  );
 }
 
 async function restoreBackup() {
@@ -978,7 +1383,10 @@ async function withAutoBackup(action: () => void, backup: () => Promise<void> = 
     return;
   }
   // A second End event (or delete) confirmed while the first one's backup is still being written would run twice.
-  if (backupRunning) return;
+  if (backupRunning) {
+    showToast(t('autoBackup.busy'));
+    return;
+  }
   backupRunning = true;
   try {
     await backup();
@@ -997,6 +1405,7 @@ function wireBackup() {
   onClick(el.exportBackupBtn, () => void exportBackup());
   onClick(el.exportCsvBtn, exportCsv);
   onClick(el.restoreBackupBtn, () => void restoreBackup());
+  onClick(el.importProductsBtn, () => void importFromBackup());
   onStorageProblem((message) => {
     el.storageAlert.hidden = !message;
     el.storageAlert.textContent = message ?? '';
@@ -1100,7 +1509,9 @@ async function start() {
     await endTutorial(); // reloads, or blocks with Try again
     return;
   }
-  if (initState() && !tutorialActive()) void backUpDroppedReports();
+  const { created } = await initState();
+  const renamed = loadRenamedNotice();
+  if (created && !tutorialActive()) void backUpDroppedReports();
   applyTheme(loadSettings().theme);
   hydrateIcons();
   // The installed app's version on the phone (e.g. 0.1.42 from CI); package.json in the browser.
@@ -1112,6 +1523,7 @@ async function start() {
   wireSheetFade();
   wireBackup();
   initProductEditor(productsChanged);
+  initCategoryEditor(productsChanged);
   onClick(el.startTutorialBtn, confirmStartTutorial);
   openScreen(activeScreenId());
   render();
@@ -1120,6 +1532,12 @@ async function start() {
     runTour(TOUR_STEPS, () => void endTutorial());
   } else if (!tutorialOffered() && !hasOwnData()) {
     offerTutorial();
+  } else if (renamed.length) {
+    // Stored with the update, so it shows until closed (even if the app was killed first); then the stale-event check, one dialog at a time.
+    showMessage(t('update.renamedTitle'), t('update.renamedText', { names: renamed.map(({ from, to }) => `${from} → ${to}`).join(', ') }), () => {
+      clearRenamedNotice();
+      checkStaleEvent();
+    });
   } else {
     checkStaleEvent();
   }

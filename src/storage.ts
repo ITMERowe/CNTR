@@ -1,7 +1,9 @@
+import { buildBackup } from './backup';
+import { saveAutoBackup } from './files';
 import { initialLanguage, t } from './i18n';
 import { localStorageStore, openSqliteStore, type KvStore } from './kv';
-import { DATA_KEYS, migrateFromLegacy } from './migrate';
-import type { AppSettings, Currency, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
+import { categoryUpdate, DATA_KEYS, MIGRATED_FLAG, migrateFromLegacy } from './migrate';
+import type { AppSettings, Category, Currency, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
 export const PRODUCT_STORAGE_KEY = 'cntrProducts';
 export const PRODUCT_HISTORY_STORAGE_KEY = 'cntrProductHistory';
@@ -10,6 +12,11 @@ export const EVENT_COST_STORAGE_KEY = 'cntrEventCosts';
 export const LIVE_EVENT_KEY = 'cntrLiveEvent';
 export const PAST_EVENTS_KEY = 'cntrEvents';
 export const SETTINGS_KEY = 'cntrSettings';
+export const CATEGORIES_KEY = 'cntrCategories';
+/** Variant pictures by product id: each stored once, apart from the product lists that change with every Stock sale. */
+export const PICTURES_KEY = 'cntrPictures';
+// What a sale, expense or event writes. These go in even when the rest of a batch does not fit.
+const MONEY_KEYS = [TX_STORAGE_KEY, EVENT_COST_STORAGE_KEY, LIVE_EVENT_KEY, PAST_EVENTS_KEY];
 
 export const CURRENCIES: Currency[] = ['IDR', 'USD', 'EUR', 'SGD', 'AUD', 'GBP', 'JPY', 'MYR'];
 
@@ -18,8 +25,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   compactMoney: false,
   newDayOnDateChange: false,
   autoSort: false,
+  soldOutLast: false,
   compactTiles: false,
-  collapsedGroups: [],
   sound: true,
   theme: 'dark',
   language: 'en',
@@ -59,7 +66,7 @@ function setSaveProblem(message: string | null) {
   onProblem(saveProblem ?? startupProblem?.() ?? null);
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function flush(): Promise<void> {
   flushing ??= (async () => {
@@ -72,6 +79,16 @@ function flush(): Promise<void> {
         try {
           await store.write(batch);
         } catch (error) {
+          // A full phone must never lose a sale: try the money keys on their own. A category update stays whole.
+          const money = [...batch].filter(([key]) => MONEY_KEYS.includes(key));
+          if (money.length && money.length < batch.size && !batch.has(CATEGORIES_KEY)) {
+            try {
+              await store.write(new Map(money));
+              for (const [key] of money) batch.delete(key);
+            } catch {
+              // Even those do not fit: they stay in the batch and are retried.
+            }
+          }
           // Keep the batch for the retry, unless a newer value for the same key arrived meanwhile.
           for (const [key, value] of batch) if (!pending.has(key)) pending.set(key, value);
           console.error('Saving failed', error);
@@ -104,10 +121,16 @@ export type StorageStartup = { ok: true; usingDatabase: boolean } | { ok: false;
  */
 export async function initStorage(isNative: boolean): Promise<StorageStartup> {
   let usingDatabase = false;
+  let stored: Map<string, string> | undefined;
   if (isNative) {
     try {
       const database = await openSqliteStore();
-      await migrateFromLegacy(database, localStorage);
+      // One full read at launch: only a first launch (nothing copied yet) reads again.
+      stored = await database.readAll();
+      if (!stored.has(MIGRATED_FLAG)) {
+        await migrateFromLegacy(database, localStorage);
+        stored = undefined;
+      }
       store = database;
       usingDatabase = true;
     } catch (error) {
@@ -129,7 +152,7 @@ export async function initStorage(isNative: boolean): Promise<StorageStartup> {
     }
   }
   try {
-    for (const [key, value] of await store.readAll()) cache.set(key, value);
+    for (const [key, value] of stored ?? (await store.readAll())) cache.set(key, value);
     freshInstall = ![...cache.keys()].some((key) => DATA_KEYS.includes(key) || key.startsWith('cntrMeta.tutorial'));
   } catch (error) {
     return { ok: false, error: t('storage.cannotRead', { error: errorText(error) }) };
@@ -223,21 +246,93 @@ function serializeSales(sales: SaleRecord[]) {
   }));
 }
 
+const readPictures = () => readJson<Record<string, string>>(PICTURES_KEY, {});
+
+/** Whether about `chars` more characters fit, with room left for sales. Only the browser's localStorage has a small quota. */
+export function roomFor(chars: number) {
+  if (store !== localStorageStore) return true;
+  try {
+    localStorage.setItem('cntrSpaceTest', 'x'.repeat(chars + 100_000));
+    localStorage.removeItem('cntrSpaceTest');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Written only when a picture changed. `products` is every product: a picture no product has is dropped. */
+export function savePictures(products: Product[]) {
+  const pictures: Record<string, string> = {};
+  for (const product of products) if (product.id && product.image) pictures[product.id] = product.image;
+  const value = Object.keys(pictures).length ? JSON.stringify(pictures) : null;
+  if (value !== (cache.get(PICTURES_KEY) ?? null)) persist(PICTURES_KEY, value);
+}
+
+// One product list for every category; the old Stock mode keys stay, unused, after the update below.
+// A picture from before cntrPictures (or from an older backup) is still on its product, and moves on the next save.
+function loadList(key: string): Product[] {
+  const pictures = readPictures();
+  return readArray<Product>(key).map((product) => (product.id && pictures[product.id] ? { ...product, image: pictures[product.id] } : product));
+}
+
+const saveList = (key: string, products: Product[]) => writeJson(key, products.map(({ image, ...product }) => (product.id ? product : { ...product, image })));
+
 export function loadProducts(): Product[] {
-  return readArray<Product>(PRODUCT_STORAGE_KEY);
+  return loadList(PRODUCT_STORAGE_KEY);
 }
 
 export function saveProducts(products: Product[]) {
-  writeJson(PRODUCT_STORAGE_KEY, products);
+  saveList(PRODUCT_STORAGE_KEY, products);
 }
 
 export function loadProductHistory(): Product[] {
-  return readArray<Product>(PRODUCT_HISTORY_STORAGE_KEY);
+  return loadList(PRODUCT_HISTORY_STORAGE_KEY);
 }
 
 export function saveProductHistory(products: Product[]) {
-  writeJson(PRODUCT_HISTORY_STORAGE_KEY, products);
+  saveList(PRODUCT_HISTORY_STORAGE_KEY, products);
 }
+
+export const loadCategories = (): Category[] => readArray<Category>(CATEGORIES_KEY);
+export const saveCategories = (list: Category[]) => writeJson(CATEGORIES_KEY, list);
+
+
+const pad = (n: number) => String(n).padStart(2, '0');
+// Automatic backups are pruned by name order.
+export const fileStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+/**
+ * Once, when `cntrCategories` is missing and there are products: saves an automatic backup, then writes the categories
+ * and the one product list in one all-or-nothing write. The old Stock mode keys stay. Returns null when nothing ran.
+ */
+export async function runCategoryUpdate(): Promise<{ renamed: { from: string; to: string }[] } | null> {
+  const update = categoryUpdate(storedValues());
+  if (!update) return null;
+  const now = new Date();
+  try {
+    await saveAutoBackup(`cntr-auto-${fileStamp(now)}-categories.json`, JSON.stringify(buildBackup(storedValues(), now)));
+  } catch (error) {
+    // Still update: the old keys stay in place and renames only add a number, so nothing is lost.
+    console.error('Could not save the backup before the category update', error);
+  }
+  for (const [key, value] of update.values) persist(key, value); // same tick: one batch, so all-or-nothing
+  if (update.renamed.length) persist(RENAMED_NOTICE_KEY, JSON.stringify(update.renamed)); // same batch: the notice can't be lost
+  return { renamed: update.renamed };
+}
+
+// The products the category update renamed, until the seller closes the notice. This phone's own notice, not data, so never in a backup.
+const RENAMED_NOTICE_KEY = 'cntrMeta.renamedNotice';
+
+export function loadRenamedNotice(): { from: string; to: string }[] {
+  try {
+    const list: unknown = JSON.parse(cache.get(RENAMED_NOTICE_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((item) => typeof item?.from === 'string' && typeof item?.to === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export const clearRenamedNotice = () => persist(RENAMED_NOTICE_KEY, null);
 
 export function loadSales(): SaleRecord[] {
   return reviveSales(readArray<StoredSale>(TX_STORAGE_KEY));
@@ -300,8 +395,8 @@ export function loadSettings(): AppSettings {
     // Settings saved before this option (or a damaged value) get the default.
     newDayOnDateChange: typeof stored.newDayOnDateChange === 'boolean' ? stored.newDayOnDateChange : DEFAULT_SETTINGS.newDayOnDateChange,
     autoSort: stored.autoSort === true,
+    soldOutLast: stored.soldOutLast === true,
     compactTiles: stored.compactTiles === true,
-    collapsedGroups: Array.isArray(stored.collapsedGroups) ? stored.collapsedGroups.filter((name) => typeof name === 'string') : [],
     sound: typeof stored.sound === 'boolean' ? stored.sound : DEFAULT_SETTINGS.sound,
     theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : resolveTheme(),
     language: stored.language === 'en' || stored.language === 'id' ? stored.language : initialLanguage(navigator.language, freshInstall),

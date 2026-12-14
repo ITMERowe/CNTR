@@ -1,4 +1,5 @@
 // Event maths: days, totals and History edits. Imports only pure modules, so Node can test it directly.
+import { undoTarget } from './bundle.ts';
 import { locale, t } from './i18n.ts';
 import type { EventCost, PastEvent, Product, SaleRecord } from './types.ts';
 
@@ -31,7 +32,7 @@ export function breakTime(now: Date, sales: SaleRecord[], dayBreaks: string[]): 
 
 /** The last day an event sold anything (a forgotten live event is ended days later); the end date if it has no sales. */
 export function lastSaleAt(event: Pick<PastEvent, 'sales' | 'endedAt'>): string {
-  return event.sales.length ? new Date(Math.max(...event.sales.map((sale) => time(sale.timestamp)))).toISOString() : event.endedAt;
+  return event.sales.length ? new Date(event.sales.reduce((last, sale) => Math.max(last, time(sale.timestamp)), 0)).toISOString() : event.endedAt;
 }
 
 /** The sales after the last End day. */
@@ -58,7 +59,9 @@ export function eventSummary(rawSales: SaleRecord[], expenses: EventCost[], prod
   const revenue = sales.reduce((sum, sale) => sum + sale.price, 0);
   const productProfit = sales.reduce((sum, sale) => sum + sale.price - sale.cost, 0);
   const expenseTotal = expenses.reduce((sum, cost) => sum + cost.amount, 0);
-  return { revenue, productProfit, expenses: expenseTotal, net: productProfit - expenseTotal, count: sales.length };
+  // Cents add up with float dust (0.1 ten times is not 1): an exact break-even must not read as a deficit.
+  const cents = (n: number) => Math.round(n * 100) / 100 || 0;
+  return { revenue: cents(revenue), productProfit: cents(productProfit), expenses: cents(expenseTotal), net: cents(productProfit - expenseTotal), count: sales.length };
 }
 
 /** In the app's language (month names), not the phone's. */
@@ -75,7 +78,9 @@ export function snapshotProducts(sales: SaleRecord[], known: Product[]): Product
   for (const sale of [...sales].sort((a, b) => time(a.timestamp) - time(b.timestamp))) {
     const match = known.find((product) => product.name === sale.product);
     const id = sale.productId ?? match?.id;
-    byName.set(sale.product, { ...(id && { id }), name: sale.product, price: sale.price, cost: sale.cost, color: match?.color ?? '', ...(match?.payments && { payments: [...match.payments] }), ...(match?.group && { group: match.group }) });
+    // A bundle sale holds only its part of the bundle price, never the product's own.
+    const priced = (sale.bundleId && match) || sale;
+    byName.set(sale.product, { ...(id && { id }), name: sale.product, price: priced.price, cost: priced.cost, color: match?.color ?? '', ...(match?.payments && { payments: [...match.payments] }), ...(match?.group && { group: match.group }), ...(match?.type && { type: match.type }) });
   }
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -83,14 +88,14 @@ export function snapshotProducts(sales: SaleRecord[], known: Product[]): Product
 /** Adds (+1) or removes (−1) one sale of `product`/`payment` on `day`. Returns a new event; the input is unchanged. */
 export function adjustCount(event: PastEvent, day: number, product: string, payment: string, delta: 1 | -1): PastEvent {
   const daySales = splitDays(event.sales, event.dayBreaks)[day] ?? [];
-  const matches = daySales.filter((sale) => sale.product === product && (delta === 1 || sale.payment === payment));
-  const latest = matches.reduce<SaleRecord | null>((last, sale) => (!last || time(sale.timestamp) >= time(last.timestamp) ? sale : last), null);
-
   if (delta === -1) {
-    if (!latest) return event;
-    const index = event.sales.indexOf(latest);
-    return { ...event, sales: event.sales.filter((_, i) => i !== index) };
+    const target = undoTarget(daySales, product, payment);
+    if (!target) return event;
+    return { ...event, sales: event.sales.filter((sale) => sale !== target && !(target.bundleId && sale.bundleId === target.bundleId)) };
   }
+
+  const matches = daySales.filter((sale) => sale.product === product && !sale.bundleId);
+  const latest = matches.reduce<SaleRecord | null>((last, sale) => (!last || time(sale.timestamp) >= time(last.timestamp) ? sale : last), null);
 
   const priced = latest ?? event.products.find((item) => item.name === product);
   if (!priced) return event;

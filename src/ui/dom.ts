@@ -1,3 +1,4 @@
+import { createIconElement } from './icons';
 // Static elements from index.html and the shared UI chrome: toast, confirm dialog, scroll lock, navigation.
 import { state } from '../state';
 import { t } from '../i18n';
@@ -6,14 +7,66 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 
 export const el = {
   grid: byId<HTMLDivElement>('grid'),
+  typeChips: byId<HTMLDivElement>('typeChips'),
+  bundleSwitches: byId<HTMLDivElement>('bundleSwitches'),
+  bundleBar: byId<HTMLDivElement>('bundleBar'),
+  // Categories (Products tab) and the Category screen
+  addCategoryBtn: byId<HTMLButtonElement>('addCategoryBtn'),
+  categoryEditTitle: byId<HTMLHeadingElement>('categoryEditTitle'),
+  closeCategoryBtn: byId<HTMLButtonElement>('closeCategoryBtn'),
+  categoryName: byId<HTMLInputElement>('categoryName'),
+  categoryColorSlot: byId<HTMLDivElement>('categoryColorSlot'),
+  categoryCounting: byId<HTMLDivElement>('categoryCounting'),
+  categoryPricing: byId<HTMLDivElement>('categoryPricing'),
+  categoryPriceField: byId<HTMLDivElement>('categoryPriceField'),
+  categoryCostLabel: byId<HTMLSpanElement>('categoryCostLabel'),
+  categoryCost: byId<HTMLInputElement>('categoryCost'),
+  categoryPriceLabel: byId<HTMLSpanElement>('categoryPriceLabel'),
+  categoryPrice: byId<HTMLInputElement>('categoryPrice'),
+  categoryBundleField: byId<HTMLDivElement>('categoryBundleField'),
+  categoryBundleOn: byId<HTMLInputElement>('categoryBundleOn'),
+  categoryBundleBody: byId<HTMLDivElement>('categoryBundleBody'),
+  categoryBundles: byId<HTMLDivElement>('categoryBundles'),
+  addBundleBtn: byId<HTMLButtonElement>('addBundleBtn'),
+  saveCategoryBtn: byId<HTMLButtonElement>('saveCategoryBtn'),
+  deleteCategoryBtn: byId<HTMLButtonElement>('deleteCategoryBtn'),
+  moveCategoryOverlay: byId<HTMLDivElement>('moveCategoryOverlay'),
+  moveCategoryText: byId<HTMLParagraphElement>('moveCategoryText'),
+  moveCategoryList: byId<HTMLDivElement>('moveCategoryList'),
+  moveCategoryCloseBtn: byId<HTMLButtonElement>('moveCategoryCloseBtn'),
+  moveCategoryCancelBtn: byId<HTMLButtonElement>('moveCategoryCancelBtn'),
+  restockOverlay: byId<HTMLDivElement>('restockOverlay'),
+  restockTitle: byId<HTMLHeadingElement>('restockTitle'),
+  restockInput: byId<HTMLInputElement>('restockInput'),
+  restockAddBtn: byId<HTMLButtonElement>('restockAddBtn'),
+  restockCancelBtn: byId<HTMLButtonElement>('restockCancelBtn'),
+  restockCloseBtn: byId<HTMLButtonElement>('restockCloseBtn'),
+  importProductsBtn: byId<HTMLButtonElement>('importProductsBtn'),
+  typeField: byId<HTMLDivElement>('typeField'),
+  typeOptions: byId<HTMLDivElement>('typeOptions'),
+  stockField: byId<HTMLLabelElement>('stockField'),
+  editStock: byId<HTMLInputElement>('editStock'),
+  groupNameLabel: byId<HTMLSpanElement>('groupNameLabel'),
   sellTitle: byId<HTMLHeadingElement>('sellTitle'),
   stats: byId<HTMLDivElement>('stats'),
   toast: byId<HTMLDivElement>('toast'),
   openProductEdit: byId<HTMLButtonElement>('openProductEdit'),
+  addOverlay: byId<HTMLDivElement>('addOverlay'),
+  addCloseBtn: byId<HTMLButtonElement>('addCloseBtn'),
+  addProductChoice: byId<HTMLButtonElement>('addProductChoice'),
+  variantOverlay: byId<HTMLDivElement>('variantOverlay'),
+  variantTitle: byId<HTMLHeadingElement>('variantTitle'),
+  variantCloseBtn: byId<HTMLButtonElement>('variantCloseBtn'),
+  variantList: byId<HTMLDivElement>('variantList'),
   productsAddBtn: byId<HTMLButtonElement>('productsAddBtn'),
   sellMenuBtn: byId<HTMLButtonElement>('sellMenuBtn'),
   sellMenu: byId<HTMLDivElement>('sellMenu'),
+  sellSearchBtn: byId<HTMLButtonElement>('sellSearchBtn'),
+  sellSearch: byId<HTMLDivElement>('sellSearch'),
+  sellSearchInput: byId<HTMLInputElement>('sellSearchInput'),
+  searchNone: byId<HTMLParagraphElement>('searchNone'),
   autoSortToggle: byId<HTMLInputElement>('autoSortToggle'),
+  soldOutLastToggle: byId<HTMLInputElement>('soldOutLastToggle'),
   compactTilesToggle: byId<HTMLInputElement>('compactTilesToggle'),
   // Product editor
   productEditTitle: byId<HTMLHeadingElement>('productEditTitle'),
@@ -27,8 +80,7 @@ export const el = {
   variantsField: byId<HTMLElement>('variantsField'),
   editVariants: byId<HTMLDivElement>('editVariants'),
   addVariantBtn: byId<HTMLButtonElement>('addVariantBtn'),
-  variantPriceLabel: byId<HTMLElement>('variantPriceLabel'),
-  variantCostLabel: byId<HTMLElement>('variantCostLabel'),
+  editPriceField: byId<HTMLLabelElement>('editPriceField'),
   editPriceLabel: byId<HTMLElement>('editPriceLabel'),
   editPrice: byId<HTMLInputElement>('editPrice'),
   editCostLabel: byId<HTMLElement>('editCostLabel'),
@@ -136,6 +188,7 @@ export function openSheet(overlay: HTMLElement) {
   for (const blocked of document.querySelectorAll<HTMLElement>('.app > header, .app > main, .app > nav')) blocked.inert = true;
   // Cancel (the safe action), not the first input or the primary/destructive button.
   const sheet = overlay.querySelector<HTMLElement>('.sheet');
+  if (sheet) sheet.tabIndex = -1; // focusable, so a sheet without Cancel still takes focus
   // preventScroll: Cancel sits at the bottom; a long sheet must still open at its top (title and first fields).
   (sheet?.querySelector<HTMLElement>('.sheet-actions .btn-secondary') ?? sheet)?.focus({ preventScroll: true });
   if (sheet) {
@@ -205,6 +258,14 @@ export function holdToDelete(onHeld: () => void, onAsk: () => void) {
   };
 }
 
+/** The red copy of the icon that a hold wipes in, for buttons built in code. */
+export function holdFill() {
+  const fill = Object.assign(document.createElement('span'), { className: 'hold-fill' });
+  fill.setAttribute('aria-hidden', 'true');
+  fill.append(createIconElement('close'));
+  return fill;
+}
+
 /** holdToDelete for a plain DOM button. */
 export function wireHold(button: HTMLElement, onHeld: () => void, onAsk: () => void) {
   for (const [name, handler] of Object.entries(holdToDelete(onHeld, onAsk))) button.addEventListener(name.slice(2).toLowerCase(), handler as EventListener);
@@ -218,8 +279,8 @@ export function closeSheet(overlay: HTMLElement) {
   sheetReturnFocus = null;
 }
 
-/** Asks before a destructive action; `onConfirm` runs only if the user confirms. */
-export function openConfirmModal(message: string, confirmLabel: string, onConfirm: () => void, { title, danger = true, cancelLabel = t('cancel') }: { title: string; danger?: boolean; cancelLabel?: string }) {
+/** Asks before a destructive action; `onConfirm` runs only if the user confirms. `onClose` runs however it closes (before `onConfirm`). */
+export function openConfirmModal(message: string, confirmLabel: string, onConfirm: () => void, { title, danger = true, cancelLabel = t('cancel'), onClose }: { title: string; danger?: boolean; cancelLabel?: string; onClose?: () => void }) {
   const { confirmModalOverlay: overlay, confirmModalConfirmBtn: confirmBtn } = el;
   el.confirmModalTitle.textContent = title;
   el.confirmModalMessage.textContent = message;
@@ -232,6 +293,7 @@ export function openConfirmModal(message: string, confirmLabel: string, onConfir
   const close = () => {
     closeSheet(overlay);
     overlay.onclick = confirmBtn.onclick = el.confirmModalCancelBtn.onclick = el.confirmModalCloseBtn.onclick = null;
+    onClose?.();
   };
   confirmBtn.onclick = () => {
     close();
@@ -244,9 +306,9 @@ export function openConfirmModal(message: string, confirmLabel: string, onConfir
   };
 }
 
-/** A message that must not vanish like a toast (errors, results). One Close button. */
-export function showMessage(title: string, message: string) {
-  openConfirmModal(message, t('close'), () => {}, { title, danger: false });
+/** A message that must not vanish like a toast (errors, results). One Close button; `onClose` runs however it closes. */
+export function showMessage(title: string, message: string, onClose?: () => void) {
+  openConfirmModal(message, t('close'), () => {}, { title, danger: false, onClose });
   el.confirmModalCancelBtn.hidden = true;
 }
 
@@ -291,12 +353,13 @@ const PARENT_TAB: Record<string, string> = {
   pastEventScreen: 'historyScreen',
   compareEventScreen: 'historyScreen',
   aboutScreen: 'settingsScreen',
+  categoryEditScreen: 'productHistoryScreen',
 };
 
 // The entrance animation plays once per screen, not on every tab switch back to it.
 const enteredScreens = new Set<string>([document.querySelector('.screen.active')?.id ?? 'salesScreen']);
 // Screens that show new content each time they open (another event, another product): their entrances play every time.
-const OPENS_FRESH = new Set(['pastEventScreen', 'compareEventScreen', 'productEditScreen']);
+const OPENS_FRESH = new Set(['pastEventScreen', 'compareEventScreen', 'productEditScreen', 'categoryEditScreen']);
 
 let productListOrder: string[] | null = null;
 
@@ -321,6 +384,7 @@ export function openScreen(screenId: string) {
   // Focus was on something now hidden (Back, a row): keyboard and screen readers carry on from the new screen.
   if (enteringScreen && document.activeElement?.closest('.screen:not(.active)')) enteringScreen.focus({ preventScroll: true });
   if (!OPENS_FRESH.has(screenId)) enteredScreens.add(screenId);
+  document.dispatchEvent(new Event('screenchange'));
   productListOrder = screenId === 'productHistoryScreen' ? state.productHistory.map((product) => product.name) : null;
 
   const tab = document.querySelector(`.tabbar .tab[data-tab="${screenId}"]`) ? screenId : PARENT_TAB[screenId];
