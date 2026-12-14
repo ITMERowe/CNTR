@@ -2,10 +2,35 @@
 
 Each version starts with **Highlights**: a short list for users, shown first on the GitHub Release and as Google Play's "What's new" (keep it under 500 characters). The sections after it are the full list; put the biggest changes first in each, since a release page shows only the first 5 of each section.
 
-## Unreleased
+## 0.2.0 (2026-12-14)
+
+### Highlights
+- Categories: count stock, one price for all, and bundles
+- Search on Sell, variant pictures, category colors
+- Import products from a backup file
+- Tablets: two and three columns
+- Every delete is now hold-to-delete
+- Fixed: cents on the Sell total, layouts on small phones, undo and stock
+
+### Added
+- **Categories** with their own color, simple or stock counting, one shared price and cost, and several optional bundles. Old data moves over once, with an automatic backup first.
+- **Stock:** what is left shows on tiles, sold-out products can be restocked, and "Sold out last" moves them down.
+- **Bundles:** pick the items on the grid and pay one price.
+- **Search** on Sell, **variant pictures**, drag to reorder variants, and **Import products** from a backup.
+- Expense "For products" is grouped by category.
+
+### Changed
+- Products folds into category, product and variant.
+- Every delete is hold-to-delete.
+- Tablets and landscape use the width: two-column edit pages and up to 3 Sell columns.
+- The Sell line under the total reads "before costs" instead of "profit".
 
 ### Fixed
-- An expense can be 0, e.g. stock already paid for at an earlier event
+- An expense can be 0, e.g. stock already paid for at an earlier event.
+- Cents: the Sell total and Compare no longer round them off; IDR and JPY never show decimals; an exact break-even no longer reads as a deficit.
+- Undo gives back stock only when the sale took it.
+- Launch reads the data once, and a sale no longer rebuilds product pictures.
+- Small phones: the tab bar, day cards, expense rows and long names no longer run off or wrap badly, in English and Bahasa Indonesia.
 
 ## 0.1.2 (2026-12-02)
 
