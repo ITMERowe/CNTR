@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { formatDay } from '../events';
+import { formatDay, sellingDays } from '../events';
 import { fmt } from '../formatters';
 import { compareProductCounts, getEventSummary } from '../reports';
 import type { EventCost, PastEvent } from '../types';
@@ -65,7 +65,8 @@ export function CompareView({ events }: { events: PastEvent[] }) {
   const costsA = expenseTotals(left.expenses);
   const costsB = expenseTotals(right.expenses);
   const costNames = [...new Set([...costsA.keys(), ...costsB.keys()])].sort((x, y) => Math.max(costsB.get(y) ?? 0, costsA.get(y) ?? 0) - Math.max(costsB.get(x) ?? 0, costsA.get(x) ?? 0));
-  const multiDay = dayCount(left) > 1 || dayCount(right) > 1;
+  const [daysA, daysB] = [sellingDays(left.sales, left.dayBreaks), sellingDays(right.sales, right.dayBreaks)];
+  const multiDay = daysA > 1 || daysB > 1;
 
   return (
     <div class="cmp">
@@ -83,7 +84,7 @@ export function CompareView({ events }: { events: PastEvent[] }) {
 
       <Section title={t('compare.results')}>
         <Row label={t('net_profit')} a={a.net} b={b.net} metric="net" />
-        {multiDay && <Row label={t('compare.netPerDay')} a={a.net / dayCount(left)} b={b.net / dayCount(right)} />}
+        {multiDay && <Row label={t('compare.netPerDay')} a={a.net / daysA} b={b.net / daysB} />}
         <Row label={t('revenue')} a={a.revenue} b={b.revenue} />
         <Row label={t('profit')} a={a.profit} b={b.profit} />
         <Row label={t('expenses')} a={a.expenses} b={b.expenses} />

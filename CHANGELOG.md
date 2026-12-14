@@ -2,7 +2,9 @@
 
 Each version starts with **Highlights**: a short list for users, shown first on the GitHub Release and as Google Play's "What's new" (keep it under 500 characters). The sections after it are the full list; put the biggest changes first in each, since a release page shows only the first 5 of each section.
 
-## 0.2.0 (2026-12-14)
+## 0.2.1 (2026-12-14)
+
+Includes everything planned as 0.2.0, which was not released on its own.
 
 ### Highlights
 - Categories: count stock, one price for all, and bundles
@@ -18,12 +20,15 @@ Each version starts with **Highlights**: a short list for users, shown first on 
 - **Bundles:** pick the items on the grid and pay one price.
 - **Search** on Sell, **variant pictures**, drag to reorder variants, and **Import products** from a backup.
 - Expense "For products" is grouped by category.
+- Highlights names the product that earned the most, when it is not the top seller by revenue.
 
 ### Changed
 - Products folds into category, product and variant.
 - Every delete is hold-to-delete.
 - Tablets and landscape use the width: two-column edit pages and up to 3 Sell columns.
 - The Sell line under the total reads "before costs" instead of "profit".
+- Sold-out tiles show a light tint and a dashed edge instead of fading, so they stay readable.
+- Compare's per-day figure counts only days with sales.
 
 ### Fixed
 - An expense can be 0, e.g. stock already paid for at an earlier event.

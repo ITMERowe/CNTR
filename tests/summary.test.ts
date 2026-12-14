@@ -89,3 +89,10 @@ test('no busiest half-hour when the top count is 1 or tied', () => {
   const tie = eventHighlights({ ...comifuro, dayBreaks: [], expenses: [], sales: [at('2026-05-01T03:00:00Z'), at('2026-05-01T03:10:00Z'), at('2026-05-01T04:00:00Z'), at('2026-05-01T04:10:00Z')] });
   assert.equal(tie.busiestWindow, null);
 });
+
+test('the top earner is named only when it is not the revenue leader', () => {
+  const sold = (product: string, n: number, cost: number) => Array.from({ length: n }, () => ({ product, price: 50000, cost, payment: 'Cash', timestamp: new Date('2026-05-01T03:00:00.000Z') }));
+  const event = (b: number): PastEvent => ({ id: 'e', name: 'E', startedAt: '', endedAt: '', dayBreaks: [], products: [], expenses: [], sales: [...sold('A', 10, 45000), ...sold('B', b, 0)] });
+  assert.deepEqual(eventHighlights(event(4)).topEarner, { name: 'B', profit: 200000 });
+  assert.equal(eventHighlights(event(12)).topEarner, null);
+});

@@ -28,6 +28,7 @@ export function Highlights({ h }: { h: ReturnType<typeof eventHighlights> }) {
     lines.push(best.revenuePct === null ? t('hl.bestDaySales', values) : t('hl.bestDay', { ...values, revenue: signed(best.revenuePct) }));
   }
   if (h.topGroup && h.topGroup.share < 100) lines.push(t('hl.topGroup', { name: clip(h.topGroup.name), share: Math.round(h.topGroup.share) }));
+  if (h.topEarner) lines.push(t('hl.topEarner', { name: clip(h.topEarner.name), amount: fmt(h.topEarner.profit) }));
   const cost = h.biggestExpense;
   if (cost) {
     // The only expense is 100% of costs: say what it cost instead. Past tense only when the sales made really covered it.
@@ -37,7 +38,8 @@ export function Highlights({ h }: { h: ReturnType<typeof eventHighlights> }) {
     lines.push(cover ? `${what} ${cover}` : what);
   }
   const busy = h.busiestWindow;
-  if (busy) {
+  // At most 5 lines: the busiest half-hour is the weakest, so it gives way.
+  if (busy && lines.length < 5) {
     const time = (date: Date) => date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
     const end = new Date(busy.start.getTime() + 30 * 60000);
     const values = { day: busy.day, from: time(busy.start), to: time(end), n: busy.count, amount: fmt(busy.revenue) };

@@ -1,7 +1,7 @@
 // Event maths: days, totals, History edits. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adjustCount, breakTime, defaultEventName, eventSummary, formatDay, lastSaleAt, saleTime, snapshotProducts, splitDays, todaySales, withLinkedCosts } from '../src/events.ts';
+import { adjustCount, breakTime, defaultEventName, eventSummary, formatDay, lastSaleAt, saleTime, snapshotProducts, sellingDays, splitDays, todaySales, withLinkedCosts } from '../src/events.ts';
 import { setLanguage } from '../src/i18n.ts';
 import type { PastEvent, SaleRecord } from '../src/types.ts';
 
@@ -170,4 +170,10 @@ test('bundles: minus takes a single first, then the whole bundle of that day; pl
   assert.equal(added.sales[1].price, 35000);
   assert.equal(added.sales[1].bundleId, undefined);
   assert.equal(snapshotProducts([bundled('Poster', T1)], [product])[0].price, 35000);
+});
+
+test('selling days skip a day with no sales, and are never 0', () => {
+  const sales = [sale('A', '2026-01-01T10:00:00Z')];
+  assert.equal(sellingDays(sales, ['2026-01-01T12:00:00Z']), 1);
+  assert.equal(sellingDays([], []), 1);
 });
