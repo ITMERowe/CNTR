@@ -1,16 +1,11 @@
 // Report maths. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildProductBreakdown, buildReportRows, marginPercent, roundedShares, totals } from '../src/reports.ts';
+import { buildProductBreakdown, buildReportRows, marginPercent, roundedShares } from '../src/reports.ts';
 import type { Category, Product, SaleRecord } from '../src/types.ts';
 
 const sale = (product: string, price: number, cost: number): SaleRecord => ({ product, price, cost, payment: 'Cash', timestamp: '2026-10-25T03:00:00.000Z' });
 const poster: Product = { id: 'a', name: 'Poster', price: 50000, cost: 10000, color: '#111111' };
-
-test('totals add up revenue and profit; no sales is zero', () => {
-  assert.deepEqual(totals([sale('Poster', 50000, 10000), sale('Poster', 40000, 10000)]), { revenue: 90000, profit: 70000 });
-  assert.deepEqual(totals([]), { revenue: 0, profit: 0 });
-});
 
 test('margin of no revenue is 0, not a division by zero', () => {
   assert.equal(marginPercent(0, 0), 0);
@@ -47,7 +42,7 @@ test('report rows: a Stock category is one row with its variants; its bundle sal
   const inBundle = (name: string, price: number): SaleRecord => ({ ...sale(name, price, 0), bundleId: 'x1' });
   const sales = [sale(a.name, 50000, 0), sale(a.name, 50000, 0), sale(b.name, 50000, 0), inBundle(a.name, 40000), inBundle(b.name, 40000), sale('Mug', 9000, 4000)];
   const rows = buildReportRows(sales, [a, b, mug], () => '', [stock, simple], (c) => `${c} bundles`);
-  assert.deepEqual(rows.map((r) => [r.name, r.count, r.revenue]), [['Poster', 3, 150000], ['Poster bundles', 1, 80000], ['Mug', 1, 9000]]);
+  assert.deepEqual(rows.map((r) => [r.name, r.count, r.revenue]), [['Poster', 3, 150000], ['Poster bundles', 2, 80000], ['Mug', 1, 9000]]);
   assert.deepEqual(rows[0].items?.map((r) => [r.name, r.count]), [['Poster Nangong 1', 2], ['Poster Blanc 2', 1]]);
 });
 
@@ -56,4 +51,9 @@ test('report rows: bundle sales stay a bundle row after the category stops count
   const a: Product = { id: 'a', name: 'Poster A', type: 'Poster', price: 50000, cost: 0, color: '#aa0000' };
   const rows = buildReportRows([{ ...sale(a.name, 40000, 0), bundleId: 'x1' }], [a], () => '', [now], (c) => `${c} bundles`);
   assert.deepEqual(rows.map((r) => r.name), ['Poster bundles']);
+});
+
+test('product rows round cents, so 0.70 minus 0.60 and a 0.10 giveaway at cost 0.20 is 0, not -3e-17', () => {
+  const rows = buildProductBreakdown([sale('Pin', 0.7, 0.6), sale('Pin', 0.1, 0.2)], [{ id: 'p', name: 'Pin', price: 0.7, cost: 0.6, color: '#111111' }]);
+  assert.deepEqual([rows[0].revenue, rows[0].profit], [0.8, 0]);
 });

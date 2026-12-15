@@ -9,6 +9,7 @@ test('shares sum to the bundle price', () => {
   assert.deepEqual(splitPrice(90000, 3), [30000, 30000, 30000]);
   assert.deepEqual(splitPrice(100000, 3), [33334, 33333, 33333]);
   assert.deepEqual(splitPrice(10.5, 4), [2.63, 2.63, 2.62, 2.62]);
+  assert.deepEqual(splitPrice(10, 3, true), [3.34, 3.33, 3.33]);
 });
 
 test('a bundle needs 2+ whole items and a price above 0', () => {

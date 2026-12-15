@@ -1,5 +1,5 @@
 // Pure report calculations, shared by the report screens and compare views.
-import { eventSummary, withLinkedCosts } from './events.ts'; // explicit extensions so `node --test` can load it
+import { cents, eventSummary, withLinkedCosts } from './events.ts'; // explicit extensions so `node --test` can load it
 import { GENERAL, isStock } from './categories.ts';
 import type { Category, PastEvent, Product, SaleRecord } from './types.ts';
 
@@ -11,17 +11,6 @@ export interface ProductTotals {
   profit: number;
   /** A Stock category's row: its variants, listed under it. */
   items?: ProductTotals[];
-}
-
-export function totals(sales: SaleRecord[]) {
-  return sales.reduce(
-    (acc, sale) => {
-      acc.revenue += sale.price;
-      acc.profit += sale.price - sale.cost;
-      return acc;
-    },
-    { revenue: 0, profit: 0 },
-  );
 }
 
 /** Whole percentages that add up to exactly 100 (largest remainder), so a legend never totals 99 or 101. */
@@ -42,6 +31,8 @@ export function marginPercent(revenue: number, profit: number) {
 
 // Per-product totals for a set of sales. Products that were sold but are no longer in the
 // product list (e.g. deactivated) are still included so the breakdown matches the revenue.
+const roundedTotals = ({ count, revenue, profit }: { count: number; revenue: number; profit: number }) => ({ count, revenue: cents(revenue), profit: cents(profit) });
+
 export function buildProductBreakdown(sales: SaleRecord[], products: Product[], colorFor: (name: string) => string = () => ''): ProductTotals[] {
   const productTotals = new Map<string, { count: number; revenue: number; profit: number }>();
   for (const sale of sales) {
@@ -60,7 +51,7 @@ export function buildProductBreakdown(sales: SaleRecord[], products: Product[], 
   return [...products, ...orphanProducts].map((product) => ({
     name: product.name,
     color: product.color,
-    ...(productTotals.get(product.name) ?? { count: 0, revenue: 0, profit: 0 }),
+    ...roundedTotals(productTotals.get(product.name) ?? { count: 0, revenue: 0, profit: 0 }),
   }));
 }
 
@@ -89,16 +80,16 @@ export function buildReportRows(sales: SaleRecord[], products: Product[], colorF
     items.sort(byBest);
     out.push({ name: category, color: items[0].color, count: sum(items, 'count'), revenue: sum(items, 'revenue'), profit: sum(items, 'profit'), items });
   }
-  const bundles = new Map<string, { ids: Set<string>; revenue: number; profit: number; color: string }>();
+  const bundles = new Map<string, { units: number; revenue: number; profit: number; color: string }>();
   for (const sale of sales.filter(isBundle)) {
     const category = byName.get(sale.product)!.type || GENERAL;
-    const entry = bundles.get(category) ?? { ids: new Set<string>(), revenue: 0, profit: 0, color: byName.get(sale.product)?.color ?? '' };
-    entry.ids.add(sale.bundleId as string);
+    const entry = bundles.get(category) ?? { units: 0, revenue: 0, profit: 0, color: byName.get(sale.product)?.color ?? '' };
+    entry.units += 1; // one per unit, like every other count (a bundle of 3 is 3 sales)
     entry.revenue += sale.price;
     entry.profit += sale.price - sale.cost;
     bundles.set(category, entry);
   }
-  for (const [category, entry] of bundles) out.push({ name: bundleLabel(category), color: entry.color, count: entry.ids.size, revenue: entry.revenue, profit: entry.profit });
+  for (const [category, entry] of bundles) out.push({ name: bundleLabel(category), color: entry.color, count: entry.units, revenue: entry.revenue, profit: entry.profit });
   return out.sort(byBest);
 }
 

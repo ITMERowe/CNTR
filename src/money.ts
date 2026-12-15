@@ -36,13 +36,15 @@ const CURRENCY_SEPARATORS: Record<Currency, { group: string; decimal: string }> 
 };
 
 // Building an Intl.NumberFormat is slow and this runs for every amount on screen.
-const numberFormats = new Map<Currency, Intl.NumberFormat>();
+const numberFormats = new Map<string, Intl.NumberFormat>();
 
-function formatNumeric(value: number, currency: Currency) {
-  let format = numberFormats.get(currency);
+/** `digits` is the most decimals shown: the currency's own (IDR and JPY none), or 2 for a compact amount like 1,49M. */
+function formatNumeric(value: number, currency: Currency, digits = hasCents(currency) ? 2 : 0) {
+  const key = `${currency}:${digits}`;
+  let format = numberFormats.get(key);
   if (!format) {
-    format = new Intl.NumberFormat(CURRENCY_LOCALES[currency], { minimumFractionDigits: 0, maximumFractionDigits: hasCents(currency) ? 2 : 0 });
-    numberFormats.set(currency, format);
+    format = new Intl.NumberFormat(CURRENCY_LOCALES[currency], { minimumFractionDigits: 0, maximumFractionDigits: digits });
+    numberFormats.set(key, format);
   }
   return format.format(value);
 }
@@ -63,8 +65,11 @@ export function parseCurrencyInput(rawValue: string, currency: Currency) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** An amount rounded the way the currency shows it (whole for IDR and JPY). */
+export const roundMoney = (n: number, currency: Currency) => Math.round(n * (hasCents(currency) ? 100 : 1)) / (hasCents(currency) ? 100 : 1) || 0;
+
 /** IDR and JPY amounts are whole numbers; the others have cents. */
-const hasCents = (currency: Currency) => currency !== 'IDR' && currency !== 'JPY';
+export const hasCents = (currency: Currency) => currency !== 'IDR' && currency !== 'JPY';
 
 /**
  * Formats an amount field from a stored number or from what the seller typed ("25000" -> "Rp 25.000", "2.5" -> "$ 2.5").
@@ -91,15 +96,16 @@ export function formatInputNumber(raw: string | number, currency: Currency) {
 /** No-break space after the symbol, so a sentence never wraps between "Rp" and the number. */
 export function formatMoney(n: number, currency: Currency, compact: boolean) {
   const symbol = CURRENCY_SYMBOLS[currency];
-  const sign = n < 0 ? '-' : '';
   const abs = Math.abs(n);
+  // No minus on an amount that shows as 0 (-0.3 rupiah, -0.004 dollars).
+  const sign = n < 0 && Number(abs.toFixed(hasCents(currency) ? 2 : 0)) > 0 ? '-' : '';
 
   if (compact && abs >= 1000) {
     // By the rounded thousands, so 999,500 reads "1M" rather than "1.000K".
     const isMillions = Math.round(abs / 1000) >= 1000;
     const value = abs / (isMillions ? 1000000 : 1000);
     const precision = value >= 100 ? 0 : value >= 10 ? 1 : 2;
-    return `${sign}${symbol} ${formatNumeric(Number(value.toFixed(precision)), currency)}${isMillions ? 'M' : 'K'}`;
+    return `${sign}${symbol} ${formatNumeric(Number(value.toFixed(precision)), currency, 2)}${isMillions ? 'M' : 'K'}`;
   }
 
   return `${sign}${symbol} ${formatNumeric(abs, currency)}`;

@@ -80,8 +80,8 @@ export async function saveAutoBackup(name: string, text: string): Promise<boolea
     await write();
   }
   try {
-    // Names start with a sortable timestamp, so the oldest sort first.
-    const old = (await Filesystem.readdir({ path: AUTO_FOLDER, directory })).files.map((file) => file.name).filter((file) => file.startsWith('cntr-auto-')).sort().slice(0, -AUTO_KEEP);
+    // Names start with a sortable timestamp, so the oldest sort first. The one just written is never a candidate (a phone clock set back would make it the oldest).
+    const old = (await Filesystem.readdir({ path: AUTO_FOLDER, directory })).files.map((file) => file.name).filter((file) => file.startsWith('cntr-auto-') && file !== name).sort().slice(0, -(AUTO_KEEP - 1));
     for (const file of old) await Filesystem.deleteFile({ path: `${AUTO_FOLDER}/${file}`, directory });
   } catch (error) {
     console.error('Pruning old automatic backups failed', error); // harmless: just more files kept

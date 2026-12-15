@@ -96,3 +96,8 @@ test('the top earner is named only when it is not the revenue leader', () => {
   assert.deepEqual(eventHighlights(event(4)).topEarner, { name: 'B', profit: 200000 });
   assert.equal(eventHighlights(event(12)).topEarner, null);
 });
+
+test('an event that sold only free items names no top group (0% of revenue)', () => {
+  const free: PastEvent = { id: 'e', name: 'E', startedAt: '', endedAt: '', dayBreaks: [], products: [], expenses: [], sales: [{ product: 'Sticker', price: 0, cost: 0, payment: 'Free', timestamp: new Date('2026-05-01T03:00:00.000Z') }] };
+  assert.equal(eventHighlights(free).topGroup, null);
+});

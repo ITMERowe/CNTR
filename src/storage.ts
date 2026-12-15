@@ -246,7 +246,8 @@ function serializeSales(sales: SaleRecord[]) {
   }));
 }
 
-const readPictures = () => readJson<Record<string, string>>(PICTURES_KEY, {});
+// No prototype: a product id like "constructor" must not find a function.
+const readPictures = () => Object.assign(Object.create(null) as Record<string, string>, readJson<Record<string, string>>(PICTURES_KEY, {}));
 
 /** Whether about `chars` more characters fit, with room left for sales. Only the browser's localStorage has a small quota. */
 export function roomFor(chars: number) {
@@ -266,6 +267,19 @@ export function savePictures(products: Product[]) {
   for (const product of products) if (product.id && product.image) pictures[product.id] = product.image;
   const value = Object.keys(pictures).length ? JSON.stringify(pictures) : null;
   if (value !== (cache.get(PICTURES_KEY) ?? null)) persist(PICTURES_KEY, value);
+}
+
+/** Files pictures still riding on their products (an import, older data). Never drops a stored one: a damaged list must not erase them. */
+export function addPictures(products: Product[]) {
+  const pictures = readPictures();
+  let added = false;
+  for (const product of products) {
+    if (product.id && product.image && pictures[product.id] !== product.image) {
+      pictures[product.id] = product.image;
+      added = true;
+    }
+  }
+  if (added) persist(PICTURES_KEY, JSON.stringify(pictures));
 }
 
 // One product list for every category; the old Stock mode keys stay, unused, after the update below.
@@ -403,7 +417,7 @@ export function loadSettings(): AppSettings {
   };
   // The first choice is saved at once, so it never changes on its own later (e.g. after the phone's language or theme changes).
   if (stored.language !== cachedSettings.language || stored.theme !== cachedSettings.theme) {
-    persist(SETTINGS_KEY, JSON.stringify({ ...stored, language: cachedSettings.language, theme: cachedSettings.theme }));
+    persist(SETTINGS_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(stored).filter(([key]) => key in DEFAULT_SETTINGS)), language: cachedSettings.language, theme: cachedSettings.theme }));
   }
   return { ...cachedSettings };
 }

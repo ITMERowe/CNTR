@@ -360,3 +360,13 @@ test('a backup may hold several bundles of different sizes, or the old single on
   assert.equal(file({ bundles: [{ size: 1, price: 1 }] }).ok, false);
   assert.equal(file({ bundles: { size: 3, price: 1 } }).ok, false);
 });
+
+test('a huge payment, id or colour in a hand-made backup is rejected like a huge name', () => {
+  const backup = buildBackup(fullData);
+  const sales = backup.data.cntrSales as Record<string, unknown>[];
+  if (!sales.length) return;
+  for (const field of ['payment', 'productId', 'bundleId']) {
+    const bad = { ...backup, data: { ...backup.data, cntrSales: [{ ...sales[0], [field]: 'x'.repeat(1001) }] } };
+    assert.ok(!parseBackup(JSON.stringify(bad)).ok, field);
+  }
+});

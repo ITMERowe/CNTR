@@ -19,7 +19,8 @@ const plural = (text: string, n: number) => text.split('|')[n === 1 ? 0 : text.s
 export function Highlights({ h }: { h: ReturnType<typeof eventHighlights> }) {
   const lines: string[] = [];
   if (h.net < 0 && h.breakEvenSales) lines.push(plural(t('hl.short', { amount: fmt(-h.net), n: h.breakEvenSales }), h.breakEvenSales));
-  else if (h.net >= 0) lines.push(t('hl.made', { amount: fmt(h.net) }));
+  else if (h.net === 0) lines.push(t('hl.even'));
+  else if (h.net > 0) lines.push(t('hl.made', { amount: fmt(h.net) }));
   // Nothing sold above cost, so no number of sales would have covered it: still state the result.
   else lines.push(t('hl.shortOnly', { amount: fmt(-h.net) }));
   const best = h.bestDayChange;

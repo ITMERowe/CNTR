@@ -2718,6 +2718,16 @@ summary.category-head {
 }
 
 /* A message sheet has only its OK button */
+/* A short screen (landscape phone): the buttons stay in view while the form scrolls. */
+@media (max-height: 480px) {
+  .sheet-actions {
+    position: sticky;
+    bottom: 0;
+    padding-block: var(--s2);
+    background: var(--surface-1);
+  }
+}
+
 .sheet-actions > [hidden] + .btn {
   grid-column: 1 / -1;
 }
@@ -4072,9 +4082,17 @@ button.list-row {
   gap: var(--s3);
 }
 
+/* Cash and QRIS read as on the tiles: the method's own colour on the border and dot, so one is never taken for the other. */
 .bundle-pay .btn {
   flex: 1;
+  justify-content: center;
   white-space: nowrap;
+  border: 2px solid var(--chip-color, var(--line-strong));
+}
+
+.bundle-pay .btn::before {
+  width: 10px;
+  height: 10px;
 }
 
 /* While picking: two columns of small tiles, and room to scroll the last ones above the sheet. */

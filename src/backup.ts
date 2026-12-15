@@ -57,13 +57,13 @@ const isPicture = (value: unknown) => isString(value) && (value as string).start
 function checkProduct(item: unknown) {
   // `payments` is optional (older backups have none): 1 or 2 method names.
   const payments = isObject(item) ? item.payments : undefined;
-  const paymentsOk = payments === undefined || (Array.isArray(payments) && payments.length >= 1 && payments.length <= 2 && payments.every(isString));
-  return isObject(item) && (item.id === undefined || isString(item.id)) && isName(item.name) && isNumber(item.price) && isNumber(item.cost) && isString(item.color) && paymentsOk && (item.group === undefined || isName(item.group)) && (item.image === undefined || isPicture(item.image))
+  const paymentsOk = payments === undefined || (Array.isArray(payments) && payments.length >= 1 && payments.length <= 2 && payments.every(isName));
+  return isObject(item) && (item.id === undefined || isName(item.id)) && isName(item.name) && isNumber(item.price) && isNumber(item.cost) && isName(item.color) && paymentsOk && (item.group === undefined || isName(item.group)) && (item.image === undefined || isPicture(item.image))
     && (item.type === undefined || isName(item.type)) && (item.stock === undefined || (Number.isInteger(item.stock) && (item.stock as number) >= 0));
 }
 
 function checkSale(item: unknown) {
-  return isObject(item) && isName(item.product) && (item.productId === undefined || isString(item.productId)) && isNumber(item.price) && isNumber(item.cost) && (item.bundleId === undefined || isString(item.bundleId)) && (item.stockTaken === undefined || typeof item.stockTaken === 'boolean') && isString(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
+  return isObject(item) && isName(item.product) && (item.productId === undefined || isName(item.productId)) && isNumber(item.price) && isNumber(item.cost) && (item.bundleId === undefined || isName(item.bundleId)) && (item.stockTaken === undefined || typeof item.stockTaken === 'boolean') && isName(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
 }
 
 function checkBundle(item: unknown) {
@@ -95,7 +95,7 @@ function checkCost(item: unknown) {
   // `productIds` is optional (older backups have none): the ids of the products the expense pays for.
   const ids = isObject(item) ? item.productIds : undefined;
   const idsOk = ids === undefined || (Array.isArray(ids) && ids.length <= 1000 && ids.every(isName));
-  return isObject(item) && isString(item.id) && isName(item.name) && isNumber(item.amount) && idsOk;
+  return isObject(item) && isName(item.id) && isName(item.name) && isNumber(item.amount) && idsOk;
 }
 
 /** Returns the first problem in `list`, or null. */
@@ -210,7 +210,7 @@ export function importProducts(stored: Map<string, string>, file: Map<string, st
   // An old file (two lists per mode) becomes one list plus categories; a new one already is.
   const moved = categoryUpdate(file)?.values ?? file;
   // The file's pictures ride on its products; the next product save here files them under cntrPictures.
-  const pictures = JSON.parse(file.get('cntrPictures') ?? '{}') as Record<string, string>;
+  const pictures = Object.assign(Object.create(null), JSON.parse(file.get('cntrPictures') ?? '{}')) as Record<string, string>;
   const withPicture = (product: Product) => (product.id && pictures[product.id] ? { ...product, image: pictures[product.id] } : product);
   const fileActive = list<Product>(moved, 'cntrProducts').map(withPicture);
   const fileHistory = list<Product>(moved, 'cntrProductHistory').map(withPicture);
