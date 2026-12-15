@@ -53,6 +53,7 @@ export const TOUR_ACTIONS = {
   totals: tourNext,
   'add-open': (p) => p.click('#openProductEdit'),
   group: async (p) => { await p.click('label[for="editGroupToggle"]'); await tourNext(p); },
+  end: tourNext,
 };
 
 /** Does the tour's steps in order until (not including) `until`. Returns null, or where it got stuck. `onStep(id)` runs as each step shows. */

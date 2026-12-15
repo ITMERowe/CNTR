@@ -45,6 +45,8 @@ export const TOUR_STEPS: TourStep[] = [
   { id: 'totals', target: '#stats' },
   { id: 'add-open', target: '#openProductEdit', done: () => activeScreenId() === 'productEditScreen' },
   { id: 'group', target: '.group:has(#editGroupToggle)' },
+  // No target: the bubble sits mid-screen, so it never covers the Group switch above.
+  { id: 'end', target: '#tourNoTarget' },
 ];
 
 // ---- The hint bubble, on rails ----

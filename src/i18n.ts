@@ -380,7 +380,8 @@ export const en = {
   'tutorial.sell-qris': 'Paid by QRIS? Tap QRIS instead. Every payment method is counted on its own.',
   'tutorial.totals': 'Today\'s revenue and profit go up with every sale.',
   'tutorial.add-open': 'Add your own products here. Tap +.',
-  'tutorial.group': 'One item in several kinds? Turn on Group with variants, name the group, add each variant, then Save. Try the switch. Tap Finish to remove the practice data. Replay this from Settings.',
+  'tutorial.group': 'One item in several kinds? Turn on Group with variants, name it, add each variant, then Save. Try the switch.',
+  'tutorial.end': 'Tap Finish to remove the practice data. Replay this from Settings.',
   'tutorial.endFailed': 'CNTR could not put your own data back yet ({error}). It is safe and nothing is lost. So that no sale lands in the practice data, CNTR stays closed until this works.',
   'tryAgain': 'Try again',
 };
@@ -765,7 +766,8 @@ export const id: Record<Key, string> = {
   'tutorial.sell-qris': 'Dibayar pakai QRIS? Ketuk QRIS. Tiap metode pembayaran dihitung sendiri.',
   'tutorial.totals': 'Pendapatan dan laba hari ini bertambah tiap ada penjualan.',
   'tutorial.add-open': 'Tambahkan produkmu sendiri di sini. Ketuk +.',
-  'tutorial.group': 'Satu barang punya beberapa jenis? Nyalakan Grup dengan varian, beri nama grup, tambah tiap varian, lalu Simpan. Coba tombolnya. Ketuk Selesai untuk menghapus data latihan. Bisa diulang dari Pengaturan.',
+  'tutorial.group': 'Satu barang punya beberapa jenis? Nyalakan Grup dengan varian, beri nama, tambah tiap varian, lalu Simpan. Coba tombolnya.',
+  'tutorial.end': 'Ketuk Selesai untuk menghapus data latihan. Bisa diulang dari Pengaturan.',
   'tutorial.endFailed': 'CNTR belum bisa mengembalikan datamu ({error}). Datamu aman dan tidak ada yang hilang. Supaya tidak ada penjualan yang masuk ke data latihan, CNTR tetap tertutup sampai ini berhasil.',
   'tryAgain': 'Coba lagi',
 };
