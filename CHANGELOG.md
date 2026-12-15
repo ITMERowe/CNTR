@@ -2,6 +2,35 @@
 
 Each version starts with **Highlights**: a short list for users, shown first on the GitHub Release and as Google Play's "What's new" (keep it under 500 characters). The sections after it are the full list; put the biggest changes first in each, since a release page shows only the first 5 of each section.
 
+## 0.2.2 (2026-12-15)
+
+### Highlights
+- Fixed: compact amounts showed 1.490.000 as "Rp 1M"
+- Fixed: editing an expense of an old event no longer drops its product links
+- Fixed: product pictures survive a damaged product list
+- Bundle prices split in cents for USD, EUR and other cents currencies
+- Sold-out tiles say Restock; Cash and QRIS buttons on a bundle have their own colors
+- Clearer Indonesian copy, and a privacy note about backup files
+
+### Fixed
+- Compact amounts keep their decimals in IDR and JPY (1,49M, not 1M).
+- Editing an expense in an older event keeps the products it was linked to, even if a category was renamed or deleted since.
+- Pictures are never deleted at launch because a product list could not be read.
+- The newest automatic backup is never the one that gets cleaned up, even if the phone clock was set back.
+- Rounding dust no longer shows "-$ 0" on Sell or in Compare; a minus never shows on an amount that rounds to 0.
+- A bundle in a cents currency splits to the cent ($10 for 3 is 3.34, 3.33, 3.33).
+- A bundle of 3 counts as 3 sales on the Products card, like everywhere else.
+- Exact break-even reads "Broke even", and an event of only free items names no top product.
+- Compare's per-day figure rounds like the currency.
+- Backups with oversized ids, colors or payment names are refused.
+
+### Changed
+- Sold-out tile halves say "Restock" instead of "Add".
+- Cash and QRIS buttons on the bundle bar use the method's own color.
+- Add expense and other sheets keep their buttons in view on a landscape phone.
+- Privacy text: backup files in Documents/CNTR stay after uninstall.
+- Indonesian: "pendapatan" and "laba" used consistently.
+
 ## 0.2.1 (2026-12-14)
 
 Includes everything planned as 0.2.0, which was not released on its own.
