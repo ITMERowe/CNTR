@@ -6,6 +6,7 @@ import { breakTime, defaultEventName, saleTime, snapshotProducts, splitDays, tod
 import * as storage from './storage';
 import { loadedCategories } from './migrate';
 import { isStock } from './categories';
+import { hasCents } from './money';
 import { changeStock } from './stock';
 import type { Category, EventCost, LiveEventMeta, PastEvent, Product, SaleRecord } from './types';
 
@@ -61,7 +62,7 @@ function loadProductLists() {
   syncProductState();
   if (assignProductIds()) storeProducts();
   // Pictures still riding on their products (an import, older data) are filed now: a stock sale saves the lists without them.
-  else storage.savePictures(everyProduct());
+  else storage.addPictures(everyProduct());
 }
 
 /** Both lists and their pictures, in one batch. */
@@ -195,7 +196,7 @@ export function recordSale(product: Product, payment: string) {
 /** Records a bundle: one sale per pick at its part of `price`. Returns true if it started a new day. */
 export function recordBundle(picks: Product[], price: number, payment: string) {
   const { newDay, timestamp } = startSale();
-  const shares = splitPrice(price, picks.length);
+  const shares = splitPrice(price, picks.length, hasCents(storage.loadSettings().currency));
   const bundleId = generateUUID();
   picks.forEach((product, i) => state.sales.push({ product: product.name, productId: product.id, price: shares[i], cost: product.cost, payment, timestamp, bundleId, stockTaken: addStock(product.id, -1) }));
   saveSales();

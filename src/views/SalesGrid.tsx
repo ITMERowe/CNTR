@@ -182,7 +182,7 @@ function TilePay({ product, members, methods, counts, pulse, onAdd, onUndo, onRe
               <span class="pay-label">
                 {/* A half with sales keeps its method, so its undo stays readable. */}
                 <Icon name={out && !count ? 'plus' : (PAYMENT_ICONS[payment] ?? 'banknote')} />
-                <span class="pay-name">{out && !count ? t('stock.add') : payment}</span>
+                <span class="pay-name">{out && !count ? t('stock.restockShort') : payment}</span>
               </span>
               <span class="pay-count" aria-hidden="true">
                 {/* Re-keying on each change restarts the roll animation. */}

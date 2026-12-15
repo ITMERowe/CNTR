@@ -7,9 +7,9 @@ export const isBundle = (size: number, price: number) => Number.isInteger(size) 
 /** A category's bundles, smallest first; data saved before there could be several holds one. */
 export const bundlesOf = (category?: { bundles?: { size: number; price: number }[]; bundle?: { size: number; price: number } }) => category?.bundles ?? (category?.bundle ? [category.bundle] : []);
 
-/** Each item's part of the bundle price; the leftover goes to the first items, so the sum is exact. */
-export function splitPrice(total: number, size: number): number[] {
-  const unit = Number.isInteger(total) ? 1 : 100;
+/** Each item's part of the bundle price; the leftover goes to the first items, so the sum is exact. `cents`: the currency has cents, so even a whole total splits in cents ($10 / 3 = 3.34, 3.33, 3.33). */
+export function splitPrice(total: number, size: number, cents = false): number[] {
+  const unit = Number.isInteger(total) && !cents ? 1 : 100;
   const units = Math.round(total * unit);
   return Array.from({ length: size }, (_, i) => (Math.floor(units / size) + (i < units % size ? 1 : 0)) / unit);
 }

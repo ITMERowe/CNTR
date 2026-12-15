@@ -56,14 +56,15 @@ export function withLinkedCosts(sales: SaleRecord[], expenses: EventCost[], prod
   return sales.map((sale) => ((linked.has(sale.productId ?? '') || names.has(sale.product)) ? { ...sale, cost: 0 } : sale));
 }
 
+/** Cents add up with float dust (0.1 ten times is not 1): an exact break-even must not read as a deficit. */
+export const cents = (n: number) => Math.round(n * 100) / 100 || 0;
+
 /** Net profit = product profit (revenue − product cost, see withLinkedCosts) − expenses. */
 export function eventSummary(rawSales: SaleRecord[], expenses: EventCost[], products: Product[] = []) {
   const sales = withLinkedCosts(rawSales, expenses, products);
   const revenue = sales.reduce((sum, sale) => sum + sale.price, 0);
   const productProfit = sales.reduce((sum, sale) => sum + sale.price - sale.cost, 0);
   const expenseTotal = expenses.reduce((sum, cost) => sum + cost.amount, 0);
-  // Cents add up with float dust (0.1 ten times is not 1): an exact break-even must not read as a deficit.
-  const cents = (n: number) => Math.round(n * 100) / 100 || 0;
   return { revenue: cents(revenue), productProfit: cents(productProfit), expenses: cents(expenseTotal), net: cents(productProfit - expenseTotal), count: sales.length };
 }
 

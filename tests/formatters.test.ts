@@ -53,3 +53,10 @@ test('compact money rounds by the shown unit', () => {
   assert.equal(formatMoney(999500, 'IDR', true), 'Rp\u00a01M');
   assert.equal(formatMoney(-1500, 'USD', true), '-$\u00a01.5K');
 });
+
+test('compact IDR keeps its decimals (1,49M), though whole amounts have none', () => {
+  assert.equal(formatMoney(1490000, 'IDR', true), 'Rp\u00a01,49M');
+  assert.equal(formatMoney(1500, 'IDR', true), 'Rp\u00a01,5K');
+  assert.equal(formatMoney(12500, 'IDR', true), 'Rp\u00a012,5K');
+  assert.equal(formatMoney(1490000, 'IDR', false), 'Rp\u00a01.490.000');
+});

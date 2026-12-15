@@ -6,15 +6,14 @@ import { h, render as renderView } from 'preact';
 import { generateUUID } from './data';
 import { splitDays } from './events';
 import { bundlesOf, sharedPayments, stockLeft, undoTarget } from './bundle';
-import { GENERAL, inCategory, isStock } from './categories';
+import { GENERAL, inCategory, isStock, repairCategories } from './categories';
 import { fmt, formatInputNumber, parseCurrencyInput, chipInk } from './formatters';
 import { version as packageVersion } from '../package.json';
 import { buildBackup, importProducts, parseBackup, salesCsv } from './backup';
 import { DATA_KEYS, DROPPED_KEYS } from './migrate';
 import { pickTextFile, saveAutoBackup, saveDayBackup, saveFile, saveSafetyCopy } from './files';
-import { adjustCount, lastSaleAt, withLinkedCosts } from './events';
+import { adjustCount, eventSummary, lastSaleAt } from './events';
 import { feedback } from './feedback';
-import { totals } from './reports';
 import {
   addExpense,
   everyProduct,
@@ -91,7 +90,7 @@ import { initSwitches } from './ui/switches';
 import { CompareView } from './views/Compare';
 import { EventScreen } from './views/EventScreen';
 import { EventChecklist, EventList, ProductChecklist, ProductList, RecentSales } from './views/Lists';
-import { FREE_PAYMENT, productPayments } from './payments';
+import { FREE_PAYMENT, paymentClass, productPayments } from './payments';
 import { SalesGrid, type TapPulse } from './views/SalesGrid';
 import { VariantList } from './views/VariantList';
 import { SalesHero } from './views/SalesHero';
@@ -233,7 +232,7 @@ function renderBundle() {
     bar,
     ...(picks.length ? [list] : []),
     row('bundle-total', text('span', '', full ? t('bundle.total') : t('bundle.more', { n: bundle.size - picks.length })), text('strong', '', fmt(bundle.price))),
-    ...(full ? [row('bundle-pay', ...sharedPayments(picks).map((payment) => button('btn btn-primary', payment, () => payBundle(payment))))] : []),
+    ...(full ? [row('bundle-pay', ...sharedPayments(picks).map((payment) => button(`btn btn-secondary pay-dot ${paymentClass(payment)}`, payment, () => payBundle(payment))))] : []),
   );
   // The grid gets that much scroll room, so its last tiles can come above the sheet.
   el.bundleBar.parentElement!.style.setProperty('--bar-h', `${el.bundleBar.offsetHeight}px`);
@@ -389,7 +388,7 @@ function pickVariant(product: Product) {
 
 function render() {
   const today = todayLiveSales();
-  const { revenue, profit } = totals(withLinkedCosts(today, state.eventCosts, everyProduct()));
+  const { revenue, productProfit: profit } = eventSummary(today, state.eventCosts, everyProduct());
   renderView(h(SalesHero, { revenue, profit, count: today.length }), el.stats);
   // Before the grid: the chips pick the type the bundle belongs to.
   const ordered = sellProducts();
@@ -863,7 +862,7 @@ function openExpenseModal(id: string | null) {
   el.eventCostAmount.value = cost ? formatInputNumber(cost.amount, loadSettings().currency) : '';
   const products = linkableProducts();
   el.expenseProductsField.hidden = !products.length;
-  renderView(h(ProductChecklist, { products, checked: cost?.productIds ?? [], categories: allCategories() }), el.expenseProducts);
+  renderView(h(ProductChecklist, { products, checked: cost?.productIds ?? [], categories: repairCategories(allCategories(), products) }), el.expenseProducts);
   // Most expenses aren't for products: the list stays folded unless this one already links some.
   el.expenseProductsBody.hidden = !(el.expenseProductsToggle.checked = !!cost?.productIds?.length);
   updateExpenseButtonState();

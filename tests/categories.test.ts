@@ -295,3 +295,9 @@ test('a one-price category sets cost too; one saved without a cost leaves each p
   assert.deepEqual(applyCategoryPrice([mug], { ...base, cost: 20000 }).map((x) => [x.price, x.cost]), [[50000, 20000]]);
   assert.deepEqual(applyCategoryPrice([mug], base).map((x) => [x.price, x.cost]), [[50000, 7]]);
 });
+
+test('repairCategories lists a past event snapshot\'s renamed or deleted category, so an expense edit shows its products', () => {
+  const current: Category[] = [{ name: 'General', counting: 'simple', pricing: 'product' }, { name: 'Posters', counting: 'simple', pricing: 'product' }];
+  const snapshot: Product[] = [{ id: 'p', name: 'Poster A', type: 'Poster', price: 1, cost: 0, color: '#000000' }];
+  assert.deepEqual(repairCategories(current, snapshot).map((c) => c.name), ['General', 'Posters', 'Poster']);
+});

@@ -1,6 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { formatDay, sellingDays } from '../events';
+import { formatDay, sellingDays, cents } from '../events';
 import { fmt } from '../formatters';
+import { roundMoney } from '../money';
+import { loadSettings } from '../storage';
 import { compareProductCounts, getEventSummary } from '../reports';
 import type { EventCost, PastEvent } from '../types';
 import { Card, EmptyState } from './ReportParts';
@@ -48,7 +50,7 @@ function Section({ title, children }: { title: string; children: ComponentChildr
 /** Expense totals by name (two "Parking" lines are one row), so both events line up row by row. */
 function expenseTotals(expenses: EventCost[]) {
   const totals = new Map<string, number>();
-  for (const cost of expenses) totals.set(cost.name, (totals.get(cost.name) ?? 0) + cost.amount);
+  for (const cost of expenses) totals.set(cost.name, cents((totals.get(cost.name) ?? 0) + cost.amount));
   return totals;
 }
 
@@ -67,6 +69,7 @@ export function CompareView({ events }: { events: PastEvent[] }) {
   const costNames = [...new Set([...costsA.keys(), ...costsB.keys()])].sort((x, y) => Math.max(costsB.get(y) ?? 0, costsA.get(y) ?? 0) - Math.max(costsB.get(x) ?? 0, costsA.get(x) ?? 0));
   const [daysA, daysB] = [sellingDays(left.sales, left.dayBreaks), sellingDays(right.sales, right.dayBreaks)];
   const multiDay = daysA > 1 || daysB > 1;
+  const { currency } = loadSettings();
 
   return (
     <div class="cmp">
@@ -84,7 +87,7 @@ export function CompareView({ events }: { events: PastEvent[] }) {
 
       <Section title={t('compare.results')}>
         <Row label={t('net_profit')} a={a.net} b={b.net} metric="net" />
-        {multiDay && <Row label={t('compare.netPerDay')} a={a.net / daysA} b={b.net / daysB} />}
+        {multiDay && <Row label={t('compare.netPerDay')} a={roundMoney(a.net / daysA, currency)} b={roundMoney(b.net / daysB, currency)} />}
         <Row label={t('revenue')} a={a.revenue} b={b.revenue} />
         <Row label={t('profit')} a={a.profit} b={b.profit} />
         <Row label={t('expenses')} a={a.expenses} b={b.expenses} />

@@ -28,6 +28,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # The committed gradle-wrapper.jar runs with the signing secrets in reach: check it is Gradle's own.
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
       - name: Set up JDK 21
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
@@ -64,15 +68,15 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      # With the release key in GitHub secrets: a signed release APK (installs as an update) and a Play .aab.
-      # Without it (e.g. forks): a debug APK, signed with a throwaway key as before.
+      # On playstore only, and with the release key in GitHub secrets: a signed release APK (installs as an update) and a Play .aab.
+      # Every other branch (and forks): a debug APK, signed with a throwaway key, so no other branch's code or dependency scripts can reach the key.
       - name: Build APK
         env:
           BUILD_NUMBER: ${{ github.run_number }}
-          KEYSTORE_BASE64: ${{ secrets.CNTR_KEYSTORE_BASE64 }}
-          CNTR_KEYSTORE_PASSWORD: ${{ secrets.CNTR_KEYSTORE_PASSWORD }}
-          CNTR_KEY_ALIAS: ${{ secrets.CNTR_KEY_ALIAS }}
-          CNTR_KEY_PASSWORD: ${{ secrets.CNTR_KEYSTORE_PASSWORD }}
+          KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/playstore' && secrets.CNTR_KEYSTORE_BASE64 || '' }}
+          CNTR_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/playstore' && secrets.CNTR_KEYSTORE_PASSWORD || '' }}
+          CNTR_KEY_ALIAS: ${{ github.ref == 'refs/heads/playstore' && secrets.CNTR_KEY_ALIAS || '' }}
+          CNTR_KEY_PASSWORD: ${{ github.ref == 'refs/heads/playstore' && secrets.CNTR_KEYSTORE_PASSWORD || '' }}
         run: |
           # Releases (playstore) are named exactly as package.json, e.g. 0.1.0; other builds get e.g. 0.1.0-dev.36.
           if [ "$GITHUB_REF" = refs/heads/playstore ]; then
