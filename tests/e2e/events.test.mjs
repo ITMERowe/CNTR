@@ -278,10 +278,17 @@ const cmp2 = await run(page, `${H}
   document.getElementById('compareModalList').dispatchEvent(new Event('change'));
   document.getElementById('compareModalConfirmBtn').click();
   const rows = [...document.querySelectorAll('#compareEventCard .cmp-row')].map((r) => [r.querySelector('.cmp-label').textContent, ...[...r.querySelectorAll('.cmp-value')].map((v) => v.textContent)].join('|'));
-  return { rows, green: document.querySelectorAll('#compareEventCard .is-positive, #compareEventCard .is-winner').length };
+  const booth = [...document.querySelectorAll('#compareEventCard .cmp-row')].find((r) => r.querySelector('.cmp-label').textContent === 'Booth').querySelector('.cmp-diff').className;
+  const selects = [...document.querySelectorAll('#compareEventCard .cmp-select')];
+  const picked = () => selects.map((s) => s.selectedOptions[0].textContent).join();
+  const before = picked();
+  selects[0].value = 'b'; selects[0].dispatchEvent(new Event('change', { bubbles: true }));
+  await wait(50);
+  return { rows, booth, before, after: picked(), verdict: document.querySelector('#compareEventCard .cmp-verdict').textContent };
 `);
 check('compare: one row per expense name, same names added up, a missing one is "—"', ['Booth|Rp\u00a050.000|Rp\u00a060.000', 'Transport|—|Rp\u00a030.000', 'Parking|Rp\u00a020.000|—'].every((row) => cmp2.rows.includes(row)), cmp2.rows);
-check('compare: no "better" colouring', cmp2.green === 0, cmp2);
+check('compare: a bigger cost is marked worse', cmp2.booth.includes('is-negative'), cmp2);
+check('compare: picking the other side\'s event swaps them', cmp2.before === 'Spring,Summer' && cmp2.after === 'Summer,Spring' && cmp2.verdict.length > 0, cmp2);
 
 const discard = await run(page, `${H}
   const isOpen = () => document.getElementById('confirmModalOverlay').classList.contains('open');
@@ -315,20 +322,20 @@ check('Keep editing stays in the edit', discard.kept, discard);
 check('Escape closes the confirm sheet', discard.escClosed && discard.afterEsc, discard);
 check('Discard leaves and keeps the stored event unchanged', discard.left === 'eventScreen' && discard.saved === '2,3', discard);
 
-// "New day when the date changes": off by default; on, the first sale on a new date starts Day 2
+// "New day when the date changes": on by default; on, the first sale on a new date starts Day 2
 const yesterdaySale = JSON.stringify([{ product: gacha.name, productId: undefined, price: gacha.price, cost: gacha.cost, payment: 'Cash', timestamp: dayAt(1, 12) }]);
 for (const on of [false, true]) {
   await run(page, `localStorage.clear(); localStorage.setItem('cntrMeta.tutorialOffered', 'test'); localStorage.cntrProducts = ${JSON.stringify(SAMPLE_PRODUCTS)};
     localStorage.cntrSales = ${JSON.stringify(yesterdaySale)}; localStorage.cntrLiveEvent = ${JSON.stringify(JSON.stringify({ id: 'live', name: null, startedAt: dayAt(1, 9), dayBreaks: [] }))};
-    ${on ? `localStorage.cntrSettings = ${JSON.stringify(JSON.stringify({ newDayOnDateChange: true }))};` : ''}`);
+    ${on ? '' : `localStorage.cntrSettings = ${JSON.stringify(JSON.stringify({ newDayOnDateChange: false }))};`}`);
   await load();
   const nd = await run(page, `${H}
     const toggle = document.getElementById('newDayToggle').checked;
     tab('salesScreen'); tap('Gacha', 'Cash'); await wait();
     return { toggle, breaks: stored('cntrLiveEvent').dayBreaks.length, toast: document.getElementById('toast').textContent, sell: document.querySelector('#stats .hero-meta').textContent };
   `);
-  if (on) check('new-day setting on: a sale on a new date starts Day 2 and says so', nd.toggle && nd.breaks === 1 && nd.toast === 'New date: Day 2 started' && /^1 sale(?!s)/.test(nd.sell), nd);
-  else check('new-day setting is off by default: a new date stays in Day 1', !nd.toggle && nd.breaks === 0 && /^2 sales/.test(nd.sell), nd);
+  if (on) check('new-day setting is on by default: a sale on a new date starts Day 2 and says so', nd.toggle && nd.breaks === 1 && nd.toast === 'New date: Day 2 started' && /^1 sale(?!s)/.test(nd.sell), nd);
+  else check('new-day setting turned off: a new date stays in Day 1', !nd.toggle && nd.breaks === 0 && /^2 sales/.test(nd.sell), nd);
 }
 
 // Expenses linked to products: the linked product subtracts no item cost in that event (no double counting)

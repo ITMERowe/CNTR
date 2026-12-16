@@ -76,6 +76,7 @@
   --lh-body: 1.45; /* sentences and paragraphs */
 
   --on-negative: #1d0806;
+  --danger: #eb5559; /* hold to delete: a truer "bad" red than --negative, without glaring */
   --tabbar-h: 68px;
   --font: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: dark;
@@ -103,6 +104,7 @@
   --positive: #116329;
   --negative: #c72c1c;
   --on-negative: #ffffff;
+  --danger: var(--negative);
   --chart-rest: #d4d4d4;
 
   color-scheme: light;
@@ -134,7 +136,7 @@ body {
 /* No square corners, even on a transparent wrapper: the tutorial's spotlight and focus rings follow an element's
    radius. Zero specificity, so a component's own radius wins. Rows with a divider line and clipped (ellipsis)
    text are left out: a radius there would bend the divider's ends or shave letters. */
-:where(.hero, .payment-options, .tab, .event-name, #compareEventCard, .field, .field-row, .field-hint, .checklist, .check-group, .check-group-head, .check-variants, .tile-head, .tile-pay, .pay, .page-header, .card-head, .sheet-header, .sheet-actions, .report-hero, .group, .product-section, .product-group, .stack, .list, .form, .split, .kpi-row, .variants, .variant-list, .variant-row, .form-part, .event-actions, .event-name-row, .topbar-row, .empty, .rank, .product-row, .product-toggle-btn, .page, .list-main, .rank-main, .rank-meta, .split-item, .split-legend, .tile-meta, .topbar-actions, .products-day-head, .cmp) {
+:where(.hero, .payment-options, .tab, .event-name, #compareEventCard, .field, .field-row, .field-hint, .checklist, .check-group, .check-group-head, .check-variants, .tile-head, .tile-pay, .pay, .page-header, .card-head, .sheet-header, .sheet-actions, .report-hero, .group, .product-section, .product-group, .stack, .list, .form, .split, .kpi-row, .variants, .variant-list, .variant-row, .form-part, .event-actions, .event-name-row, .topbar-row, .empty, .rank, .product-row, .page, .list-main, .rank-main, .rank-meta, .split-item, .split-legend, .tile-meta, .topbar-actions, .products-day-head, .cmp) {
   border-radius: var(--r-sm);
 }
 
@@ -400,7 +402,7 @@ p {
 .hero-figure-symbol {
   font-size: 0.45em;
   font-weight: var(--fw-bold);
-  color: var(--text-3);
+  color: inherit; /* the figure's own colour (owner) */
 }
 
 .hero-meta {
@@ -491,7 +493,7 @@ p {
   justify-content: center;
   gap: inherit;
   border-radius: inherit;
-  background: var(--negative);
+  background: var(--danger);
   color: var(--on-negative);
   clip-path: inset(0 100% 0 0);
   transition: clip-path var(--dur-1) var(--ease-out);
@@ -506,8 +508,8 @@ p {
 /* Deleting a whole thing (a product, a group, a past event): a labelled red outline at the bottom of its screen, never a header icon. */
 .btn-delete {
   background: transparent;
-  color: var(--negative);
-  border: 1px solid var(--negative);
+  color: var(--danger);
+  border: 1px solid var(--danger);
 }
 
 #pastEventDeleteBtn {
@@ -997,6 +999,16 @@ p {
   margin-bottom: var(--s3);
 }
 
+/* A head with only its title needs no button-high row: the card's padding is space enough. */
+.card-head:has(> .card-title:only-child) {
+  min-height: 28px;
+  margin-bottom: var(--s3);
+}
+
+.list-more {
+  margin-top: var(--s2);
+}
+
 .card-total {
   margin-left: auto;
 }
@@ -1219,11 +1231,13 @@ p {
 
 /* History rows: the event's start date in place of a generic icon, so rows are told apart at a glance. */
 .row-date {
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
+  row-gap: 2px;
+  align-content: center; /* day and month sit together, not spread over the box */
   border-radius: var(--r-md);
   background: var(--surface-2);
   line-height: var(--lh-tight);
@@ -1312,14 +1326,6 @@ p {
 }
 
 /* Product on/off switch in the Products list */
-.product-toggle-btn {
-  position: relative;
-  width: 48px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-}
-
 /* Products screen: one card of rows (and a Hidden section) you tap to edit */
 .product-section-title {
   margin: 0 0 var(--s1) var(--s1);
@@ -1345,6 +1351,49 @@ p {
 /* A divider row: square, so the line above it stays straight (DESIGN: divider rows are the exception to "nothing square"). */
 .product-group {
   border-radius: 0;
+}
+
+/* A group's pencil sits over its header, in the same column as a product row's. */
+.product-group-wrap {
+  position: relative;
+}
+
+.group-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+}
+
+/* The same small grey pencil as on a product row, in a 44px target. */
+.group-edit {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: var(--s2);
+  color: var(--text-3);
+}
+
+.group-edit .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.product-group-wrap .product-group-title {
+  position: relative;
+  padding-right: 76px;
+}
+
+div.product-edit-btn {
+  padding-right: var(--s2);
+}
+
+div.product-edit-btn:active {
+  background: none;
 }
 
 /* One divider between neighbours, never a double line. */
@@ -1400,11 +1449,6 @@ p {
   color: var(--text-3);
 }
 
-.product-pays {
-  display: inline-flex;
-  gap: var(--s2);
-}
-
 /* A payment method as a small labelled dot (the dot alone never carries the meaning). */
 .pay-dot {
   display: inline-flex;
@@ -1456,10 +1500,11 @@ p {
 
 /* Centred in the same 48px column as the rows' switches. */
 .product-group-title .icon {
+  align-self: center;
   flex: none;
   width: 18px;
   height: 18px;
-  margin: 0 15px;
+  margin: 0;
   color: var(--text-3);
   transition: transform var(--dur-2) var(--ease-out);
 }
@@ -1497,12 +1542,10 @@ p {
   transition: left var(--dur-liquid) var(--ease-liquid), background-color var(--dur-1);
 }
 
-.product-toggle-btn[aria-checked='true'] .switch-track,
 .switch input:checked + .switch-track {
   background-size: 100% 100%;
 }
 
-.product-toggle-btn[aria-checked='true'] .switch-track::before,
 .switch input:checked + .switch-track::before {
   left: 21px;
   background: var(--on-accent);
@@ -1734,11 +1777,22 @@ p {
   padding: 0 var(--s4);
 }
 
+/* One full-width dropdown per side: two columns cut the names. */
+.cmp-head {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--s2);
+}
+
 .cmp-event {
   display: grid;
-  justify-items: start;
-  gap: var(--s1);
-  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--s2);
+  row-gap: var(--s1);
+}
+
+.cmp-event .cmp-when {
+  grid-column: 2;
 }
 
 .cmp-tag {
@@ -1754,11 +1808,156 @@ p {
   font-weight: var(--fw-bold);
 }
 
-.cmp-name {
+.cmp-select {
+  min-height: 44px;
+  padding: 0 var(--s2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  text-overflow: ellipsis;
+}
+
+/* The app's own dropdown list (Chromium 135+ WebViews); older ones keep the system's. */
+@supports (appearance: base-select) {
+  .cmp-select,
+  .cmp-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .cmp-select {
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s2);
+    padding: 0 var(--s4);
+  }
+
+  .cmp-select::picker-icon {
+    color: var(--text-3);
+    transition: rotate var(--dur-1) var(--ease-out);
+  }
+
+  .cmp-select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  .cmp-select::picker(select) {
+    width: anchor-size(width);
+    margin-block: var(--s1);
+    padding: var(--s1);
+    background: var(--surface-3);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-float);
+    opacity: 0;
+    transition: opacity var(--dur-1) var(--ease-out), overlay var(--dur-1) allow-discrete, display var(--dur-1) allow-discrete;
+  }
+
+  .cmp-select:open::picker(select) {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .cmp-select:open::picker(select) {
+      opacity: 0;
+    }
+  }
+
+  .cmp-select option {
+    min-height: 44px;
+    padding: var(--s2) var(--s3);
+    display: flex;
+    align-items: center;
+    border-radius: var(--r-sm);
+    font-weight: var(--fw-regular);
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .cmp-select option::checkmark {
+    display: none;
+  }
+
+  .cmp-select option:is(:hover, :focus-visible) {
+    background: var(--surface-2);
+  }
+
+  .cmp-select option:checked {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: var(--fw-bold);
+  }
+}
+
+.cmp-verdict {
+  display: grid;
+  gap: var(--s1);
+}
+
+.cmp-winner {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
   font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   line-height: var(--lh-tight);
   overflow-wrap: anywhere;
+}
+
+.cmp-winner .cmp-tag {
+  flex: none;
+}
+
+.cmp-gap {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  color: var(--positive);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cmp-than {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.cmp-track {
+  align-self: stretch;
+  height: 4px;
+  margin: 2px 0;
+  border-radius: var(--r-pill);
+  background: var(--line);
+  overflow: hidden;
+}
+
+.cmp-bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-3);
+  transition: inline-size var(--dur-2) var(--ease-out);
+}
+
+/* B, the side being judged, is the stronger one. */
+.cmp-cell + .cmp-cell .cmp-bar {
+  background: var(--text);
+}
+
+.cmp-cell .cmp-bar.is-negative {
+  background: var(--negative);
+}
+
+.cmp-rows[hidden] {
+  display: none;
+}
+
+.cmp .view-switch {
+  margin-bottom: var(--s3);
+}
+
+.cmp .card > .btn {
+  width: 100%;
+  margin-top: var(--s2);
 }
 
 .cmp-when {
@@ -1817,6 +2016,14 @@ p {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.cmp-diff.is-positive {
+  color: var(--positive);
+}
+
+.cmp-diff.is-negative {
+  color: var(--negative);
 }
 
 /* ---------- Settings ---------- */
@@ -2066,6 +2273,41 @@ p {
 .cost-item .delete-cost > .hold-fill {
   z-index: 3;
   border-radius: var(--r-md);
+  /* Like the labelled Delete button: red where it has reached, with what is under it still readable in the red's ink.
+     Two blends make that: this layer inverts the card, ::before tints it (multiply for dark ink, screen for light). */
+  background: #fff;
+  color: transparent;
+  mix-blend-mode: difference;
+}
+
+:is(.variant-row, .bundle-row) > .variant-remove::before,
+.cost-item .delete-cost::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: var(--r-md);
+  background: var(--danger);
+  mix-blend-mode: multiply;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path var(--dur-1) var(--ease-out);
+  pointer-events: none;
+}
+
+:root[data-theme='light'] :is(:is(.variant-row, .bundle-row) > .variant-remove, .cost-item .delete-cost)::before {
+  mix-blend-mode: screen;
+}
+
+/* Both layers move together. */
+:is(.variant-row, .bundle-row) > .variant-remove.holding::before,
+.cost-item .delete-cost.holding::before {
+  clip-path: inset(0);
+  transition: clip-path var(--dur-hold) linear;
+}
+
+:is(.variant-row, .bundle-row) > .variant-remove > .hold-fill > :not(.hold-field),
+.cost-item .delete-cost > .hold-fill > :not(.hold-field) {
+  visibility: hidden;
 }
 
 /* Held to drag; a long press elsewhere on a card must not select its labels. */
@@ -2092,14 +2334,41 @@ p {
   border-color: var(--text-3);
 }
 
+/* Fields are faint boxes that vanish under the red: the fill carries their outlines (outlineFields in dom.ts), so they
+   show only where it has reached. The grey reads as a dark line once blended. */
+.hold-fill > .hold-field {
+  position: absolute;
+  border: 1px solid #888;
+  border-radius: var(--r-sm);
+}
+
+/* While a card's or row's × is held, its outline says so too. */
+.variant-row:has(.variant-remove.holding),
+.bundle-row:has(.variant-remove.holding) {
+  /* The fill's own colour: the red multiplied over the inverted card comes out at 88% of it. */
+  border-color: color-mix(in srgb, var(--danger) 88%, #000);
+}
+
+:root[data-theme='light'] .variant-row:has(.variant-remove.holding),
+:root[data-theme='light'] .bundle-row:has(.variant-remove.holding) {
+  border-color: color-mix(in srgb, var(--danger) 96%, #fff);
+}
+
+.cost-item:has(.delete-cost.holding) {
+  outline: 1px solid var(--danger);
+}
+
 #productEditScreen .variant-row .input {
   min-width: 0;
   width: 100%;
   min-height: 44px;
-  padding: 0 var(--s1);
-  border: 0;
-  border-radius: var(--r-sm);
-  background: var(--surface-1);
+  padding: 0 var(--s2);
+  /* 36px to look at, 44px to tap: the clear edge above and below is still the field. */
+  border: 0 solid transparent;
+  border-block-width: var(--s1);
+  margin-block: calc(-1 * var(--s1)); /* the card's padding and row gaps stay even */
+  border-radius: var(--r-sm) / calc(var(--r-sm) + var(--s1));
+  background: var(--surface-1) padding-box;
   font-size: var(--fs-sm);
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
@@ -2108,7 +2377,7 @@ p {
 
 /* The cell being typed in lights up; the card's own border already shows the row. */
 #productEditScreen .variant-row .input:focus {
-  background: var(--surface-2);
+  background: var(--surface-2) padding-box;
   box-shadow: none;
 }
 
@@ -2208,6 +2477,11 @@ p {
 
 .variant-remove {
   color: var(--text-3);
+}
+
+/* The × must not make the name's row taller than the field looks. */
+.variant-row > .variant-remove {
+  margin-block: calc(-1 * var(--s1));
 }
 
 /* Add variant reads as the next, still empty line of the list. */
@@ -2482,6 +2756,55 @@ summary.category-head {
   right: 0;
 }
 
+/* Products, two columns down the right: chevrons at the edge (header and groups alike), pencils left of them. */
+.product-section[data-category] .category-head {
+  padding-right: var(--s4);
+}
+
+.product-section[data-category] summary.category-head {
+  padding-right: var(--s4);
+}
+
+#productHistoryList .product-edit-btn {
+  padding-right: 68px;
+}
+
+#productHistoryList .product-edit-btn .icon {
+  right: 37px;
+}
+
+#productHistoryList div.product-edit-btn {
+  padding-right: var(--s2);
+}
+
+#productHistoryList .group-actions {
+  right: 23px;
+}
+
+#productHistoryList .group-edit {
+  justify-content: center;
+  padding-right: 0;
+}
+
+#productHistoryList .product-group-title .icon {
+  position: absolute;
+  right: 0;
+  top: calc(50% - 9px);
+}
+
+#productHistoryList .product-group-title .product-group-main {
+  margin-right: 0;
+}
+
+#productHistoryList .product-section[data-category] .category-head .icon {
+  order: 1;
+  margin-left: auto;
+}
+
+#productHistoryList .product-section[data-category] .category-edit {
+  right: 40px;
+}
+
 /* Category screen: short enough that Save shows without scrolling on a phone. */
 @media (max-width: 899px) {
   #categoryEditScreen .form {
@@ -2575,26 +2898,39 @@ summary.category-head {
 
 .variant-thumb img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+}
+
+/* A picture keeps its own shape; 3:4 is only the empty placeholder. */
+.variant-thumb:has(img) {
+  aspect-ratio: auto;
 }
 
 #variantOverlay.is-compact .variant-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Compact: the picture is a cropped square beside the text. */
 #variantOverlay.is-compact .variant-card {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  column-gap: var(--s2);
-  justify-items: start;
+  position: relative;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 80px;
+  padding-left: calc(64px + 2 * var(--s2));
   text-align: left;
 }
 
 #variantOverlay.is-compact .variant-thumb {
-  grid-row: span 4;
-  align-self: start;
-  aspect-ratio: 1;
+  position: absolute;
+  top: calc(50% - 32px);
+  left: var(--s2);
+  width: 64px;
+  height: 64px;
+}
+
+#variantOverlay.is-compact .variant-thumb img {
+  height: 100%;
+  object-fit: cover;
 }
 
 /* ---------- Bottom sheets (dialogs) ---------- */
@@ -2774,13 +3110,20 @@ summary.category-head {
   overflow: hidden;
 }
 
-.event-row .list-sub {
-  flex-wrap: wrap;
-  row-gap: 0;
+.event-row .list-sub.event-dates {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  white-space: nowrap;
 }
 
 .event-row .list-value {
   flex: none;
+}
+
+/* Room between the date blocks, so the list doesn't read as one column of them. */
+.event-row {
+  padding-block: var(--s3);
 }
 
 .event-name .icon {
@@ -3925,7 +4268,12 @@ body.is-editing-event .content {
   margin-top: var(--s1);
 }
 
-/* Narrow phones: 1.500.000 stays whole in three columns. */
+/* Phones: 1.500.000 stays whole in three columns. */
+@media (max-width: 400px) {
+  #productEditScreen .variant-nums .input {
+    font-size: var(--fs-xs);
+  }
+}
 @media (max-width: 360px) {
   #productEditScreen .variant-nums .input {
     font-size: var(--fs-xs);

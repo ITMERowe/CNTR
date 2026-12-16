@@ -51,8 +51,8 @@ export const MAX_NAME = 1000;
 // A huge name in a hand-made backup would only slow the phone down; real names are far shorter.
 const isName = (value: unknown) => isString(value) && (value as string).length <= MAX_NAME;
 
-// What the app itself makes: a shrunk JPEG, far under this length.
-const isPicture = (value: unknown) => isString(value) && (value as string).startsWith('data:image/jpeg') && (value as string).length <= 200_000;
+// What the app itself makes: a shrunk WebP (JPEG from older versions), far under this length.
+const isPicture = (value: unknown) => isString(value) && /^data:image\/(jpeg|webp)[;,]/.test(value as string) && (value as string).length <= 200_000;
 
 function checkProduct(item: unknown) {
   // `payments` is optional (older backups have none): 1 or 2 method names.

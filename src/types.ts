@@ -11,7 +11,7 @@ export interface Product {
   payments?: string[];
   /** Group name (e.g. "Poster"): products sharing it are one tile on Sell, with the group's colour and payments. Reports ignore it. */
   group?: string;
-  /** A variant's picture (small JPEG data URL), shown in Sell's variant sheet. Past events don't keep it. */
+  /** A variant's picture (small WebP or JPEG data URL), shown in Sell's variant sheet. Past events don't keep it. */
   image?: string;
   /** The product's category name (e.g. "Poster"); none means General. A named category starts the full name. */
   type?: string;

@@ -54,6 +54,9 @@ export const el = {
   addOverlay: byId<HTMLDivElement>('addOverlay'),
   addCloseBtn: byId<HTMLButtonElement>('addCloseBtn'),
   addProductChoice: byId<HTMLButtonElement>('addProductChoice'),
+  pastEventsOverlay: byId<HTMLDivElement>('pastEventsOverlay'),
+  pastEventsCloseBtn: byId('pastEventsCloseBtn'),
+  allEventsList: byId('allEventsList'),
   variantOverlay: byId<HTMLDivElement>('variantOverlay'),
   variantTitle: byId<HTMLHeadingElement>('variantTitle'),
   variantCloseBtn: byId<HTMLButtonElement>('variantCloseBtn'),
@@ -216,6 +219,29 @@ export function wireSheetFade() {
   }
 }
 
+/** A card's × fills the card: draws each field's outline inside that fill, where the fields are now. */
+function outlineFields(button: HTMLElement) {
+  const card = button.closest<HTMLElement>('.variant-row, .bundle-row');
+  const fill = button.querySelector('.hold-fill');
+  if (!card || !fill || button.parentElement !== card) return; // not the picture's own small ×
+  fill.querySelectorAll('.hold-field').forEach((box) => box.remove());
+  const origin = card.getBoundingClientRect();
+  for (const field of card.querySelectorAll<HTMLElement>('.input')) {
+    if (!field.offsetWidth) continue;
+    const rect = field.getBoundingClientRect();
+    // A variant's fields have a clear border above and below (the tap area): outline what is seen.
+    const edge = parseFloat(getComputedStyle(field).borderTopColor.endsWith(', 0)') ? getComputedStyle(field).borderTopWidth : '0');
+    const box = Object.assign(document.createElement('i'), { className: 'hold-field' });
+    Object.assign(box.style, {
+      left: `${rect.left - origin.left - card.clientLeft}px`,
+      top: `${rect.top - origin.top - card.clientTop + edge}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height - 2 * edge}px`,
+    });
+    fill.append(box);
+  }
+}
+
 /** How long a delete button must be held (matches --dur-hold in style.css). */
 export const HOLD_MS = 700;
 let holdTimer = 0;
@@ -239,6 +265,7 @@ export function holdToDelete(onHeld: () => void, onAsk: () => void) {
       const button = event.currentTarget as HTMLElement;
       // Touch captures the pointer to the button; release it so sliding off fires pointerleave and cancels.
       if (button.hasPointerCapture(event.pointerId)) button.releasePointerCapture(event.pointerId);
+      outlineFields(button);
       button.classList.add('holding');
       window.clearTimeout(holdTimer);
       holdTimer = window.setTimeout(() => {

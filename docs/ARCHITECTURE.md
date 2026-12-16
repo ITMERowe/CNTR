@@ -13,6 +13,7 @@ src/
   migrate.ts           One-time, verified copy of legacy localStorage data into SQLite
   backup.ts            Backup format, validation and CSV (no runtime imports; tested by tests/)
   files.ts             Save backup files (Documents/CNTR + share sheet) and pick a file to restore
+  pictures.ts          Shrinks photos to WebP (canvas)
   tutorial.ts          The hands-on tour: practice data, the steps, and the hint bubble
   feedback.ts          Haptics (phone) and soft Web Audio tones (Settings → Sound)
   theme.ts             Light/dark: sets <html data-theme>; "Phone setting" follows prefers-color-scheme live
@@ -51,7 +52,7 @@ Dependencies point one way: `views/` and `ui/` read `state.ts`; `state.ts` never
 |---|---|
 | `Product` | `name`, `price`, `cost`, `color`, `payments` (1–2 of `PAYMENT_METHODS` in `src/payments.ts`; missing on older data = Cash + QRIS). Optional `group`: products sharing it are one Sell tile (a variant sheet on Sell) and share the group's colour and payments; the name is the full "Group Variant" and reports ignore the group. Products have an `id`; new sales store it as `productId`, and older sales (before ids) match by name, so names stay unique (case-insensitive). |
 | `SaleRecord` | One sell tap: product name and `productId`, price and cost *at the time*, payment (one of `PAYMENT_METHODS`, or `Free` for price 0), timestamp, `stockTaken` (did it take 1 from stock; missing on older sales), and `bundleId` on bundle sales (`price` is then the item's part). |
-| `Product.image` | A variant's picture: JPEG data URL, longest side 320px. In memory on the product; stored once in `cntrPictures`, not in past events |
+| `Product.image` | A variant's picture: WebP data URL (JPEG where the WebView can't write WebP, and in older data), longest side 320px. JPEGs from older versions are recompressed to WebP at launch when that is smaller. In memory on the product; stored once in `cntrPictures`, not in past events |
 | `Category` | `{ name, counting: 'simple' \| 'stock', pricing: 'category' \| 'product', price?, color?, bundles?: { size, price }[] }`. A product's `type` names its category (none = `General`, which always exists: `loadedCategories` adds it in memory, and saves it only when `cntrCategories` is already stored); names are unique without case. `stock` counts only in Stock categories: a new product in a Simple one has none, and one moved or edited there keeps its number. Rules in `categories.ts`. `bundles` (Stock only, one per size) replaced the single `bundle` on 2026-12-10; `bundlesOf` still reads `bundle` from older data and backups. A backup from this build restored into an older build loses the bundles.
 | `Bundle` | Old Stock mode: `{ type, size, price }`, one per type; read only by the category update and old backups (categories hold bundles: `Category.bundle`). |
 | `EventCost` | An event expense: `id`, `name`, `amount`, optional `productIds` (the products it pays for: in that event their per-item cost counts as 0, see `withLinkedCosts()`). |
@@ -88,7 +89,7 @@ Data is a set of JSON values under these keys. On the phone they live in an SQLi
 | `cntrEventCosts` | The live event's expenses |
 | `cntrLiveEvent` | The live event's name, start and day breaks (`LiveEventMeta`); created on first launch from the existing sales |
 | `cntrEvents` | Past events (`PastEvent[]`), oldest first |
-| `cntrPictures` | Variant pictures by product id (JPEG data URLs, at most 200,000 characters each), written only when one changes; backups carry it, and older inline `image` fields are still read |
+| `cntrPictures` | Variant pictures by product id (WebP or JPEG data URLs, at most 200,000 characters each), written only when one changes; backups carry it, and older inline `image` fields are still read |
 | `cntrSettings` | Currency, compact money, new day on date change, sort by best sellers, sold out last, compact tiles, sound effects, `theme` (light/dark, resolved from the phone once), `language` (en/id; saved on first launch: `id` only for a fresh install on an Indonesian phone) |
 
 - List loaders only accept arrays, so corrupt data falls back to empty instead of crashing startup.

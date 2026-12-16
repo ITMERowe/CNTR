@@ -15,9 +15,9 @@ Switching tab from the product editor with changed group rows asks first (Keep e
 | Tab | What it's for |
 |---|---|
 | **Event** | The one live event: totals, day cards, expenses, Products card (days with sales only), End day / End event |
-| **Products** | Every product by category, hidden ones last; groups foldable; tap a row to edit, + (top right) to add a product or category |
+| **Products** | Every product by category, hidden ones last; groups foldable; tap a row (or a group's pencil) to edit, saving a hidden one puts it back on Sell, + (top right) to add a product or category |
 | **Sell** (home) | Title row (+ to add, ⋮ options), revenue hero, then one tile per product or group; tap a payment half to sell, − to undo |
-| **History** | Past events (tap to open, edit or compare) and recent sales |
+| **History** | Past events (the 3 newest; "Show all" opens them all in a sheet; tap to open, edit or compare) and recent sales |
 | **Settings** | Event, Money, Looks, Sound, Sales data, Backup, About |
 
 ## Selling (the main loop)
@@ -47,7 +47,7 @@ Switching tab from the product editor with changed group rows asks first (Keep e
 
 - There is no Stock mode switch: each category's Counting decides (one product list). Sell shows one chip per category above the tiles (hidden when there is only one); the first is picked until the seller picks another or saves a product into one. Only the picked category's tiles show.
 - Sell, a group (owner, 2026-12-10): tap Cash/QRIS on its tile, then the variant in the sheet. A sold-out card opens Restock. Back, × or a tap outside closes the sheet without selling. A variant's picture is added in the product editor, on its card (refused with a message when storage is full).
-- Products tab (owner, 2026-12-10): one section per category with its edit button, categories and groups folded (closed again after a restart); a hidden variant stays in its group, switched off. The header `+` asks product or category (Back closes it).
+- Products tab (owner, 2026-12-10): one section per category with its edit button, categories and groups folded (closed again after a restart); a hidden variant stays in its group, marked Hidden. The header `+` asks product or category (Back closes it).
 - A Stock category's tiles show only "Sold out", no count or low-stock warning (owner, 2026-12-08); counts are in the Products tab (`N left` / `Sold out`, Stock categories only). A Simple category's tiles never sell out, a sale there leaves any kept stock number alone, and its Products rows show no stock.
 - A Stock category can have several bundles, none by default (Category screen → Bundle switch, then Add bundle; × removes one; two of the same size are refused). Sell then shows one switch per bundle, one on at a time, (a bundle kept on a category switched to Simple stays hidden): taps pick items, a sheet over the tab bar lists them with their progress and price (× removes one, Cancel drops all), and Cash or QRIS in the sheet records the bundle and turns the switch off. A product with no stock number can be picked any number of times (it is not counted); a counted one only up to its stock. Changing category drops the picks; the sheet covers the tabs, so Cancel comes before leaving Sell. A minus takes a single sale first; if only a bundle matches, it asks, then removes the whole bundle. At 0 the sell buttons turn dashed; tapping one asks how many to add. Undo stays. Saving a product with no stock says it is saved as sold out. Leaving the editor with unsaved changes asks first, for any product.
 - Editor (see Products): a Stock category shows Character and variant rows with Stock, and the stock number is saved (empty = 0, saved as sold out). A new product in a Stock category that has a group starts with that group's variants, prices and costs, stock empty. Editing sets the exact stock.
@@ -56,7 +56,7 @@ Switching tab from the product editor with changed group rows asks first (Keep e
 
 1. There is always exactly one live event; its name defaults to "Event {date}".
 2. **Expenses**: Event tab → +. The amount may be 0 (e.g. stock printed for an earlier event, still linked to its products); empty is not accepted. Optional **For products** switch links the expense to products: those products then count no per-item cost in this event. With two or more categories the list is one folded box per category (ticks all its products); open it to pick single ones. An expense's trash is held to delete, like product Delete (keyboard / screen reader: "Delete expense?").
-3. **End day** (confirm): closes the day, writes one replacing day backup. Or automatically with "New day when the date changes".
+3. **End day** (confirm): closes the day, writes one replacing day backup. Or automatically with "New day when the date changes" (on by default).
    While one automatic backup is still being written, a second destructive action does nothing and shows "Still saving, try again".
 4. **End event** (name it; "No expenses recorded. Are you sure?" when there are none): moves it to History, writes a timestamped automatic backup (newest 20 kept), starts a new live event, and opens the ended event's report (Highlights first); its Back goes to the new live event.
 5. "Still at {name}?" asks when the last sale is over 3 days old.
@@ -64,7 +64,7 @@ Switching tab from the product editor with changed group rows asks first (Keep e
 ## History
 
 1. Past event → its report (same layout as the Event tab), opening with **Highlights**: up to 5 plain sentences worked out from its numbers (result and break-even gap, best day, top group, top earner when it differs, biggest expense, busiest half-hour). With 2+ days of sales a **By day / Combined** switch sits above the Products: ended events open Combined, the live Event tab By day; the choice isn't saved (it replaced the old Settings → Products per day). Edit → change counts, expenses, name; leaving a changed edit asks Keep editing / Discard. "Delete event" (red, under the report) asks "Delete event?" (a dialog, not a hold: it drops a whole event).
-2. Compare: pick 2 events; the older is A, B shows the change.
+2. Compare: pick 2 events; the older is A, B shows the change. On the page: change either event from its dropdown, switch between Units sold and Expense items.
 
 ## Data safety
 

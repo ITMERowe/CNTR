@@ -38,6 +38,7 @@ import {
   state,
   todayLiveSales,
   updateExpense,
+  compressOldPictures,
 } from './state';
 import {
   clearRenamedNotice,
@@ -91,6 +92,7 @@ import { CompareView } from './views/Compare';
 import { EventScreen } from './views/EventScreen';
 import { EventChecklist, EventList, ProductChecklist, ProductList, RecentSales } from './views/Lists';
 import { FREE_PAYMENT, paymentClass, productPayments } from './payments';
+import { toWebp } from './pictures';
 import { SalesGrid, type TapPulse } from './views/SalesGrid';
 import { VariantList } from './views/VariantList';
 import { SalesHero } from './views/SalesHero';
@@ -485,7 +487,7 @@ function renderOtherScreen() {
   );
   if (screen === 'historyScreen') {
     renderView(h(RecentSales, { sales: state.sales.slice(-8).reverse(), colorFor: productColor }), el.historyRecentSales);
-    renderView(h(EventList, { events: state.pastEvents, onOpen: openPastEvent }), el.pastEventList);
+    renderView(h(EventList, { events: state.pastEvents, onOpen: openPastEvent, onMore: openAllEvents }), el.pastEventList);
     el.compareEventsBtn.hidden = state.pastEvents.length < 2;
   }
   if (screen === 'pastEventScreen') renderPastEvent();
@@ -659,29 +661,11 @@ function renderProductList() {
       categories: allCategories(),
       onEditCategory: openCategoryEditor,
       onEdit: editProductByName,
-      onToggle: toggleProduct,
       stocked: (product: Product) => isStock(state.categories, product),
       onAdd: () => openProductEditor(-1),
     }),
     el.productHistoryList,
   );
-}
-
-/** Deactivates an active product (keeping its history), or puts an inactive one back on the counter. */
-function toggleProduct(name: string) {
-  const index = state.products.findIndex((product) => product.name === name);
-  if (index >= 0) {
-    state.products.splice(index, 1);
-    showToast(t('toast.offCounter', { name }));
-  } else {
-    const existing = state.productHistory.find((product) => product.name === name);
-    if (!existing) return;
-    state.products.push({ ...existing });
-    showToast(t('toast.backOnCounter', { name }));
-  }
-  feedback('step');
-  saveProducts();
-  productsChanged();
 }
 
 // ---- Live event: End day / End event ----
@@ -740,6 +724,16 @@ function checkStaleEvent() {
 }
 
 // ---- Past events ----
+
+/** Every past event, in a sheet over History; picking one closes it. */
+function openAllEvents() {
+  const open = (id: string) => {
+    closeSheet(el.pastEventsOverlay);
+    openPastEvent(id);
+  };
+  renderView(h(EventList, { events: state.pastEvents, onOpen: open }), el.allEventsList);
+  openSheet(el.pastEventsOverlay);
+}
 
 function openPastEvent(id: string, back = 'historyScreen') {
   if (!findPastEvent(id)) return;
@@ -997,6 +991,8 @@ function closeCompareModal() {
   closeSheet(el.compareModalOverlay);
 }
 
+let compareRun = 0;
+
 function confirmCompareSelection() {
   const checked = checkedValues(el.compareModalList);
   if (checked.length !== 2) {
@@ -1006,8 +1002,8 @@ function confirmCompareSelection() {
   }
   compareSelection = checked;
   closeCompareModal();
-  const events = state.pastEvents.filter((event) => checked.includes(event.id));
-  renderView(h(CompareView, { events }), el.compareEventCard);
+  // A new key each time, so every confirm starts fresh.
+  renderView(h(CompareView, { key: ++compareRun, events: state.pastEvents, ids: checked }), el.compareEventCard);
   goTo('compareEventScreen');
 }
 
@@ -1051,6 +1047,8 @@ function wireHeader() {
   onClick(el.openProductEdit, () => openProductEditor(-1));
   onClick(el.productsAddBtn, () => openSheet(el.addOverlay));
   onClick(el.variantCloseBtn, closeVariants);
+  onClick(el.pastEventsCloseBtn, () => closeSheet(el.pastEventsOverlay));
+  onBackdropClick(el.pastEventsOverlay, () => closeSheet(el.pastEventsOverlay));
   el.variantOverlay.addEventListener('click', (event) => event.target === el.variantOverlay && closeVariants());
   onClick(el.addCloseBtn, () => closeSheet(el.addOverlay));
   onClick(el.addProductChoice, () => {
@@ -1230,6 +1228,7 @@ function wireDialogs() {
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     if (el.variantOverlay.classList.contains('open')) closeVariants();
+    if (el.pastEventsOverlay.classList.contains('open')) closeSheet(el.pastEventsOverlay);
     if (el.addOverlay.classList.contains('open')) closeSheet(el.addOverlay);
     if (el.saveModalOverlay.classList.contains('open')) closeSaveModal();
     if (el.compareModalOverlay.classList.contains('open')) closeCompareModal();
@@ -1583,6 +1582,7 @@ async function start() {
   onClick(el.startTutorialBtn, confirmStartTutorial);
   openScreen(activeScreenId());
   render();
+  if (!tutorialActive()) void compressOldPictures(toWebp);
   if (tutorialActive()) {
     sessionStorage.setItem(TOUR_SESSION_KEY, 'running');
     runTour(TOUR_STEPS, () => void endTutorial());

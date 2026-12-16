@@ -13,7 +13,7 @@
 - **Multi-day events**: *End day* starts the next day (or let a new calendar date do it, an option in Settings); the Sell counters restart while the event total keeps counting. *End event* names the event, saves an automatic backup and moves it to History.
 - **Expenses**: booth fees, transport and other costs per event; they come off the net profit. An expense can be linked to products (e.g. a print run), so their per-item cost isn't counted twice.
 - **History**: past events with their net profit. Open one to review it, **edit** it (rename, fix counts per product per day, change expenses), delete it, or **compare** two side by side.
-- **Products** tab: add, edit (name, price, cost, color, payment methods, or a whole group on one page), take off the counter without losing history, or delete (hold to delete). A sale keeps the price it was sold at; deleting a product never deletes its sales.
+- **Products** tab: add, edit (name, price, cost, color, payment methods, or a whole group on one page), or delete (hold to delete). A sale keeps the price it was sold at; deleting a product never deletes its sales.
 - **Settings**: 8 currencies (IDR, USD, EUR, SGD, AUD, GBP, JPY, MYR) with an optional compact format (`Rp 1,5M`), light or dark theme, English or Bahasa Indonesia, sound effects, and backup.
 - **Tutorial**: an optional hands-on tour on practice data, offered on first launch and replayable from Settings; your own data is set aside and comes back exactly.
 - **Feedback**: haptics on every sale and action, plus optional short tones.

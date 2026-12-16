@@ -2,6 +2,7 @@
 import { ensureProductHistory, generateUUID } from '../data';
 import { feedback } from '../feedback';
 import { CURRENCY_SYMBOLS, formatInputNumber, parseCurrencyInput, chipInk } from '../formatters';
+import { shrink } from '../pictures';
 import { DEFAULT_PAYMENTS, PAYMENT_METHODS, paymentClass, productPayments, togglePayment } from '../payments';
 import { deleteProduct, renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
 import { loadSettings, roomFor } from '../storage';
@@ -178,16 +179,6 @@ function setGroupMode(on: boolean) {
   el.removeProductBtn.hidden = !(editedProduct() || members.length);
   el.removeProductBtn.title = t(on ? 'product.holdDeleteGroup' : 'product.holdDelete');
   el.removeProductBtn.setAttribute('aria-label', el.removeProductBtn.title);
-}
-
-/** The picture is shrunk before it is stored: the lists live in the database and in every backup. */
-async function shrink(file: File) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL('image/jpeg', 0.8);
 }
 
 /** The variant's picture square: tap to add or change; the small × takes it off (kept on the row until Save). */
@@ -390,7 +381,7 @@ function closeProductEditor() {
   onChange();
 }
 
-/** The one place a product (or a whole group) is deleted for good (the Products list only hides it from the counter).
+/** The one place a product (or a whole group) is deleted for good.
  *  Held Delete deletes at once; a keyboard or screen-reader press (`ask`) confirms in a dialog first. */
 function removeEditedProduct(ask: boolean) {
   const group = el.editGroupToggle.checked;
@@ -474,6 +465,7 @@ function saveEditedProduct() {
     saveProducts();
     saveSales();
     saveProductHistory();
+    putOnSell([editing.id]);
     showToast(stock && stockFields.stock === 0 ? t('stock.savedSoldOut') : t('toast.saved', { name }));
   } else {
     // A new product gets a colour no tile uses yet.
@@ -487,6 +479,14 @@ function saveEditedProduct() {
 
   feedback('step');
   closeProductEditor();
+}
+
+/** Saving a hidden product puts it back on Sell. */
+function putOnSell(ids: (string | undefined)[]) {
+  const missing = state.productHistory.filter((product) => ids.includes(product.id) && !state.products.some((item) => item.id === product.id));
+  if (!missing.length) return;
+  state.products.push(...missing.map((product) => ({ ...product })));
+  saveProducts();
 }
 
 const GROUP_ERRORS = { groupName: 'product.groupNameNeeded', noVariant: 'product.noVariant', twice: 'product.variantTwice', nameTaken: 'toast.nameTaken', groupTaken: 'product.groupTaken' } as const;
@@ -525,6 +525,7 @@ function saveGroup(type: string, stock: boolean) {
     for (const list of [state.products, state.productHistory]) for (const item of list) if (item.id === product.id) Object.assign(item, product);
     renameSales(oldName, product);
   }
+  putOnSell(plan.save.map((product) => product.id)); // before ordering, so a returning variant takes its place
   // The cards' order is the order on Sell, in the variant sheet and next time here.
   const order = plan.save.map((product) => product.id!);
   reorderByIds(state.products, order);
