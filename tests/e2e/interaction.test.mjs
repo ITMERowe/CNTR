@@ -282,8 +282,8 @@ for (const width of [320, 360, 393, 412]) {
 
   // A hidden product: dragging moves the tiles on the counter; the hidden one stays hidden and in Products.
   const hide = after[1];
-  await page.click('.tabbar .tab[data-tab="productHistoryScreen"]');
-  await page.click(`.product-toggle-btn[data-name="${hide}"]`);
+  await page.evaluate((name) => { localStorage.cntrProducts = JSON.stringify(JSON.parse(localStorage.cntrProducts).filter((p) => p.name !== name)); }, hide);
+  await page.reload();
   await page.click('.tabbar .tab[data-tab="salesScreen"]');
   before = await names();
   await dragFirstPast(2);

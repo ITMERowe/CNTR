@@ -125,19 +125,19 @@ const list = await run(page, `${H}
   };
 `);
 check('Products: the counter first (no heading of its own), then Hidden with its count', list.counter.join() === 'Gacha,Pin' && list.hidden.join() === 'Old badge' && list.heads.join() === 'Hidden · 1', list);
-check('a row shows price (no profit per item) and its payment methods', /Rp\s5\.000/.test(list.pinText) && !/profit/.test(list.pinText) && /E-wallet/.test(list.pinText), list.pinText);
+check('a row shows price (no profit per item, no payment methods)', /Rp\s5\.000/.test(list.pinText) && !/profit|E-wallet/.test(list.pinText), list.pinText);
 check('no delete buttons on rows; Add product is the + in the page header (no second one at the end)', list.deleteButtons === 0 && list.addButton, list);
 
-// 3. Tapping the switch moves a product between sections; tapping a row opens the editor
+// 3. Saving a hidden product moves a product between sections; tapping a row opens the editor
 const moves = await run(page, `${H}
-  document.querySelector('.product-toggle-btn[data-name="Old badge"]').click();
+  document.querySelector('.product-edit-btn[data-name="Old badge"]').click(); document.getElementById('saveProductBtn').click();
   await wait();
   const afterOn = { counter: rows('counter'), hidden: rows('hidden'), sell: stored('cntrProducts').map((p) => p.name) };
   document.querySelector('.product-edit-btn[data-name="Pin"]').click();
   const editor = { screen: document.querySelector('.screen.active').id, name: document.getElementById('editName').value };
   return { afterOn, editor };
 `);
-check('the switch moves a hidden product onto the counter', moves.afterOn.hidden.length === 0 && moves.afterOn.sell.includes('Old badge'), moves.afterOn);
+check('saving a hidden product moves it onto the counter', moves.afterOn.hidden.length === 0 && moves.afterOn.sell.includes('Old badge'), moves.afterOn);
 check('tapping a row opens that product in the editor', moves.editor.screen === 'productEditScreen' && moves.editor.name === 'Pin', moves.editor);
 
 // 4. Delete lives in the editor: asks first, then removes the product everywhere
@@ -151,8 +151,11 @@ const del = await run(page, `${H}
 check('editor delete asks first, then removes the product from the counter and the list', del.asked && del.screen === 'productHistoryScreen' && !del.active.includes('Pin') && !del.history.includes('Pin'), del);
 
 // 5. A hidden product can be deleted from its editor too
+await page.evaluate(() => { localStorage.cntrProducts = JSON.stringify(JSON.parse(localStorage.cntrProducts).filter((p) => p.name !== 'Old badge')); });
+await page.reload();
+await page.waitForTimeout(500);
 const delHidden = await run(page, `${H}
-  document.querySelector('.product-toggle-btn[data-name="Old badge"]').click();
+  document.querySelector('.tabbar .tab[data-tab="productHistoryScreen"]').click();
   await wait();
   document.querySelector('.product-edit-btn[data-name="Old badge"]').click();
   const visible = getComputedStyle(document.getElementById('removeProductBtn')).display !== 'none';

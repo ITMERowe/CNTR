@@ -16,5 +16,4 @@ function play(control: Element | null | undefined) {
 
 export function initSwitches() {
   document.addEventListener('change', (e) => play((e.target as Element).closest('.switch')));
-  document.addEventListener('click', (e) => play((e.target as Element).closest('.product-toggle-btn')));
 }

@@ -32,7 +32,7 @@ for (const width of [412, 1280]) {
   const save = async () => { await page.click('#saveProductBtn'); await sleep(250); };
   const openNew = async () => { await page.click('.tabbar .tab[data-tab="salesScreen"]'); await page.click('#openProductEdit'); await sleep(150); };
   // Opens the editor from the Products tab (what the Sell pencil does too: openProductEditor on that product).
-  const openFromProducts = async (name) => { await page.click('.tabbar .tab[data-tab="productHistoryScreen"]'); const folded = page.locator(`details.product-group:not([open]):has([data-name="${name}"]) summary`); if (await folded.count()) await folded.click(); await page.click(`.product-edit-btn[data-name="${name}"]`); await sleep(200); };
+  const openFromProducts = async (name) => { await page.click('.tabbar .tab[data-tab="productHistoryScreen"]'); const folded = page.locator(`details.product-group:not([open]):has([data-name="${name}"]) summary`); if (await folded.count()) await folded.click(); const group = page.locator(`.product-group-wrap:has([data-name="${name}"]) .group-edit`); await ((await group.count()) ? group : page.locator(`.product-edit-btn[data-name="${name}"]`)).click(); await sleep(200); };
   const add = async (name, price) => { await openNew(); await page.fill('#editName', name); await page.fill('#editPrice', String(price)); await save(); };
 
   await add('Mug', 40000);

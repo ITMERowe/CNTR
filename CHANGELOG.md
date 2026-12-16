@@ -2,6 +2,32 @@
 
 Each version starts with **Highlights**: a short list for users, shown first on the GitHub Release and as Google Play's "What's new" (keep it under 500 characters). The sections after it are the full list; put the biggest changes first in each, since a release page shows only the first 5 of each section.
 
+## 0.2.4 (2026-12-16)
+
+### Highlights
+- New Compare page: pick events in place, see who netted more, bars and green or red changes
+- Cleaner Products list: tap to edit, pencils and arrows line up
+- Photos are saved smaller, as WebP
+- A new date starts a new day by default
+
+### Added
+- Compare: a dropdown per event, a winner card, bars, percentage changes, Units sold / Expense items tabs.
+- Old JPEG photos are converted to WebP at launch when that is smaller.
+
+### Changed
+- History shows the 3 newest past events; "Show all" opens the rest in a sheet. Dates fit one line, with the day count below only when over 1.
+- The currency symbol takes the figure's color, so a deficit is red throughout.
+- Products rows have no on/off switches and no payment methods; a group's pencil edits it, and its variants are plain lines.
+- There is no switch to take a product off Sell; saving a hidden product puts it back.
+- "New day when the date changes" is on by default, also for existing users who never saved a setting.
+- Compare no longer shows net profit per day.
+- Hold to delete: a deeper red in dark mode; a card stays readable while it fills.
+- Variant cards: tighter fields, pictures keep their shape (square in compact mode).
+- Backups with WebP photos cannot be restored on 0.2.3 or older.
+
+### Fixed
+- Price and stock no longer wrap mid-phrase on variant cards.
+
 ## 0.2.3 (2026-12-16)
 
 ### Highlights

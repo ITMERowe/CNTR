@@ -25,10 +25,9 @@ export function VariantList({ members, count, isOut, stocked, picking, onChoose 
           <button class={`variant-card${out && !picking ? ' is-out' : ''}`} type="button" key={product.name} data-variant={product.name} disabled={picking && (out || product.price === 0)} onClick={() => onChoose(product)}>
             <span class="variant-thumb">{product.image ? <img src={product.image} alt="" /> : <Icon name="package" />}</span>
             <strong>{variantLabel(product)}</strong>
-            <small>
-              {product.price ? fmt(product.price) : t('price.free')}
-              {(out || (stocked(product) && product.stock !== undefined)) && ` · ${out ? t('stock.soldOut') : t('stock.left', { count: product.stock! })}`}
-            </small>
+            {/* Two lines: joined, they wrap mid-phrase in a narrow card. */}
+            <small>{product.price ? fmt(product.price) : t('price.free')}</small>
+            {(out || (stocked(product) && product.stock !== undefined)) && <small>{out ? t('stock.soldOut') : t('stock.left', { count: product.stock! })}</small>}
             {out && !picking && <small class="variant-restock">{t('stock.add')}</small>}
             {n > 0 && <small class="variant-sold">{picking ? `×${n}` : t('sell.groupSold', { count: n })}</small>}
           </button>
