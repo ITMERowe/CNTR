@@ -3032,11 +3032,11 @@ summary.category-head {
 
 /* Folds slide open and shut where the WebView supports it (Chromium 131+); older ones snap. */
 @supports selector(::details-content) {
-  :is(.products-day, .product-group) {
+  :is(.products-day, .product-group, .category-fold) {
     interpolate-size: allow-keywords;
   }
 
-  :is(.products-day, .product-group)::details-content {
+  :is(.products-day, .product-group, .category-fold)::details-content {
     block-size: 0;
     opacity: 0;
     overflow: clip;
@@ -3044,7 +3044,7 @@ summary.category-head {
     transition: block-size var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out), content-visibility var(--dur-2) allow-discrete;
   }
 
-  :is(.products-day, .product-group)[open]::details-content {
+  :is(.products-day, .product-group, .category-fold)[open]::details-content {
     block-size: auto;
     opacity: 1;
   }
@@ -3693,6 +3693,23 @@ body.is-editing-event .content {
   --fade-right: var(--s6, 48px);
 }
 
+/* The category colour slides between chips behind them (blendChip in main.ts). */
+#typeChips {
+  position: relative;
+  isolation: isolate;
+}
+
+.chip-blend {
+  position: absolute;
+  z-index: -1;
+  border-radius: var(--r-pill);
+}
+
+#typeChips .type-chip.is-blending {
+  background: transparent;
+  border-color: transparent;
+}
+
 .type-chips[hidden] {
   display: none;
 }
@@ -3778,6 +3795,11 @@ body.is-editing-event .content {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
+  }
+
+  /* Its own rule: a WebView without the selector drops only this. Folds snap open. */
+  *::details-content {
+    transition: none !important;
   }
 
   /* Gentler, not zero: things still fade in and out; only the movement goes (no transform transition, so it jumps). */
@@ -3959,6 +3981,22 @@ button.list-row {
 .bundle-bar[hidden],
 .bundle-switch[hidden] {
   display: none;
+}
+
+/* The pick sheet slides up and back down; older WebViews snap. */
+.bundle-bar {
+  transition: translate var(--dur-2) var(--ease-out), display var(--dur-2) allow-discrete;
+}
+
+.bundle-bar[hidden] {
+  translate: 0 100%;
+  transition-duration: var(--dur-1);
+}
+
+@starting-style {
+  .bundle-bar {
+    translate: 0 100%;
+  }
 }
 
 .bundle-bar-head {
