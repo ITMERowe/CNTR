@@ -2,6 +2,20 @@
 
 Each version starts with **Highlights**: a short list for users, shown first on the GitHub Release and as Google Play's "What's new" (keep it under 500 characters). The sections after it are the full list; put the biggest changes first in each, since a release page shows only the first 5 of each section.
 
+## 0.2.3 (2026-12-16)
+
+### Highlights
+- Smoother category switching, bundle picking and category folds
+- Category chips in the editor show their colors
+- Fixed: the tutorial's last tip no longer covers the Group switch
+
+### Fixed
+- The tutorial's closing note has its own step, so the bubble never covers the Group switch.
+
+### Changed
+- Switching category, picking a bundle and folding a category are animated.
+- Category chips in the editor use the category's color.
+
 ## 0.2.2 (2026-12-15)
 
 ### Highlights
