@@ -34,7 +34,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   const half = (name) => page.locator(`.tile[data-product="${name}"] .pay-add`).first();
   const [A, B] = [PRODUCTS[0].name, PRODUCTS[1].name];
   const heights = () => page.evaluate(() => [...document.querySelectorAll('.tile')].map((t) => Math.round(t.getBoundingClientRect().height)).join());
-  const picked = () => page.evaluate(() => Number(document.querySelector('#bundleBar [role="status"]')?.textContent.split(' ')[0] ?? 0));
+  const picked = () => page.evaluate(() => Number(document.querySelector('#bundleBar:not([hidden]) [role="status"]')?.textContent.split(' ')[0] ?? 0));
   const on = async () => { await page.click('#bundleSwitches .type-chip >> nth=0'); await sleep(300); };
   await on();
   const before = await heights();

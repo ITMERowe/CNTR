@@ -173,6 +173,28 @@ const isOut = (product: Product) => isStock(state.categories, product) && soldOu
 /** When the pick bar last closed: it covers the category chips and tab bar, so a double tap on Pay must not land its second tap on either. */
 let pickBarClosedAt = 0;
 
+/** Call before the grid re-renders: each tile then shrinks or grows from where it was into its new place. */
+function reflowTiles() {
+  const tiles = () => [...el.grid.querySelectorAll<HTMLElement>(':scope > .tile')];
+  // Same-named products (search) keep their order, so each name holds a queue of places.
+  const before = new Map<string | undefined, DOMRect[]>();
+  for (const tile of tiles()) before.set(tile.dataset.product, [...(before.get(tile.dataset.product) ?? []), tile.getBoundingClientRect()]);
+  const play = () => {
+    for (const tile of tiles()) {
+      const from = before.get(tile.dataset.product)?.shift();
+      tile.getAnimations().forEach((animation) => animation.cancel()); // a quick second toggle: measure the real place
+      const to = tile.getBoundingClientRect();
+      if (!to.width) continue; // another tab is showing
+      const start = from?.width
+        ? { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, transformOrigin: '0 0' }
+        : { opacity: 0 };
+      tile.animate([start, { transformOrigin: '0 0' }], { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }); // --dur-liquid, --ease-out
+    }
+  };
+  // Two microtasks then a frame: after masonry has placed the new tiles, before they are painted.
+  queueMicrotask(() => queueMicrotask(() => requestAnimationFrame(play)));
+}
+
 /** Shows the switches and the pick bar; drops picks once their type is no longer on screen. */
 function renderBundle() {
   let bundle = activeBundle();
@@ -187,12 +209,12 @@ function renderBundle() {
   if (!picking) bundle = undefined;
   renderBundlePills();
   if (wasPicking && !picking) pickBarClosedAt = Date.now();
+  // Before anything below changes the layout: the tiles' old places are read here.
+  if (wasPicking !== Boolean(picking) && !reducedMotion()) reflowTiles();
   el.bundleBar.hidden = !picking;
   document.body.classList.toggle('is-picking', Boolean(picking));
-  if (!picking || !bundle) {
-    el.bundleBar.replaceChildren();
-    return;
-  }
+  // A closing bar keeps its content while it slides away.
+  if (!picking || !bundle) return;
   const button = (className: string, text: string, onTap: () => void, label?: string) => {
     const node = document.createElement('button');
     node.type = 'button';
@@ -520,6 +542,35 @@ for (const row of [el.typeChips, el.bundleSwitches]) {
   new ResizeObserver(() => fadeChips(row)).observe(row);
 }
 
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Slides the colour from chip `from` to chip `to`, and the tiles in from the side of the new chip. */
+function blendChip(from: number, to: number) {
+  const [a, b] = [el.typeChips.children[from], el.typeChips.children[to]] as (HTMLElement | undefined)[];
+  if (!a || !b || from === to || reducedMotion()) return;
+  const timing = { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }; // --dur-2, --ease-out
+  el.grid.animate([{ opacity: 0.4, transform: `translateX(${to > from ? 16 : -16}px)` }, {}], timing);
+  const ghost = Object.assign(document.createElement('i'), { className: 'chip-blend' });
+  el.typeChips.querySelector('.chip-blend')?.remove();
+  el.typeChips.append(ghost);
+  b.classList.add('is-blending');
+  Object.assign(ghost.style, { top: `${b.offsetTop}px`, height: `${b.offsetHeight}px` });
+  // Like the tab bar's pill: the leading edge springs first, the other 70ms later, so it stretches, thins, then swells.
+  const spring = getComputedStyle(document.documentElement).getPropertyValue('--ease-liquid');
+  const liquid = { duration: 340, easing: CSS.supports('animation-timing-function', spring) ? spring : timing.easing, fill: 'both' as const }; // --dur-liquid
+  const width = el.typeChips.clientWidth;
+  const edge = (side: 'left' | 'right', chip: HTMLElement) => ({ [side]: `${side === 'left' ? chip.offsetLeft : width - chip.offsetLeft - chip.offsetWidth}px` });
+  const moves = (['left', 'right'] as const).map((side) => ghost.animate([edge(side, a), edge(side, b)], { ...liquid, delay: (side === 'right') === to > from ? 0 : 70 }));
+  ghost.animate([{ scale: '1 1' }, { scale: '1 0.78', offset: 0.35 }, { scale: '1 1.05', offset: 0.75 }, { scale: '1 1' }], { duration: 340, easing: timing.easing });
+  ghost.animate([{ backgroundColor: a.style.getPropertyValue('--chip') }, { backgroundColor: b.style.getPropertyValue('--chip') }], liquid);
+  b.animate([{ color: 'var(--text)' }, {}], timing); // the ink arrives with the fill
+  const done = () => {
+    ghost.remove();
+    b.classList.remove('is-blending');
+  };
+  Promise.all(moves.map((move) => move.finished)).then(done, done);
+}
+
 /** The category chips above the tiles (hidden when there is one); returns the products of the chosen category. */
 function renderTypeChips(products: Product[]) {
   const categories = allCategories();
@@ -527,6 +578,10 @@ function renderTypeChips(products: Product[]) {
   const current = types.find((type) => type.toLowerCase() === stockView.type.toLowerCase());
   stockView.type = current ?? types[0] ?? GENERAL;
   el.typeChips.hidden = types.length < 2;
+  // Rebuilding would drop a pill mid-slide (a sale re-renders): only when the chips changed.
+  const drawn = JSON.stringify([stockView.type, ...categories.map((category) => [category.name, category.color])]);
+  if (el.typeChips.dataset.drawn === drawn) return products.filter((product) => inCategory(product, stockView.type));
+  el.typeChips.dataset.drawn = drawn;
   const focused = [...el.typeChips.children].indexOf(document.activeElement!);
   el.typeChips.replaceChildren(
     ...types.map((type, index) => {
@@ -538,9 +593,11 @@ function renderTypeChips(products: Product[]) {
       chip.style.setProperty('--chip-ink', color ? chipInk(color) : 'var(--on-accent)');
       chip.addEventListener('click', () => {
         if (Date.now() - pickBarClosedAt < 400) return;
+        const from = types.indexOf(stockView.type);
         stockView.type = type;
         feedback('step');
         render();
+        blendChip(from, index);
       });
       return chip;
     }),

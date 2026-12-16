@@ -27,9 +27,9 @@ export function initMasonry(grid: HTMLElement) {
     grid.classList.toggle('is-masonry', on);
     if (!on) return;
     const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
-    placeColumns(tiles.map((tile) => tile.getBoundingClientRect().height), cols, gap).forEach(({ col, top }, i) => {
+    placeColumns(tiles.map((tile) => tile.offsetHeight), cols, gap).forEach(({ col, top }, i) => {
       tiles[i].style.gridColumn = String(col + 1);
-      tiles[i].style.gridRow = `${top + 1} / span ${Math.max(1, Math.ceil(tiles[i].getBoundingClientRect().height))}`;
+      tiles[i].style.gridRow = `${top + 1} / span ${Math.max(1, tiles[i].offsetHeight)}`;
     });
   };
   const schedule = () => (frame ||= requestAnimationFrame(layout));

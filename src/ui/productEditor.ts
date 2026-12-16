@@ -1,7 +1,7 @@
 // Add / edit / remove a product, or a whole group of variants (Group switch on).
 import { ensureProductHistory, generateUUID } from '../data';
 import { feedback } from '../feedback';
-import { CURRENCY_SYMBOLS, formatInputNumber, parseCurrencyInput } from '../formatters';
+import { CURRENCY_SYMBOLS, formatInputNumber, parseCurrencyInput, chipInk } from '../formatters';
 import { DEFAULT_PAYMENTS, PAYMENT_METHODS, paymentClass, productPayments, togglePayment } from '../payments';
 import { deleteProduct, renameSales, saveProductHistory, saveProducts, saveSales, state } from '../state';
 import { loadSettings, roomFor } from '../storage';
@@ -139,6 +139,10 @@ function renderCategoryOptions() {
       const chip = Object.assign(document.createElement('button'), { type: 'button', className: 'type-chip', textContent: category.name });
       chip.dataset.value = category.name;
       chip.setAttribute('aria-pressed', String(category.name === pickedName));
+      // The category's own colour, as on Sell; none = the app's.
+      chip.classList.add('has-color');
+      chip.style.setProperty('--chip', category.color ?? 'var(--accent)');
+      chip.style.setProperty('--chip-ink', category.color ? chipInk(category.color) : 'var(--on-accent)');
       return chip;
     }),
   );
