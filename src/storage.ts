@@ -23,7 +23,7 @@ export const CURRENCIES: Currency[] = ['IDR', 'USD', 'EUR', 'SGD', 'AUD', 'GBP',
 export const DEFAULT_SETTINGS: AppSettings = {
   currency: 'IDR',
   compactMoney: false,
-  newDayOnDateChange: false,
+  newDayOnDateChange: true,
   autoSort: false,
   soldOutLast: false,
   compactTiles: false,
@@ -106,7 +106,11 @@ function flush(): Promise<void> {
   return flushing;
 }
 
+/** Set while the store is swapped for other data (restore, tutorial), until the reload: a late write would undo it. */
+let replaced = false;
+
 function persist(key: string, value: string | null) {
+  if (replaced) return;
   if (value === null) cache.delete(key);
   else cache.set(key, value);
   pending.set(key, value);
@@ -165,11 +169,18 @@ export function storedValues(keys = DATA_KEYS) {
   return new Map([...cache].filter(([key]) => keys.includes(key)));
 }
 
+/** A swap that failed changed nothing: saving goes on. */
+function stillOurs(error: unknown): never {
+  replaced = false;
+  throw error;
+}
+
 /** Replaces all data in one step (keys missing from `values` are deleted). The caller reloads the app afterwards. */
 export async function replaceAllData(values: Map<string, string>) {
   await flush();
   if (pending.size) throw new Error('Earlier changes have not been saved yet');
-  await store.write(new Map(DATA_KEYS.map((key) => [key, values.get(key) ?? null])));
+  replaced = true;
+  await store.write(new Map(DATA_KEYS.map((key) => [key, values.get(key) ?? null]))).catch(stillOurs);
 }
 
 // ---- Tutorial: practice data in place of the real data ----
@@ -193,7 +204,8 @@ export async function startTutorialData(practice: Map<string, string>) {
   if (pending.size) throw new Error('Earlier changes have not been saved yet');
   const changes = new Map<string, string | null>(DATA_KEYS.map((key) => [key, practice.get(key) ?? null]));
   changes.set(TUTORIAL_KEY, JSON.stringify([...storedValues()]));
-  await store.write(changes);
+  replaced = true;
+  await store.write(changes).catch(stillOurs);
 }
 
 /** Brings the real data back exactly as it was and drops the practice data. The caller reloads the app afterwards. */
@@ -205,7 +217,8 @@ export async function endTutorialData() {
   const changes = new Map<string, string | null>(DATA_KEYS.map((key) => [key, saved.get(key) ?? null]));
   changes.set(TUTORIAL_KEY, null);
   pending.clear(); // a practice write still failing must not be retried over the real data
-  await store.write(changes);
+  replaced = true;
+  await store.write(changes).catch(stillOurs);
 }
 
 function readJson<T>(key: string, fallback: T): T {

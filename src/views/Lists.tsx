@@ -1,8 +1,8 @@
 import { inCategory } from '../categories';
-import { eventSummary, formatDay, lastSaleAt } from '../events';
+import { eventSummary, formatDay, formatDays, lastSaleAt } from '../events';
 import { fmt } from '../formatters';
 import { groupKey, groupTiles, variantLabel } from '../groups';
-import { paymentClass, productPayments } from '../payments';
+import { paymentClass } from '../payments';
 import type { Category, PastEvent, Product, SaleRecord } from '../types';
 import { Icon } from './Icon';
 import { EmptyState, profitClass } from './ReportParts';
@@ -48,7 +48,6 @@ interface ProductListProps {
   products: Product[];
   activeNames: Set<string>;
   onEdit: (name: string) => void;
-  onToggle: (name: string) => void;
   onAdd: () => void;
   /** The product's category counts stock (only those show `N left` / `Sold out`). */
   stocked: (product: Product) => boolean;
@@ -57,48 +56,25 @@ interface ProductListProps {
   onEditCategory: (name: string) => void;
 }
 
-/** Payment methods as small labelled dots (a group shows them once, on its header). */
-function PayDots({ methods }: { methods: string[] }) {
-  return (
-    <span class="product-pays">
-      {methods.map((method) => (
-        <span class={`pay-dot ${paymentClass(method)}`} key={method}>
-          {method}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** One product: tap the row to edit; the switch puts it on or takes it off the Sell tab. A variant leaves its colour and payments to the group header. */
-function ProductRow({ product, active, index, variant, stocked, onEdit, onToggle }: { product: Product; active: boolean; index: number; variant: boolean; stocked: boolean; onEdit: (name: string) => void; onToggle: (name: string) => void }) {
+/** One product: tap the row to edit (on or off Sell is set there). A variant leaves its colour and editing to the group header. */
+function ProductRow({ product, active, index, variant, groupOn, stocked, onEdit }: { product: Product; active: boolean; index: number; variant: boolean; groupOn: boolean; stocked: boolean; onEdit: (name: string) => void }) {
   const free = product.price === 0;
+  const Info = variant ? 'div' : 'button';
   return (
     <div class="product-item" style={{ '--i': index }}>
-      <button class={product.image ? 'product-edit-btn has-pic' : 'product-edit-btn'} type="button" data-name={product.name} aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product.name)}>
+      <Info class={product.image ? 'product-edit-btn has-pic' : 'product-edit-btn'} data-name={product.name} {...(!variant && { type: 'button', 'aria-label': t('edit.named', { name: product.name }), onClick: () => onEdit(product.name) })}>
         {product.image && <img class="product-pic" src={product.image} alt="" />}
         <strong class="list-title">{variantLabel(product)}</strong>
         <span class="product-item-sub">
           {/* Free (price 0), as on its Sell tile: one Free counter, no payments. */}
           <span>
             {free ? t('price.free') : fmt(product.price)}
+            {variant && !active && groupOn && ` · ${t('products.hidden')}`}
             {stocked && product.stock !== undefined && <> · <span class="nowrap">{t(product.stock ? 'stock.left' : 'stock.soldOut', { count: product.stock })}</span></>}
           </span>
-          {!variant && !free && <PayDots methods={productPayments(product)} />}
         </span>
-        <Icon name="pencil" />
-      </button>
-      <button
-        class="product-toggle-btn"
-        type="button"
-        data-name={product.name}
-        role="switch"
-        aria-checked={active}
-        aria-label={t('product.onSell', { name: product.name })}
-        onClick={() => onToggle(product.name)}
-      >
-        <span class="switch-track" aria-hidden="true" />
-      </button>
+        {!variant && <Icon name="pencil" />}
+      </Info>
     </div>
   );
 }
@@ -112,7 +88,7 @@ function groupSummary(tile: Product[], stocked: boolean) {
   return parts.join(' · ');
 }
 
-export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, stocked, categories, onEditCategory }: ProductListProps) {
+export function ProductList({ products, activeNames, onEdit, onAdd, stocked, categories, onEditCategory }: ProductListProps) {
   // A hidden variant stays inside its group while another variant is on Sell; the rest go to Hidden.
   const live = new Set(products.filter((product) => product.group && activeNames.has(product.name)).map(groupKey));
   const counter = products.filter((product) => activeNames.has(product.name) || (product.group && live.has(groupKey(product))));
@@ -121,13 +97,14 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
   const rows = (items: Product[], withType: boolean) =>
     groupTiles(items).map((tile) => {
       const row = (product: Product, variant: boolean) => (
-        <ProductRow key={product.name} product={product} active={activeNames.has(product.name)} index={items.indexOf(product)} variant={variant} stocked={stocked(product)} onEdit={onEdit} onToggle={onToggle} />
+        <ProductRow key={product.name} product={product} active={activeNames.has(product.name)} index={items.indexOf(product)} variant={variant} groupOn={tile.some((item) => activeNames.has(item.name))} stocked={stocked(product)} onEdit={onEdit} />
       );
       if (!tile[0].group) return row(tile[0], false);
       const pic = tile.find((product) => product.image)?.image;
       return (
-        // Folded to start; a tap on the name opens it (re-renders keep what the user chose).
-        <details class="product-group" key={`group:${groupKey(tile[0])}`}>
+        <div class="product-group-wrap" key={`group:${groupKey(tile[0])}`}>
+        {/* Folded to start; a tap on the name opens it (re-renders keep what the user chose). */}
+        <details class="product-group">
           <summary class="product-group-title">
             {pic && <img class="product-pic" src={pic} alt="" />}
             <span class="product-group-main">
@@ -140,6 +117,13 @@ export function ProductList({ products, activeNames, onEdit, onToggle, onAdd, st
           </summary>
           {tile.map((product) => row(product, true))}
         </details>
+        {/* Beside the summary, not in it, so editing never folds. */}
+        <div class="group-actions">
+          <button class="group-edit" type="button" data-name={tile[0].name} aria-label={t('edit.named', { name: tile[0].group! })} onClick={() => onEdit(tile[0].name)}>
+            <Icon name="pencil" />
+          </button>
+        </div>
+        </div>
       );
     });
   return (
@@ -209,11 +193,14 @@ const eventNet = (event: PastEvent) => netByEvent.get(event) ?? netByEvent.set(e
 const lastByEvent = new WeakMap<PastEvent, string>();
 const lastSale = (event: PastEvent) => lastByEvent.get(event) ?? lastByEvent.set(event, lastSaleAt(event)).get(event)!;
 
-export function EventList({ events, onOpen }: { events: PastEvent[]; onOpen: (id: string) => void }) {
+const SHOWN_EVENTS = 3;
+
+/** With `onMore` (History) only the newest few, then "Show all"; without it (the sheet) every event. */
+export function EventList({ events, onOpen, onMore }: { events: PastEvent[]; onOpen: (id: string) => void; onMore?: () => void }) {
   if (!events.length) return <EmptyState icon="event" title={t('history.none')} text={t('history.noneText')} />;
   return (
     <>
-      {[...events].reverse().map((event, index) => {
+      {[...events].reverse().slice(0, onMore ? SHOWN_EVENTS : events.length).map((event, index) => {
         const net = eventNet(event);
         const first = formatDay(event.startedAt);
         const last = formatDay(lastSale(event));
@@ -237,14 +224,20 @@ export function EventList({ events, onOpen }: { events: PastEvent[]; onOpen: (id
             <DateBlock value={event.startedAt} />
             <div class="list-main">
               <strong class="list-title">{event.name}</strong>
-              <span class="list-sub">
-                {first === last ? first : `${first} – ${last}`} · {tn('count.day', days)}
+              <span class="list-sub event-dates">
+                <span>{first === last ? first : formatDays(event.startedAt, lastSale(event))}</span>
+                {days > 1 && <span>{tn('count.day', days)}</span>}
               </span>
             </div>
             <span class={`list-value ${profitClass(net)}`}>{fmt(net)}</span>
           </div>
         );
       })}
+      {onMore && events.length > SHOWN_EVENTS && (
+        <button type="button" class="btn btn-secondary btn-block list-more" aria-haspopup="dialog" onClick={onMore}>
+          {t('compare.showAll', { n: events.length })}
+        </button>
+      )}
     </>
   );
 }

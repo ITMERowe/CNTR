@@ -134,7 +134,7 @@ await load();
 const hist = await run(page, `
   // deactivate Cheki
   document.querySelector('.tabbar .tab[data-tab="productHistoryScreen"]').click();
-  document.querySelector('.product-toggle-btn[data-name="Cheki"]').click();
+  localStorage.cntrProducts = JSON.stringify(JSON.parse(localStorage.cntrProducts).filter((p) => p.name !== 'Cheki'));
   await new Promise((r) => setTimeout(r, 30));
   return JSON.parse(localStorage.cntrProducts).some(p => p.name === 'Cheki');
 `);
@@ -149,7 +149,7 @@ const histEdit = await run(page, `
   await new Promise((r) => setTimeout(r, 30)); const history = JSON.parse(localStorage.cntrProductHistory).map(p => p.name);
   return { title, renamed: history.includes('Cheki 2') && !history.includes('Cheki'), active: JSON.parse(localStorage.cntrProducts).some(p => p.name === 'Cheki 2') };
 `);
-check('inactive product edit saves on fresh load', histEdit.renamed && !histEdit.active && histEdit.title === 'Edit product', JSON.stringify(histEdit));
+check('inactive product edit saves on fresh load and puts it back on Sell', histEdit.renamed && histEdit.active && histEdit.title === 'Edit product', JSON.stringify(histEdit));
 
 // 7. Abort a history edit, then "Add product" must add, not overwrite history entry
 const addAfter = await run(page, `
@@ -170,7 +170,7 @@ const orphan = await run(page, `
   const tile = document.querySelector('.tile[data-product="Poster"]');
   tile.querySelector('[data-payment="Cash"][data-action="plus"]').click();
   document.querySelector('.tabbar .tab[data-tab="productHistoryScreen"]').click();
-  document.querySelector('.product-toggle-btn[data-name="Poster"]').click();
+  document.querySelector('.product-edit-btn[data-name="Poster"]').click(); document.getElementById('removeProductBtn').click(); document.getElementById('confirmModalConfirmBtn').click();
   document.querySelector('.tabbar .tab[data-tab="eventScreen"]').click();
   return [...document.querySelectorAll('#eventCard .rank-name')].map(n => n.textContent).includes('Poster');
 `);

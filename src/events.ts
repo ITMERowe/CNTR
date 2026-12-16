@@ -35,9 +35,6 @@ export function lastSaleAt(event: Pick<PastEvent, 'sales' | 'endedAt'>): string 
   return event.sales.length ? new Date(event.sales.reduce((last, sale) => Math.max(last, time(sale.timestamp)), 0)).toISOString() : event.endedAt;
 }
 
-/** Days that sold anything (at least 1): per-day figures skip days emptied by History edits. */
-export const sellingDays = (sales: SaleRecord[], dayBreaks: string[]) => splitDays(sales, dayBreaks).filter((day) => day.length).length || 1;
-
 /** The sales after the last End day. */
 export function todaySales(sales: SaleRecord[], dayBreaks: string[]): SaleRecord[] {
   const days = splitDays(sales, dayBreaks);
@@ -69,7 +66,10 @@ export function eventSummary(rawSales: SaleRecord[], expenses: EventCost[], prod
 }
 
 /** In the app's language (month names), not the phone's. */
-export const formatDay = (value: Date | string) => new Date(value).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+export const formatDay = (value: Date | string) => new Date(value).toLocaleDateString(locale(), DAY);
+/** "3–4 Oct 2026": short enough for one line. (formatRange is newer than the ES2020 types.) */
+export const formatDays = (from: Date | string, to: Date | string) => (new Intl.DateTimeFormat(locale(), DAY) as Intl.DateTimeFormat & { formatRange(a: Date, b: Date): string }).formatRange(new Date(from), new Date(to));
 
 export function defaultEventName(sales: SaleRecord[], now: Date): string {
   const first = sales.reduce<Date | null>((min, sale) => (!min || time(sale.timestamp) < min.getTime() ? new Date(sale.timestamp) : min), null);

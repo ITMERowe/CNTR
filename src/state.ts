@@ -76,6 +76,17 @@ function storeProducts() {
   storage.savePictures(everyProduct());
 }
 
+/** Once per old picture: JPEGs stored by earlier versions become WebP. Never drops one; a failure leaves it as it was. */
+export async function compressOldPictures(toWebp: (picture: string) => Promise<string>) {
+  const old = new Set(everyProduct().flatMap((product) => (product.id && product.image?.startsWith('data:image/jpeg') ? [product.image] : [])));
+  if (!old.size) return;
+  const next = new Map<string, string>();
+  for (const picture of old) next.set(picture, await toWebp(picture));
+  // Looked up again: saving while this ran replaces the product objects.
+  for (const product of everyProduct()) if (product.image) product.image = next.get(product.image) ?? product.image;
+  storage.addPictures(everyProduct());
+}
+
 /** Active products, then history. */
 export const everyProduct = () => [...state.products, ...state.productHistory];
 

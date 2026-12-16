@@ -35,7 +35,7 @@ async function open(width, native = false) {
 }
 
 const tab = async (page, id) => { await page.click(`.tabbar .tab[data-tab="${id}"]`); await sleep(250); };
-const editGroup = async (page) => { await tab(page, 'productHistoryScreen'); await page.click('.product-group summary'); await page.click('.product-edit-btn[data-name="Poster A3"]'); await sleep(250); };
+const editGroup = async (page) => { await tab(page, 'productHistoryScreen'); await page.click('.product-group-wrap .group-edit'); await sleep(250); };
 const stored = (page) => page.evaluate(() => ({ pictures: JSON.parse(localStorage.cntrPictures ?? '{}'), lists: localStorage.cntrProducts + localStorage.cntrProductHistory }));
 async function addPicture(page) {
   const chooser = page.waitForEvent('filechooser');
@@ -59,7 +59,7 @@ for (const width of [320, 390]) {
   await page.click('#saveProductBtn');
   await sleep(500);
   const saved = await stored(page);
-  check(`${width}px the picture is stored once, outside the product lists`, saved.pictures.a?.startsWith('data:image/jpeg') && !saved.lists.includes('data:image'), Object.keys(saved.pictures));
+  check(`${width}px the picture is stored once, outside the product lists`, saved.pictures.a?.startsWith('data:image/webp') && !saved.lists.includes('data:image'), Object.keys(saved.pictures));
 
   await tab(page, 'salesScreen');
   await page.click('.type-chip:has-text("Prints")');
@@ -84,7 +84,7 @@ for (const width of [320, 390]) {
     await page.click('#exportBackupBtn');
     const backup = readFileSync(await (await download).path(), 'utf8');
     await page.click('#confirmModalConfirmBtn');
-    check('the backup holds the picture once', backup.split('data:image/jpeg').length === 2);
+    check('the backup holds the picture once', backup.split('data:image/webp').length === 2);
     await page.evaluate(() => localStorage.removeItem('cntrPictures'));
     const chooser = page.waitForEvent('filechooser');
     await page.click('#restoreBackupBtn');
@@ -93,7 +93,7 @@ for (const width of [320, 390]) {
     await page.click('#confirmModalConfirmBtn');
     await page.waitForLoadState('load');
     await sleep(900);
-    check('restore brings the picture back', (await stored(page)).pictures.a?.startsWith('data:image/jpeg'));
+    check('restore brings the picture back', (await stored(page)).pictures.a?.startsWith('data:image/webp'));
     await tab(page, 'eventScreen');
     await page.click('#endEventBtn');
     await page.click('#saveModalSaveBtn');
@@ -102,6 +102,25 @@ for (const width of [320, 390]) {
     const ended = await page.evaluate(() => localStorage.cntrEvents);
     check('a past event keeps no picture', ended.includes('Poster A3') && !ended.includes('data:image'));
   }
+  await page.close();
+}
+
+// A JPEG kept by an older version becomes a smaller WebP at launch; one that can't be read stays.
+{
+  const page = await open(390);
+  await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 320 });
+    const context = canvas.getContext('2d');
+    for (let x = 0; x < 320; x += 4) { context.fillStyle = `hsl(${x} 70% 50%)`; context.fillRect(x, 0, 4, 320); }
+    const list = JSON.parse(localStorage.cntrProducts);
+    const withId = list.map((p, i) => ({ ...p, id: p.id ?? `old${i}` }));
+    localStorage.cntrProducts = localStorage.cntrProductHistory = JSON.stringify(withId);
+    localStorage.cntrPictures = JSON.stringify({ [withId[0].id]: canvas.toDataURL('image/jpeg', 0.95), [withId[1].id]: 'data:image/jpeg;base64,AAAA' });
+  });
+  await page.reload();
+  await sleep(900);
+  const after = Object.values((await stored(page)).pictures).map((value) => value.slice(0, 15));
+  check('an old JPEG is recompressed to WebP, an unreadable one is kept', after.join() === 'data:image/webp,data:image/jpeg', after);
   await page.close();
 }
 
