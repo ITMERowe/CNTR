@@ -1,6 +1,17 @@
 export type Currency = 'IDR' | 'USD' | 'EUR' | 'SGD' | 'AUD' | 'GBP' | 'JPY' | 'MYR';
 
+/** One entry of a capsule gacha's prize pool: a product, or every product of a category. */
+export interface Prize {
+  productId?: string;
+  category?: string;
+  /** How likely against the other entries (a category is drawn first, then an item in it: gacha.ts). */
+  weight: number;
+  grand?: boolean;
+}
+
 export interface Product {
+  /** A capsule gacha: a pull at this product's price wins one of these. */
+  prizes?: Prize[];
   /** Links sales to the product (a new product reusing a deleted one's name gets a new id). Given at load to older data. */
   id?: string;
   name: string;
@@ -17,6 +28,16 @@ export interface Product {
   type?: string;
   /** How many are left, used in Stock categories. A new product in a Simple category has none; one moved there keeps its number. */
   stock?: number;
+  /** A Gacha group: a sale is a wheel spin that picks the variant. Set on every variant, like the shared payments. */
+  gacha?: boolean;
+  /** Gacha: one slice per variant, sized by its weight, instead of equal slices repeated. Same odds. */
+  wheelSized?: boolean;
+  /** Gacha: the wheel prints each variant's chance. */
+  showOdds?: boolean;
+  /** Gacha: the variant's number of slices (0 = off the wheel); none means 1. */
+  weight?: number;
+  /** Gacha: winning it gets the bigger celebration. */
+  grandPrize?: boolean;
 }
 
 export interface SaleRecord {
@@ -31,6 +52,8 @@ export interface SaleRecord {
   bundleId?: string;
   /** Whether the sale took 1 from stock, so undo gives back only what was taken; missing on older sales. */
   stockTaken?: boolean;
+  /** A capsule pull: the capsule product's id. `product` is what was won, at the pull's price. */
+  gachaId?: string;
 }
 
 /** Old Stock mode bundle: `size` items of one type for `price`. Categories hold bundles now; read only by the update. */
@@ -62,6 +85,8 @@ export interface LiveEventMeta {
   startedAt: string;
   /** ISO times End day was pressed. */
   dayBreaks: string[];
+  /** The break-even celebration has played for this event. */
+  brokeEven?: boolean;
 }
 
 /** A finished event in History. `products` is a snapshot of what it sold (colours and prices for edits). */
@@ -89,6 +114,8 @@ export interface AppSettings {
   compactTiles: boolean;
   /** Soft tones on sales, undo and finished actions (vibration is separate and always on). */
   sound: boolean;
+  /** The update notice asks GitHub for the newest version number, at most once a day. */
+  updateCheck: boolean;
   /** Colour theme. Resolved from the phone's own setting once, the first time there is no stored choice yet; after that it is just Light/Dark, chosen in Settings. */
   theme: 'light' | 'dark';
   /** App language; chosen once on first launch (see initialLanguage), then only by the user. */

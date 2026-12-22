@@ -88,7 +88,7 @@ for (const [width, height] of [[320, 700], [412, 892], [1024, 700]]) {
   await page.fill('#editGroup', 'Holo');
   const holo = page.locator('#editVariants .variant-row').first();
   const cells = await holo.locator('input').evaluateAll((inputs) => inputs.map((input) => !input.hidden));
-  check(`${at} one-price variant rows hide Price and Stock`, cells.join() === 'true,false,true,false' && !(await shown('#editVariants .variant-num:nth-child(1)')) && !(await shown('#editVariants .variant-num:nth-child(3)')), cells);
+  check(`${at} one-price variant rows hide Price and Stock`, cells.join() === 'true,false,true,false,false' && !(await shown('#editVariants .variant-num:nth-child(1)')) && !(await shown('#editVariants .variant-num:nth-child(3)')), cells);
   await holo.locator('input').nth(0).fill('A6');
   await holo.locator('input').nth(2).fill('2000');
   check(`${at} one-price rows fit`, (await overflow()) === 0);

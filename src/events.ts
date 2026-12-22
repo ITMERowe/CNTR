@@ -82,8 +82,8 @@ export function snapshotProducts(sales: SaleRecord[], known: Product[]): Product
   for (const sale of [...sales].sort((a, b) => time(a.timestamp) - time(b.timestamp))) {
     const match = known.find((product) => product.name === sale.product);
     const id = sale.productId ?? match?.id;
-    // A bundle sale holds only its part of the bundle price, never the product's own.
-    const priced = (sale.bundleId && match) || sale;
+    // A bundle sale holds only its part of the bundle price, a capsule win the pull price: neither is the product's own.
+    const priced = ((sale.bundleId || sale.gachaId) && match) || sale;
     byName.set(sale.product, { ...(id && { id }), name: sale.product, price: priced.price, cost: priced.cost, color: match?.color ?? '', ...(match?.payments && { payments: [...match.payments] }), ...(match?.group && { group: match.group }), ...(match?.type && { type: match.type }) });
   }
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -98,7 +98,7 @@ export function adjustCount(event: PastEvent, day: number, product: string, paym
     return { ...event, sales: event.sales.filter((sale) => sale !== target && !(target.bundleId && sale.bundleId === target.bundleId)) };
   }
 
-  const matches = daySales.filter((sale) => sale.product === product && !sale.bundleId);
+  const matches = daySales.filter((sale) => sale.product === product && !sale.bundleId && !sale.gachaId);
   const latest = matches.reduce<SaleRecord | null>((last, sale) => (!last || time(sale.timestamp) >= time(last.timestamp) ? sale : last), null);
 
   const priced = latest ?? event.products.find((item) => item.name === product);
@@ -108,4 +108,10 @@ export function adjustCount(event: PastEvent, day: number, product: string, paym
   const latestTime = Math.max(time(event.startedAt), ...event.dayBreaks.map(time), ...event.sales.map((sale) => time(sale.timestamp)));
   const timestamp = new Date(end !== undefined ? time(end) - 1 : Math.min(latestTime + 1, time(event.endedAt)));
   return { ...event, sales: [...event.sales, { product, price: priced.price, cost: priced.cost, payment, timestamp }] };
+}
+
+/** Whether the last `added` sales took the event from deficit to break even or profit. Never without expenses. */
+export function crossesBreakEven(sales: SaleRecord[], added: number, expenses: EventCost[], products: Product[] = []) {
+  const after = eventSummary(sales, expenses, products);
+  return after.expenses > 0 && after.net >= 0 && eventSummary(sales.slice(0, -added), expenses, products).net < 0;
 }

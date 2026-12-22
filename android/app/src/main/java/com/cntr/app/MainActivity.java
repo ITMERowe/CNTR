@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TapFeedbackPlugin.class); // the app's own plugin (src/feedback.ts)
+        registerPlugin(InstallSourcePlugin.class); // src/update.ts
         super.onCreate(savedInstanceState);
     }
 }

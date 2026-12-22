@@ -287,8 +287,8 @@ function fakeNative() {
   const kept = (await autoFiles()).filter((f) => f.dir === 'DOCUMENTS');
   check('B21 only the newest 20 automatic backups are kept', kept.length === 20 && !kept.some((f) => f.path.includes('2000-01-01-000000')), `${kept.length} kept`);
 
-  const foreign = requests.filter((u) => !u.startsWith(URL) && !u.startsWith('blob:') && !u.startsWith('data:'));
-  check('B15 no network requests and no page errors in native mode', foreign.length === 0 && errors.length === 0, foreign.join(' ') || errors.join(' | '));
+  const foreign = requests.filter((u) => !u.startsWith(URL) && !u.startsWith('blob:') && !u.startsWith('data:') && !u.endsWith('/releases/latest')); // the update check
+  check('B15 no other network requests and no page errors in native mode', foreign.length === 0 && errors.length === 0, foreign.join(' ') || errors.join(' | '));
   await ctx.close();
 }
 
@@ -444,6 +444,35 @@ function fakeNative() {
   const r = await page.evaluate(() => ({ aside: localStorage['cntrMeta.damaged.cntrEvents'], alert: !document.querySelector('#storageAlert').hidden }));
   check('A13b unreadable stored History is copied aside and the storage alert shows', r.aside === '[{"id":"e1",' && r.alert, r);
   await page.close();
+}
+
+// U: the update notice, in the installed app only. The one request CNTR makes; offline says nothing.
+{
+  const { ctx, page, errors } = await newPage(true);
+  let asked = 0;
+  let reply = 'offline';
+  await ctx.route('https://api.github.com/**', (route) => { asked++; return reply === 'offline' ? route.abort() : route.fulfill({ json: { tag_name: reply }, headers: { 'access-control-allow-origin': '*' } }); });
+  const card = () => page.evaluate(() => (document.querySelector('#updateCard').hidden ? '' : `${document.querySelector('#updateVersion').textContent} ${document.querySelector('#updateLink').href}`));
+  const reopen = async () => { await page.click('.tabbar .tab[data-tab="salesScreen"]'); await toSettings(page); };
+  await page.goto(URL); await page.waitForTimeout(900);
+  await page.click('#confirmModalCancelBtn'); await page.waitForTimeout(400); // a fresh phone: no tutorial
+  check('U1 nothing is asked before Settings is opened', asked === 0, asked);
+  await toSettings(page);
+  check('U2 offline: no card, no error', asked === 1 && (await card()) === '' && !errors.length, [asked, errors]);
+  reply = 'v99.0.0';
+  await reopen();
+  check('U3 a newer release shows a card linking to GitHub', (await card()) === '99.0.0 https://github.com/ITMERowe/CNTR/releases/latest', await card());
+  await reopen();
+  check('U4 asked at most once a day', asked === 2, asked);
+  await page.click('label[for="updateCheckToggle"]'); await page.waitForTimeout(200);
+  await page.evaluate(() => localStorage.removeItem('cntrUpdate'));
+  await reopen();
+  check('U5 switched off: no card and nothing asked', (await card()) === '' && asked === 2, [asked, await card()]);
+  reply = 'v0.0.1';
+  await page.click('label[for="updateCheckToggle"]'); await page.waitForTimeout(400);
+  check('U6 not newer: no card', asked === 3 && (await card()) === '', [asked, await card()]);
+  check('U7 the Content-Security-Policy allows the request', (await page.evaluate(() => window.__csp.length)) === 0);
+  await ctx.close();
 }
 
 await b.close();

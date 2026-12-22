@@ -1,20 +1,24 @@
 # CNTR privacy policy
 
-_Last updated: 15 December 2026_
+_Last updated: 18 December 2026_
 
 CNTR is an offline sales counter for booths at conventions and pop-up events. This policy explains what happens to the information you put into the app.
 
 ## The short version
 
-CNTR does not collect, send or sell any data. Everything you record stays on your phone.
+CNTR does not collect, send or sell your data. Everything you record stays on your phone and is never uploaded. The internet is used for one thing: checking whether a newer version is out.
 
 ## What the app stores, and where
 
 CNTR stores what you enter: your products (names, prices, costs, colors, payment methods, and pictures you choose from your gallery), the sales you record, your expenses, your events and your settings. All of it is kept in the app's private storage on your phone. Product pictures are shrunk and re-saved by the app, which drops any location data. Backup files are the one exception: see below.
 
-- **No internet access:** CNTR doesn't ask for internet access, so it cannot send anything anywhere. There is no server, no account, no sign-in, no analytics, no advertising and no tracking.
+- **No account and no tracking:** there is no account, no sign-in, no analytics, no advertising and no tracking. This version of CNTR has no server of its own.
 - **No personal information about your customers** is asked for or recorded; a sale is just a product, a price, a payment method and a time.
-- **Almost no permissions:** CNTR doesn't use your location, contacts, camera, microphone or phone identifiers. It only asks to vibrate the phone on taps. On Android 10 and older, it asks for storage access only to save backup files to the Documents folder.
+- **Almost no permissions:** CNTR doesn't use your location, contacts, camera, microphone or phone identifiers. It asks to vibrate the phone on taps and for internet access (only for the version check below). On Android 10 and older, it asks for storage access only to save backup files to the Documents folder.
+
+## The version check
+
+When you open Settings in the installed app, at most once a day, CNTR asks GitHub for the number of the newest release. The request carries none of your sales, products, events, settings or any identifier CNTR makes. Like any web request, it shows GitHub your IP address and the standard details a phone's browser sends (such as phone model and Android version); [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) covers that. If the phone is offline, nothing happens. To stop it, turn off Settings → Check for updates.
 
 ## Backups and exports
 

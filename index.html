@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1e1e1e" />
     <meta name="color-scheme" content="dark" />
-    <!-- Only the app's own files run or load; nothing goes to the network (inline style attributes are used). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <!-- Only the app's own files run or load; the one network address is the update notice's version check (inline style attributes are used). -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.github.com/repos/ITMERowe/CNTR/releases/latest; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <title>CNTR</title>
   </head>
   <body>
@@ -115,6 +115,11 @@
               <h1 class="page-title" data-i18n="settings">Settings</h1>
             </div>
             <div class="stack">
+              <div id="updateCard" hidden>
+                <div class="group-body">
+                  <a class="group-row group-link" id="updateLink" target="_blank" rel="noreferrer"><span class="group-icon"><i data-icon="info"></i></span><span class="group-row-label" data-i18n="update.available">Update available</span><span class="about-value" id="updateVersion"></span><i data-icon="chevron-right"></i></a>
+                </div>
+              </div>
               <section class="group" data-group="event">
                 <h2 class="group-title" data-i18n="event">Event</h2>
                 <div class="group-body">
@@ -206,6 +211,13 @@
               <section class="group" data-group="about">
                 <div class="group-body">
                   <button class="group-row group-link" id="openAboutMenuBtn" type="button"><span class="group-icon"><i data-icon="info"></i></span><span class="group-row-label" data-i18n="about">About</span><i data-icon="chevron-right"></i></button>
+                  <label class="group-row" for="updateCheckToggle">
+                    <span class="group-row-label"><span data-i18n="update.check">Check for updates</span><small data-i18n="update.checkHint">Once a day. Sends none of your data.</small></span>
+                    <span class="switch">
+                      <input type="checkbox" id="updateCheckToggle" role="switch" />
+                      <span class="switch-track" aria-hidden="true"></span>
+                    </span>
+                  </label>
                   <button class="group-row group-link" id="startTutorialBtn" type="button"><span class="group-icon"><i data-icon="tutorial"></i></span><span class="group-row-label"><span data-i18n="show_tutorial">Show tutorial</span></span><i data-icon="chevron-right"></i></button>
                 </div>
               </section>
@@ -240,7 +252,7 @@
               <section class="group">
                 <h2 class="group-title" data-i18n="privacy">Privacy</h2>
                 <div class="card about-text">
-                  <p data-i18n="cntr_has_no_account_server_ads_or_analyt">CNTR has no account, server, ads or analytics, and never uses the internet. What you record is stored on this phone and CNTR never sends it anywhere.</p>
+                  <p data-i18n="cntr_has_no_account_server_ads_or_analyt">CNTR has no account, server, ads or analytics. What you record is stored on this phone and CNTR never sends it anywhere. The internet is used only to check for a new version.</p>
                   <p data-i18n="if_backup_is_turned_on_in_the_phone_s_se">If backup is turned on in the phone's settings, Android may include CNTR's data in the phone's own backup to your Google account.</p>
                   <p data-i18n="a_file_leaves_the_phone_only_when_you_ex">A file leaves the phone only when you export a backup or CSV and choose where to send it.</p>
                   <p data-i18n="uninstalling_cntr_or_clearing_its_data_d">Uninstalling CNTR or clearing its data deletes what is inside the app. Backup files in Documents/CNTR stay until you delete them. Export a backup regularly.</p>
@@ -249,7 +261,7 @@
               <section class="group">
                 <h2 class="group-title" data-i18n="open_source_software">Open-source software</h2>
                 <div class="card about-text">
-                  <p data-i18n="preact_mit_capacitor_and_its_plugins_mit">Preact (MIT), Capacitor and its plugins (MIT), Capacitor SQLite (MIT), Lucide icons (ISC), Plus Jakarta Sans font (SIL Open Font License 1.1).</p>
+                  <p data-i18n="preact_mit_capacitor_and_its_plugins_mit">Preact (MIT), Capacitor and its plugins (MIT), Capacitor SQLite (MIT), Lucide icons (ISC), Plus Jakarta Sans font (SIL Open Font License 1.1), Three.js (MIT), capsule-club-ui by finktheartist (MIT), Dela Gothic One font (SIL Open Font License 1.1).</p>
                 </div>
               </section>
             </div>
@@ -273,7 +285,7 @@
                   <span class="color-text" id="editColorHex">#F76495</span>
                 </div>
                 <div class="color-picker" id="colorPickerMenu" role="dialog" aria-label="Color picker" data-i18n-aria="color_picker">
-                  <div class="picker-hex" id="pickerHexCard">
+                  <div class="picker-hex">
                     <label class="field-label" for="editColorHexInput" data-i18n="hex_code">Hex code</label>
                     <input id="editColorHexInput" type="text" pattern="#?[A-Fa-f0-9]{6}" placeholder="#FF00AA" autocomplete="off" spellcheck="false" />
                   </div>
@@ -311,6 +323,37 @@
                     <span class="switch-track" aria-hidden="true"></span>
                   </span>
                 </label>
+                <label class="group-row" for="editGachaToggle">
+                  <span class="group-row-label" data-i18n="gacha.title">Gacha</span>
+                  <span class="switch">
+                    <input type="checkbox" id="editGachaToggle" role="switch" />
+                    <span class="switch-track" aria-hidden="true"></span>
+                  </span>
+                </label>
+              <div class="reveal" id="gachaLookRow" hidden>
+                <div class="group-row"><span class="group-row-label" data-i18n="gacha.look">Look</span>
+                  <div class="type-chips" id="gachaLook" role="group">
+                    <button class="type-chip" type="button" data-value="wheel" data-i18n="gacha.wheel">Wheel</button>
+                    <button class="type-chip" type="button" data-value="capsule" data-i18n="gacha.capsule">Capsule</button>
+                  </div>
+                </div>
+                </div>
+                <div class="reveal" id="gachaOptions" hidden>
+                <label class="group-row" for="editSizedToggle">
+                  <span class="group-row-label"><span data-i18n="gacha.sized">Sized slices</span><small data-i18n="gacha.sizedHint">One slice each, bigger when likelier</small></span>
+                  <span class="switch">
+                    <input type="checkbox" id="editSizedToggle" role="switch" />
+                    <span class="switch-track" aria-hidden="true"></span>
+                  </span>
+                </label>
+                <label class="group-row" for="editOddsToggle">
+                  <span class="group-row-label"><span data-i18n="gacha.odds">Show chances</span><small data-i18n="gacha.oddsHint">Percentages on the wheel</small></span>
+                  <span class="switch">
+                    <input type="checkbox" id="editOddsToggle" role="switch" />
+                    <span class="switch-track" aria-hidden="true"></span>
+                  </span>
+                </label>
+              </div>
               </div>
               <div class="form-part reveal" id="productFields">
                 <label class="field">
@@ -332,13 +375,20 @@
                   <input class="input" id="editStock" type="text" inputmode="numeric" autocomplete="off" />
                 </label>
               </div>
+              <div class="field reveal" id="prizeField" hidden>
+                <button type="button" class="btn btn-secondary btn-block" id="prizeOpenBtn"><span data-i18n="gacha.prizes">Prizes</span> · <span id="prizeSummary"></span></button>
+              </div>
               <label class="field reveal" id="groupNameField" hidden>
                 <span class="field-label" id="groupNameLabel">Group name</span>
                 <input class="input input-lg" id="editGroup" maxlength="1000" type="text" placeholder="e.g. Poster" data-i18n-placeholder="product.groupPlaceholder" autocomplete="off" />
               </label>
               </div>
               <div class="form-col">
-              <div class="field" id="paymentsField">
+              <label class="field reveal" id="spinPriceField" hidden>
+                <span class="field-label" id="spinPriceLabel">Spin price</span>
+                <input class="input" id="editSpinPrice" type="text" inputmode="decimal" autocomplete="off" />
+              </label>
+              <div class="field">
                 <span class="field-label" id="editPaymentsLabel" data-i18n="payment_methods_pick_1_or_2">Payment methods · pick 1 or 2</span>
                 <div class="payment-options" id="editPayments" role="group" aria-labelledby="editPaymentsLabel"></div>
               </div>
@@ -453,6 +503,48 @@
             <button type="button" class="icon-btn" id="variantCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
           </div>
           <div id="variantList"></div>
+        </div>
+      </div>
+
+      <div class="sheet-overlay" id="prizeOverlay">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="prizeTitle">
+          <div class="sheet-header">
+            <h2 class="sheet-title" id="prizeTitle" data-i18n="gacha.prizes">Prizes</h2>
+            <button type="button" class="icon-btn" id="prizeCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
+          </div>
+          <p class="field-hint" data-i18n="gacha.prizesHint">Tick a whole category, or open it to pick single items.</p>
+          <input class="input prize-search" id="prizeSearch" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search products" data-i18n-placeholder="search.placeholder" aria-label="Search products" data-i18n-aria="search.placeholder" />
+          <div class="group-body" id="prizeList"></div>
+          <button type="button" class="btn btn-primary btn-block" id="prizeDoneBtn" data-i18n="gacha.done">Done</button>
+        </div>
+      </div>
+
+      <div class="sheet-overlay" id="gachaOverlay">
+        <div class="sheet gacha-sheet" role="dialog" aria-modal="true" aria-labelledby="gachaTitle">
+          <div class="sheet-header">
+            <h2 class="sheet-title" id="gachaTitle"></h2>
+            <button type="button" class="icon-btn" id="gachaCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
+          </div>
+          <div class="gacha-box" id="gachaBox" role="button" tabindex="0">
+            <svg viewBox="-108 -108 216 216" aria-hidden="true">
+              <circle class="gacha-rim" r="107" />
+              <g id="gachaWheel"></g>
+              <radialGradient id="gachaHubShadow"><stop offset="0.5" stop-color="#000" stop-opacity="0.45" /><stop offset="1" stop-color="#000" stop-opacity="0" /></radialGradient>
+              <circle cy="3" r="22" fill="url(#gachaHubShadow)" />
+              <circle class="gacha-hub" r="11" />
+            </svg>
+            <span class="gacha-pointer" id="gachaPointer" aria-hidden="true"></span>
+          </div>
+          <div class="gacha-result" id="gachaResult" aria-live="polite"></div>
+          <button type="button" class="btn btn-primary btn-block" id="gachaGoBtn"></button>
+        </div>
+      </div>
+
+      <div class="sheet-overlay capsule-overlay" id="capsuleOverlay">
+        <div class="sheet capsule-sheet" role="dialog" aria-modal="true" aria-label="Gacha">
+          <p class="capsule-loading" data-i18n="gacha.loading">Loading…</p>
+          <iframe id="capsuleFrame" title="Gacha"></iframe>
+          <button type="button" class="icon-btn icon-btn-soft" id="capsuleCloseBtn" aria-label="Close" data-i18n-aria="close"><i data-icon="close"></i></button>
         </div>
       </div>
 

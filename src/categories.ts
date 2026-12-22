@@ -66,7 +66,11 @@ const renamed = (product: Product, from: string, to: string, move = false): Prod
 };
 
 /** `move`: Delete moving the products into another category; otherwise a rename of `from` to `to`. */
-export const renameCategory = (products: Product[], from: string, to: string, move = false): Product[] => (same(from, to) && same(to, GENERAL) ? products : products.map((product) => renamed(product, from, to, move)));
+export const renameCategory = (products: Product[], from: string, to: string, move = false): Product[] => (same(from, to) && same(to, GENERAL) ? products : products.map((product) => {
+  const next = renamed(product, from, to, move);
+  // A capsule's category prizes follow the category.
+  return next.prizes?.some((prize) => prize.category && same(prize.category, from)) ? { ...next, prizes: next.prizes.map((prize) => (prize.category && same(prize.category, from) ? { ...prize, category: to } : prize)) } : next;
+}));
 
 export const inCategory = (product: Product, name: string) => same(product.type || GENERAL, name);
 

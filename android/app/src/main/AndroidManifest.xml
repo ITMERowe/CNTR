@@ -38,7 +38,8 @@
 
     <!-- Permissions -->
 
-    <!-- No INTERNET permission: CNTR never uses the network, and Android enforces that. -->
+    <!-- Internet: only to read the newest version number for the update notice (src/update.ts). Nothing is sent. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Saving backups to Documents on Android 10 and older; newer versions need no permission -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />

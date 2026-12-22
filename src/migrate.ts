@@ -85,7 +85,6 @@ export function categoryUpdate(stored: Map<string, string>) {
   return { values, renamed: out.renamed };
 }
 
-export const updatedValues = (stored: Map<string, string>): Map<string, string> | null => categoryUpdate(stored)?.values ?? null;
 
 /**
  * The categories to use after load: stored ones plus a Simple one for any type without one, and General. `save` only when

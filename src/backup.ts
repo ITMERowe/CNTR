@@ -1,4 +1,5 @@
 // Backup files: build, validate and turn into CSV. Type-only imports, so Node can test it directly.
+import { MAX_WEIGHT } from './gacha.ts';
 import { isBundle } from './bundle.ts';
 import { applyCategoryPrice, GENERAL, repairCategories } from './categories.ts';
 import { splitDays, withLinkedCosts } from './events.ts';
@@ -59,11 +60,13 @@ function checkProduct(item: unknown) {
   const payments = isObject(item) ? item.payments : undefined;
   const paymentsOk = payments === undefined || (Array.isArray(payments) && payments.length >= 1 && payments.length <= 2 && payments.every(isName));
   return isObject(item) && (item.id === undefined || isName(item.id)) && isName(item.name) && isNumber(item.price) && isNumber(item.cost) && isName(item.color) && paymentsOk && (item.group === undefined || isName(item.group)) && (item.image === undefined || isPicture(item.image))
+    && [item.gacha, item.wheelSized, item.showOdds].every((flag) => flag === undefined || typeof flag === 'boolean') && (item.grandPrize === undefined || typeof item.grandPrize === 'boolean') && (item.weight === undefined || (Number.isInteger(item.weight) && (item.weight as number) >= 0 && (item.weight as number) <= MAX_WEIGHT))
+    && (item.prizes === undefined || (Array.isArray(item.prizes) && item.prizes.every((prize) => isObject(prize) && (isName(prize.productId) || isName(prize.category)) && Number.isInteger(prize.weight) && (prize.weight as number) >= 1 && (prize.weight as number) <= MAX_WEIGHT && (prize.grand === undefined || typeof prize.grand === 'boolean'))))
     && (item.type === undefined || isName(item.type)) && (item.stock === undefined || (Number.isInteger(item.stock) && (item.stock as number) >= 0));
 }
 
 function checkSale(item: unknown) {
-  return isObject(item) && isName(item.product) && (item.productId === undefined || isName(item.productId)) && isNumber(item.price) && isNumber(item.cost) && (item.bundleId === undefined || isName(item.bundleId)) && (item.stockTaken === undefined || typeof item.stockTaken === 'boolean') && isName(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
+  return isObject(item) && isName(item.product) && (item.productId === undefined || isName(item.productId)) && isNumber(item.price) && isNumber(item.cost) && (item.bundleId === undefined || isName(item.bundleId)) && (item.gachaId === undefined || isName(item.gachaId)) && (item.stockTaken === undefined || typeof item.stockTaken === 'boolean') && isName(item.payment) && isString(item.timestamp) && !Number.isNaN(Date.parse(item.timestamp as string));
 }
 
 function checkBundle(item: unknown) {
@@ -224,7 +227,13 @@ export function importProducts(stored: Map<string, string>, file: Map<string, st
   const onCounter = new Set(fileActive.map((product) => lower(product.name)));
   const categoryFor = (name: string) => categories.find((category) => lower(category.name) === lower(name));
   let added = 0;
+  // A prize names its product by id: one already here under another id keeps its place in a capsule.
+  const ownId = new Map([...active, ...history].map((product) => [lower(product.name), product.id]));
+  const renamed = new Map<string, string>();
+  const imported: Product[] = [];
   for (const incoming of [...fileActive, ...fileHistory]) {
+    const own = ownId.get(lower(incoming.name));
+    if (own && incoming.id) renamed.set(incoming.id, own);
     if (names.has(lower(incoming.name))) continue;
     names.add(lower(incoming.name));
     const type = incoming.type || GENERAL;
@@ -242,9 +251,15 @@ export function importProducts(stored: Map<string, string>, file: Map<string, st
     if (category.counting === 'simple') delete product.stock;
     if (!product.id || ids.has(product.id)) product.id = newId();
     ids.add(product.id);
+    ownId.set(lower(product.name), product.id);
+    if (incoming.id) renamed.set(incoming.id, product.id);
+    imported.push(product);
     history.push(product);
     if (onCounter.has(lower(product.name))) active.push({ ...product });
     added++;
+  }
+  for (const product of [...imported, ...active]) {
+    if (product.prizes && imported.some((item) => item.id === product.id)) product.prizes = product.prizes.map((prize) => (prize.productId ? { ...prize, productId: renamed.get(prize.productId) ?? prize.productId } : prize));
   }
   const changes = new Map<string, string>();
   if (added) {

@@ -20,7 +20,7 @@ export const stockLeft = (picks: Product[], product: Product) => product.stock =
 export const sharedPayments = (picks: Product[]) => (picks.length ? productPayments(picks[0]).filter((method) => picks.every((pick) => productPayments(pick).includes(method))) : []);
 
 /** What a minus removes: the latest single sale, else the latest bundle sale (which takes its whole bundle). */
-export function undoTarget(daySales: SaleRecord[], product: string, payment: string): SaleRecord | undefined {
-  const matches = daySales.filter((sale) => sale.product === product && sale.payment === payment).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+export function undoTarget(daySales: SaleRecord[], product: string, payment: string, tileOf = (sale: SaleRecord) => sale.product): SaleRecord | undefined {
+  const matches = daySales.filter((sale) => tileOf(sale) === product && sale.payment === payment).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
   return matches.filter((sale) => !sale.bundleId).pop() ?? matches.pop();
 }

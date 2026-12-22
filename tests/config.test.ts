@@ -5,8 +5,9 @@ import { test } from 'node:test';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('the app does not ask for internet access', () => {
-  assert.doesNotMatch(read('android/app/src/main/AndroidManifest.xml'), /android\.permission\.INTERNET/);
+test('the only network address the app may reach is the newest release (the update notice)', () => {
+  const url = /LATEST_RELEASE_URL = '([^']+)'/.exec(read('src/update.ts'))![1];
+  assert.equal(/connect-src ([^;"]+)/.exec(read('index.html'))![1], `'self' ${url}`);
 });
 
 test('file sharing covers only the CNTR folders', () => {

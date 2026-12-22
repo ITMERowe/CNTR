@@ -449,5 +449,32 @@ const afterBack = await page.evaluate(() => ({ screen: document.querySelector('.
 check('Back moves focus to the screen it opens, not nowhere', afterBack.focus === afterBack.screen, afterBack);
 
 check('no uncaught exceptions', errors.length === 0, errors.join(' | '));
+// The break-even celebration: once, on the sale that covers the expenses.
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  const page = await browser.newPage({ viewport: { width: 320, height: 700 }, reducedMotion });
+  await page.goto(URL);
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.cntrSettings = JSON.stringify({ language: 'en', currency: 'IDR' });
+    localStorage.cntrProducts = JSON.stringify([{ name: 'Sticker', price: 100, cost: 0, color: '#c8070b' }]);
+    localStorage.cntrEventCosts = JSON.stringify([{ id: 'e', name: 'Booth', amount: 200 }]);
+  });
+  await page.reload(); await sleep(700);
+  const sell = async () => { await page.click('.tile .pay-add'); await sleep(100); };
+  const state = () => page.evaluate(() => ({ toast: document.querySelector('#toast').textContent, ring: document.querySelectorAll('.burst-ring').length }));
+  const at = `break even (${reducedMotion}):`;
+  await sell();
+  check(`${at} quiet while still in deficit`, !(await state()).toast.startsWith('Break even'));
+  await sell();
+  const hit = await state();
+  check(`${at} the covering sale announces it${reducedMotion === 'reduce' ? ' without the burst' : ' with the burst'}`, hit.toast.startsWith('Break even') && hit.ring === (reducedMotion === 'reduce' ? 0 : 1), hit);
+  await sleep(2600);
+  check(`${at} the burst cleans up`, (await page.locator('.burst-ring, .burst-confetti').count()) === 0);
+  await page.click('.tile .pay-undo'); await sleep(100);
+  await sell();
+  check(`${at} undo and cross again stays quiet`, !(await state()).toast.startsWith('Break even') && (await state()).ring === 0, await state());
+  await page.close();
+}
+
 await browser.close();
 done();

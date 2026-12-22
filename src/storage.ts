@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soldOutLast: false,
   compactTiles: false,
   sound: true,
+  updateCheck: true,
   theme: 'dark',
   language: 'en',
 };
@@ -425,6 +426,7 @@ export function loadSettings(): AppSettings {
     soldOutLast: stored.soldOutLast === true,
     compactTiles: stored.compactTiles === true,
     sound: typeof stored.sound === 'boolean' ? stored.sound : DEFAULT_SETTINGS.sound,
+    updateCheck: stored.updateCheck !== false,
     theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : resolveTheme(),
     language: stored.language === 'en' || stored.language === 'id' ? stored.language : initialLanguage(navigator.language, freshInstall),
   };

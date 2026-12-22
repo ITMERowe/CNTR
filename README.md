@@ -17,11 +17,12 @@
 - **Settings**: 8 currencies (IDR, USD, EUR, SGD, AUD, GBP, JPY, MYR) with an optional compact format (`Rp 1,5M`), light or dark theme, English or Bahasa Indonesia, sound effects, and backup.
 - **Tutorial**: an optional hands-on tour on practice data, offered on first launch and replayable from Settings; your own data is set aside and comes back exactly.
 - **Feedback**: haptics on every sale and action, plus optional short tones.
+- **Gacha**: a weighted wheel over a group’s variants, or a capsule machine whose prizes are your own products and categories.
 - **Accessible and offline**: the font and icons are bundled; respects the system "reduce motion" setting; Android back steps back through sheets and screens.
 
 ## Data and privacy
 
-- CNTR works fully offline. It has no server, account or sync, and does not request internet access. All data (products, the live event, past events, settings) stays on the device.
+- CNTR works fully offline. It has no server, account or sync. All data (products, the live event, past events, settings) stays on the device and is never uploaded. Internet is used only to check for a newer version (Settings → Check for updates turns it off).
 - On the phone, data is stored in an **SQLite database** in the app's private storage (`@capacitor-community/sqlite`). Older versions used WebView `localStorage`; the first launch after updating copies it into the database and verifies the copy. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#storage).
 - **Backups** (Settings → Backup): *Export backup* saves a JSON file of all data to `Documents/CNTR` and opens the share sheet; *Export sales as CSV* is for spreadsheets; *Restore from backup* checks the whole file first, keeps a copy of the current data, then replaces everything in one step. End event writes an automatic backup to `Documents/CNTR/auto` (the newest 20 are kept), and End day keeps one day backup there.
 - Android's own Auto Backup may include the app's data in the user's Google account backup if that is turned on.
@@ -141,7 +142,7 @@ The privacy policy for the store listing is [PRIVACY.md](PRIVACY.md).
 
 Before merging:
 
-1. `npm test` passes (unit tests for migration, backup validation and CSV, event and day calculations, payment methods, language, and app config such as no internet permission).
+1. `npm test` passes (unit tests for migration, backup validation and CSV, event and day calculations, payment methods, language, and app config such as the one allowed network address).
 2. `npm run build` passes (includes the TypeScript check).
 3. `npm run test:e2e` passes: browser tests of the built app (data safety with a simulated Android bridge for SQLite and backup files, core flows, Android back, the tutorial, layout and accessibility at 320–412px and landscape, motion). It serves `dist/` on port 4320 and uses Edge on Windows, Chrome elsewhere (`CNTR_BROWSER` overrides). CI runs both test commands on every push.
 4. Check the flows you touched in a phone-sized browser window, and native changes on a real device with the CI APK.

@@ -101,6 +101,7 @@ for (const width of [412, 1280]) {
   const open = () => page.evaluate(() => document.querySelector('#variantOverlay').classList.contains('open'));
   const half = async (payment) => { await page.click(`.tile-group .pay-add[data-payment="${payment}"]`); await sleep(300); };
   const minus = async (payment) => { await page.click(`.tile-group .pay-undo[data-payment="${payment}"]`); await sleep(300); };
+  check('a group tile has the variants icon', (await page.locator('.tile-group .tile-gacha').count()) > 0);
   const card = async (v) => { await page.click(`.variant-card[data-variant="${v}"]`); await sleep(300); };
   const cards = () => page.evaluate(() => [...document.querySelectorAll('.variant-card')].map((c) => `${c.querySelector('strong').textContent}${c.disabled ? '-' : ''}`).join());
   const count = (payment) => page.textContent(`.tile-group [data-counter-for="${payment}"]`);

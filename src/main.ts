@@ -14,6 +14,11 @@ import { DATA_KEYS, DROPPED_KEYS } from './migrate';
 import { pickTextFile, saveAutoBackup, saveDayBackup, saveFile, saveSafetyCopy } from './files';
 import { adjustCount, eventSummary, lastSaleAt } from './events';
 import { feedback } from './feedback';
+import { celebrateBreakEven } from './ui/celebrate';
+import { closeWheel, initGachaWheel, openWheel } from './ui/gachaWheel';
+import { capsulePool, spinPool } from './gacha';
+import { closeCapsule, initCapsule, openCapsule } from './ui/capsule';
+import { initUpdateNotice } from './update';
 import {
   addExpense,
   everyProduct,
@@ -27,7 +32,10 @@ import {
   liveDayCount,
   liveEventName,
   productColor,
+  claimBreakEven,
   recordBundle,
+  recordCapsule,
+  tileName,
   recordSale,
   removeExpense,
   removeLastSale,
@@ -109,13 +117,68 @@ let picking: { type: string; size: number; picks: Product[] } | null = null;
 // The bar vanishes on payment: a double tap must not land on the tile that was under it.
 let paidAt = 0;
 
+function announceBreakEven() {
+  showToast(t('toast.breakEven'));
+  celebrateBreakEven();
+}
+
+/** A half of an ungrouped tile: a capsule opens its machine, anything else is sold. */
+function tapTile(product: Product, payment: string) {
+  if (!product.prizes) return addSale(product, payment);
+  let newDay = false;
+  openCapsule({
+    name: product.name,
+    // The payment tapped, so it can be checked before the machine is.
+    price: `${product.price ? fmt(product.price) : t('price.free')} · ${payment}`,
+    pool: () => capsulePool(product, state.products, stockOut),
+    // Saved as the machine starts, so closing the app mid-pull loses nothing.
+    onWin: (won) => {
+      newDay = recordCapsule(product, won, payment);
+      pulse = { product: product.name, payment, direction: 'up', id: ++pulseId };
+      feedback('sale');
+    },
+    onDone: (sold) => {
+      if (!sold) return;
+      const even = claimBreakEven(1);
+      if (even) feedback('breakeven');
+      render();
+      if (even) announceBreakEven();
+      else if (newDay) showToast(t('toast.newDay', { day: liveDayCount() }));
+    },
+  });
+}
+
 function addSale(product: Product, payment: string) {
   const newDay = recordSale(product, payment);
   pulse = { product: product.name, payment, direction: 'up', id: ++pulseId };
-  feedback('sale');
+  const even = claimBreakEven(1);
+  feedback(even ? 'breakeven' : 'sale');
   render();
-  if (newDay) showToast(t('toast.newDay', { day: liveDayCount() }));
+  if (even) announceBreakEven();
+  else if (newDay) showToast(t('toast.newDay', { day: liveDayCount() }));
   else showToast(`${product.name} · ${payment}`, 900);
+}
+
+/** A Gacha half: the wheel, then the sale of what it lands on. */
+function spinGacha(pool: Product[], payment: string) {
+  let newDay = false;
+  openWheel({
+    pool,
+    title: [pool[0].group, payment, pool[0].price ? fmt(pool[0].price) : t('price.free')].join(' · '),
+    // Saved at once, so closing the app mid-spin loses nothing; the screen catches up when the result is closed.
+    onSpin: (winner) => {
+      newDay = recordSale(winner, winner.price === 0 ? FREE_PAYMENT : payment);
+      pulse = { product: winner.name, payment, direction: 'up', id: ++pulseId };
+      feedback('sale');
+    },
+    onDone: () => {
+      const even = claimBreakEven(1);
+      if (even) feedback('breakeven');
+      render();
+      if (even) announceBreakEven();
+      else if (newDay) showToast(t('toast.newDay', { day: liveDayCount() }));
+    },
+  });
 }
 
 function undoSale(product: Product, payment: string) {
@@ -170,7 +233,9 @@ function renderBundlePills() {
 }
 
 /** Stock behaviour (sold out, restock) only for products of Stock categories. */
-const isOut = (product: Product) => isStock(state.categories, product) && soldOut(product);
+const stockOut = (product: Product) => isStock(state.categories, product) && soldOut(product);
+/** A capsule is out when nothing it can win is left. */
+const isOut = (product: Product): boolean => (product.prizes ? !capsulePool(product, state.products, stockOut).length : stockOut(product));
 
 /** When the pick bar last closed: it covers the category chips and tab bar, so a double tap on Pay must not land its second tap on either. */
 let pickBarClosedAt = 0;
@@ -275,6 +340,7 @@ function dropPick(index: number) {
 }
 
 function pick(product: Product) {
+  if (product.prizes) return showToast(t('gacha.noBundle'));
   const bundle = activeBundle();
   if (!picking || !bundle || picking.picks.length >= bundle.size) return;
   const refuse = (message: string) => {
@@ -297,8 +363,10 @@ function payBundle(payment: string) {
   paidAt = Date.now();
   const newDay = recordBundle(picks, bundle.price, payment);
   pulse = null;
-  feedback('sale');
+  const even = claimBreakEven(picks.length);
+  feedback(even ? 'breakeven' : 'sale');
   render();
+  if (even) return announceBreakEven();
   showToast(newDay ? t('toast.newDay', { day: liveDayCount() }) : t('bundle.sold', { payment }));
 }
 
@@ -312,7 +380,7 @@ function pickCounts() {
 function salesCounts() {
   const counts = new Map<string, number>();
   for (const sale of todayLiveSales()) {
-    const key = `${sale.payment}\u0000${sale.product}`;
+    const key = `${sale.payment}\u0000${tileName(sale)}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
@@ -329,7 +397,7 @@ function sellProducts() {
   if (!autoSort && !soldOutLast) return state.products;
   if (!sellOrder || activeScreenId() !== 'salesScreen') {
     const sold = new Map<string, number>();
-    for (const sale of todayLiveSales()) sold.set(sale.product, (sold.get(sale.product) ?? 0) + 1);
+    for (const sale of todayLiveSales()) sold.set(tileName(sale), (sold.get(tileName(sale)) ?? 0) + 1);
     // A group sorts by its variants' units together, and stays one tile.
     const units = (tile: Product[]) => tile.reduce((sum, product) => sum + (sold.get(product.name) ?? 0), 0);
     // A group is sold out only when every variant is.
@@ -374,6 +442,13 @@ const choices = (key: string, payment: string) => state.products.filter((product
 function chooseVariant(members: Product[], payment: string, mode: 'add' | 'undo') {
   const key = groupKey(members[0]);
   if (mode === 'undo') return undoInGroup(key, payment);
+  if (members[0].gacha) {
+    // A bundle pick would let the prize be chosen.
+    if (picking) return showToast(t('gacha.noBundle'));
+    const pool = spinPool(members, isOut);
+    // Nothing left to win: the variant sheet, to restock.
+    if (pool.length) return spinGacha(pool, payment);
+  }
   choosing = { key, payment };
   el.variantTitle.textContent = [members[0].group, picking ? '' : payment].filter(Boolean).join(' · ');
   renderVariants();
@@ -384,7 +459,7 @@ function chooseVariant(members: Product[], payment: string, mode: 'add' | 'undo'
 function undoInGroup(key: string, payment: string) {
   if (picking) return dropPick(picking.picks.map(groupKey).lastIndexOf(key));
   const members = state.products.filter((product) => groupKey(product) === key);
-  const sale = [...todayLiveSales()].reverse().find((item) => item.payment === payment && members.some((product) => product.name === item.product));
+  const sale = [...todayLiveSales()].reverse().find((item) => item.payment === payment && members.some((product) => product.name === tileName(item)));
   const product = members.find((item) => item.name === sale?.product);
   if (product) undoSale(product, payment);
 }
@@ -433,12 +508,12 @@ function render() {
       picking: picking ? { counts: pickCounts(), onPick: pick, onUnpick: (product: Product) => dropPick(picking!.picks.map((item) => item.id).lastIndexOf(product.id)) } : undefined,
       counts: salesCounts(),
       pulse,
-      onAdd: addSale,
+      onAdd: tapTile,
       onUndo: undoSale,
       onEdit: (product: Product) => openProductEditor(state.products.indexOf(product)),
       onChoose: chooseVariant,
       onAddProduct: () => openProductEditor(-1),
-      onRestock: openRestock,
+      onRestock: (product: Product) => (product.prizes ? showToast(t('stock.soldOut')) : openRestock(product)),
       isOut,
       stocked: (product: Product) => isStock(state.categories, product),
     }),
@@ -1228,6 +1303,9 @@ function wireDialogs() {
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     if (el.variantOverlay.classList.contains('open')) closeVariants();
+    if (document.querySelector('#prizeOverlay.open')) document.getElementById('prizeCloseBtn')!.click();
+    if (document.querySelector('#gachaOverlay.open')) closeWheel();
+    if (document.querySelector('#capsuleOverlay.open')) closeCapsule();
     if (el.pastEventsOverlay.classList.contains('open')) closeSheet(el.pastEventsOverlay);
     if (el.addOverlay.classList.contains('open')) closeSheet(el.addOverlay);
     if (el.saveModalOverlay.classList.contains('open')) closeSaveModal();
@@ -1571,6 +1649,7 @@ async function start() {
   hydrateIcons();
   // The installed app's version on the phone (e.g. 0.1.42 from CI); package.json in the browser.
   el.aboutVersion.textContent = isNative ? (await App.getInfo().catch(() => ({ version: packageVersion }))).version : `${packageVersion} (browser)`;
+  initUpdateNotice(el.aboutVersion.textContent);
   wireNavigation();
   wireHeader();
   wireSettings();
@@ -1578,6 +1657,8 @@ async function start() {
   wireSheetFade();
   wireBackup();
   initProductEditor(productsChanged);
+  initGachaWheel();
+  initCapsule();
   initCategoryEditor(productsChanged);
   onClick(el.startTutorialBtn, confirmStartTutorial);
   openScreen(activeScreenId());

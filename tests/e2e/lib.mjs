@@ -12,6 +12,8 @@ export async function launch({ welcome = false, folds = false } = {}) {
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
     const context = await newContext(options);
+    // A native-mode page asks GitHub for the newest version when Settings opens: never for real from a test.
+    await context.route('https://api.github.com/**', (route) => route.abort());
     await context.addInitScript(() => localStorage.setItem('cntrMeta.tutorialOffered', 'test'));
     // Categories on Products start folded; suites that aren't about that get them open (folds: true keeps the app's way).
     if (!folds) await context.addInitScript(() => new MutationObserver(() => document.querySelectorAll('.category-fold:not([data-opened])').forEach((fold) => { fold.dataset.opened = ''; fold.open = true; })).observe(document, { childList: true, subtree: true }));

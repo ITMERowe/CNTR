@@ -2,7 +2,7 @@
 // and call these functions, then re-render.
 import { splitPrice, undoTarget } from './bundle';
 import { generateUUID } from './data';
-import { breakTime, defaultEventName, saleTime, snapshotProducts, splitDays, todaySales } from './events';
+import { breakTime, crossesBreakEven, defaultEventName, saleTime, snapshotProducts, splitDays, todaySales } from './events';
 import * as storage from './storage';
 import { loadedCategories } from './migrate';
 import { isStock } from './categories';
@@ -196,10 +196,26 @@ function startSale() {
   return { newDay, timestamp: saleTime(now, state.liveEvent.dayBreaks) };
 }
 
+/** True once per event: the `added` sales just recorded took it out of deficit. */
+export function claimBreakEven(added: number) {
+  if (state.liveEvent.brokeEven || !crossesBreakEven(state.sales, added, state.eventCosts, everyProduct())) return false;
+  state.liveEvent = { ...state.liveEvent, brokeEven: true };
+  storage.saveLiveEvent(state.liveEvent);
+  return true;
+}
+
 /** Records a sale. Returns true if it started a new day. */
 export function recordSale(product: Product, payment: string) {
   const { newDay, timestamp } = startSale();
   state.sales.push({ product: product.name, productId: product.id, price: product.price, cost: product.cost, payment, timestamp, stockTaken: addStock(product.id, -1) });
+  saveSales();
+  return newDay;
+}
+
+/** A capsule pull: what was won is sold at the pull's price, with its own cost and stock. Returns true if it started a new day. */
+export function recordCapsule(capsule: Product, won: Product, payment: string) {
+  const { newDay, timestamp } = startSale();
+  state.sales.push({ product: won.name, productId: won.id, price: capsule.price, cost: won.cost, payment, timestamp, gachaId: capsule.id, stockTaken: addStock(won.id, -1) });
   saveSales();
   return newDay;
 }
@@ -215,9 +231,12 @@ export function recordBundle(picks: Product[], price: number, payment: string) {
 }
 
 /** The sales a minus would remove now (never one from an ended day): none, one, or a whole bundle. */
+/** The tile a sale belongs to: a capsule pull counts (and is undone) on the capsule, not on what it won. */
+export const tileName = (sale: SaleRecord) => (sale.gachaId && state.products.find((product) => product.id === sale.gachaId)?.name) || sale.product;
+
 function undoSales(productName: string, payment: string) {
   const today = todayLiveSales();
-  const target = undoTarget(today, productName, payment);
+  const target = undoTarget(today, productName, payment, tileName);
   if (!target) return [];
   return target.bundleId ? today.filter((sale) => sale.bundleId === target.bundleId) : [target];
 }

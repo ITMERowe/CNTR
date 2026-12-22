@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyCategoryPrice, categoryOf, GENERAL, inCategory, intoCategory, intoDefault, isStock, migrateToCategories, moveBlocked, placedName, renameCategory, repairCategories, shortName, withCategory } from '../src/categories.ts';
-import { categoryUpdate, loadedCategories, updateBlocked, updatedValues } from '../src/migrate.ts';
+import { categoryUpdate, loadedCategories, updateBlocked } from '../src/migrate.ts';
 import type { Category, Product } from '../src/types.ts';
 
 const p = (over: Partial<Product>): Product => ({ id: over.name, price: 1, cost: 0, color: '#000000', name: 'x', ...over });
@@ -87,7 +87,7 @@ test('stored update: an old-format map gets the three new keys; sales untouched;
     ['cntrStockBundles', JSON.stringify([{ type: 'Poster', size: 3, price: 90000 }])],
     ['cntrSales', sales],
   ]);
-  const out = updatedValues(stored)!;
+  const out = (categoryUpdate(stored)?.values ?? null)!;
   assert.deepEqual([...out.keys()].sort(), ['cntrCategories', 'cntrProductHistory', 'cntrProducts']);
   assert.deepEqual(JSON.parse(out.get('cntrCategories')!), [
     { name: 'Poster', counting: 'stock', pricing: 'product', bundle: { size: 3, price: 90000 } },
@@ -95,8 +95,8 @@ test('stored update: an old-format map gets the three new keys; sales untouched;
   ]);
   assert.deepEqual(JSON.parse(out.get('cntrProducts')!).map((x: Product) => [x.name, x.price, x.stock]), [['Mug', 20000, undefined], ['Poster Rin', 35000, 3]]);
   assert.equal(stored.get('cntrSales'), sales);
-  assert.equal(updatedValues(new Map([...stored, ['cntrCategories', '[]']])), null);
-  assert.equal(updatedValues(new Map([['cntrSales', sales]])), null);
+  assert.equal((categoryUpdate(new Map([...stored, ['cntrCategories', '[]']]))?.values ?? null), null);
+  assert.equal((categoryUpdate(new Map([['cntrSales', sales]]))?.values ?? null), null);
 });
 
 test('a damaged old list: no update, and the repaired categories are kept in memory only', () => {
@@ -106,7 +106,7 @@ test('a damaged old list: no update, and the repaired categories are kept in mem
     ['cntrStockProductHistory', '{damaged'],
   ]);
   const before = new Map(stored);
-  assert.equal(updatedValues(stored), null);
+  assert.equal((categoryUpdate(stored)?.values ?? null), null);
   const loaded = loadedCategories(stored, [p({ name: 'Mug' })]);
   assert.deepEqual(loaded.categories, [{ name: GENERAL, counting: 'simple', pricing: 'product' }]);
   assert.equal(loaded.save, false);

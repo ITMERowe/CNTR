@@ -453,16 +453,6 @@ p {
   transform: scale(0.96);
 }
 
-.icon-btn-solid {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.icon-btn-solid:active {
-  background: var(--accent);
-  opacity: 0.85;
-}
-
 .icon-btn-soft {
   background: var(--surface-2);
 }
@@ -601,7 +591,6 @@ p {
   --ink: #ffffff;
   --ink-soft: rgba(255, 255, 255, 0.16);
   --ink-faint: rgba(255, 255, 255, 0.09);
-  --ink-line: rgba(255, 255, 255, 0.4);
   position: relative;
   background: var(--tile);
   color: var(--ink);
@@ -811,6 +800,7 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
+/* Fainter than before: the whole half is already the tappable button, this is just a hint. */
 .roll-up {
   animation: roll-up var(--dur-2) var(--ease-out);
 }
@@ -819,7 +809,6 @@ p {
   animation: roll-down var(--dur-2) var(--ease-out);
 }
 
-/* Fainter than before: the whole half is already the tappable button, this is just a hint. */
 .pay-plus {
   grid-column: 2;
   grid-row: 1;
@@ -1029,16 +1018,6 @@ p {
   font-size: var(--fs-sm);
 }
 
-.page-sub {
-  margin: calc(var(--s2) * -1) 0 var(--s3);
-}
-
-.unsold {
-  margin-top: var(--s4);
-  padding-top: var(--s3);
-  border-top: 1px solid var(--line);
-}
-
 .report-hero {
   min-width: 0;
   display: flex;
@@ -1216,17 +1195,6 @@ p {
   display: flex;
   align-items: center;
   gap: var(--s3);
-}
-
-.row-icon {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: var(--r-md);
-  display: grid;
-  place-items: center;
-  background: var(--surface-2);
-  color: var(--text-2);
 }
 
 /* History rows: the event's start date in place of a generic icon, so rows are told apart at a glance. */
@@ -2060,6 +2028,31 @@ div.product-edit-btn:active {
   border-bottom: 0;
 }
 
+/* Gacha's own options: indented and smaller, joined to the Gacha row by having no line between them. */
+.group-row:has(+ #gachaOptions) {
+  border-bottom: 0;
+}
+
+#gachaOptions .group-row {
+  min-height: 48px;
+  padding-block: var(--s1);
+  padding-left: var(--s8);
+  border-bottom: 0;
+}
+
+#gachaOptions .group-row-label {
+  font-size: var(--fs-sm);
+}
+
+#gachaOptions .switch {
+  scale: 0.85;
+  transform-origin: right center;
+}
+
+#gachaOptions {
+  padding-bottom: var(--s2);
+}
+
 .group-row-label {
   flex: 1;
   min-width: 0;
@@ -2075,6 +2068,8 @@ div.product-edit-btn:active {
 }
 
 .group-link {
+  color: inherit; /* the update notice is a link */
+  text-decoration: none;
   transition: background-color var(--dur-tap);
 }
 
@@ -2505,7 +2500,6 @@ div.product-edit-btn:active {
   --ink: #1e1e1e;
   --ink-soft: rgba(0, 0, 0, 0.14);
   --ink-faint: rgba(0, 0, 0, 0.08);
-  --ink-line: rgba(0, 0, 0, 0.3);
 }
 
 .color-swatch.on-light {
@@ -3926,20 +3920,6 @@ body.is-editing-event .content {
   }
 }
 
-@keyframes roll-up {
-  from {
-    opacity: 0;
-    transform: translateY(60%);
-  }
-}
-
-@keyframes roll-down {
-  from {
-    opacity: 0;
-    transform: translateY(-60%);
-  }
-}
-
 /* The page under the circle is live: a colour easing in there repaints it every frame and shows the old theme's colours. */
 :root[data-reveal] *,
 :root[data-reveal] *::before,
@@ -4825,7 +4805,6 @@ body.is-picking .content {
   --ink: var(--text);
   --ink-soft: var(--surface-2);
   --ink-faint: var(--surface-2);
-  --ink-line: var(--line-strong);
   background: var(--surface-1);
   background: color-mix(in srgb, var(--tile) 18%, var(--bg));
   outline: 1px dashed var(--text-3);
@@ -4947,4 +4926,320 @@ body.is-picking .content {
   top: calc(-1 * var(--s1));
   right: calc(-1 * var(--s1));
   box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* Break-even burst (src/ui/celebrate.ts): over the revenue figure, never in a tap's way. */
+.burst-ring,
+.burst-confetti {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.burst-confetti {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.burst-ring {
+  width: 90px;
+  height: 90px;
+  margin: -45px;
+  border: 3px solid var(--positive);
+  border-radius: var(--r-pill);
+}
+
+/* Gacha: the wheel fills the screen (src/ui/gachaWheel.ts). Slice colours are the method tokens, used only as distinct hues. */
+.sheet.gacha-sheet {
+  max-height: 100dvh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  border-radius: 0;
+}
+
+/* The wheel sits in the middle of the screen whatever is around it. */
+.gacha-box {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  /* As wide as the screen allows, leaving the title above and the result and button below. */
+  width: min(100% - 2 * var(--s2), 440px, max(220px, 100dvh - 300px));
+  aspect-ratio: 1;
+}
+
+.gacha-box {
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.gacha-box svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* A box shadow on the round box is drawn once; a filter on the SVG was recomputed every frame of the spin. */
+.gacha-box {
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.12);
+}
+
+.gacha-box #gachaWheel {
+  will-change: transform;
+}
+
+/* Owner's reference: dark rim that holds the pegs, flat folded slices, white cap. Fixed colours in both themes. */
+.gacha-rim {
+  fill: #1e1e1e;
+}
+
+.gacha-fold {
+  fill: rgba(0, 0, 0, 0.022);
+  stroke: none !important; /* the slices' separator line would harden its edge */
+}
+
+.gacha-peg {
+  fill: #fff;
+}
+
+/* Each section is outlined in the rim's colour. */
+.gacha-box #gachaWheel > path,
+.gacha-box #gachaWheel > circle:not(.gacha-peg) {
+  stroke: #1e1e1e;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.gacha-label {
+  font-weight: var(--fw-bold);
+  text-anchor: end;
+  dominant-baseline: central;
+}
+
+.gacha-hub {
+  fill: #fff;
+}
+
+/* A tag over the rim, pointing in. */
+.gacha-pointer {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 18px;
+  height: 34px;
+  margin-left: -9px;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
+  transform-origin: 50% 20%;
+}
+
+.gacha-result {
+  margin-top: auto;
+  display: grid;
+  justify-items: center;
+  min-height: 76px;
+  color: var(--text-3);
+}
+
+.gacha-result strong {
+  color: var(--text);
+  font-size: var(--fs-xl);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.gacha-result.is-shown {
+  animation: gacha-in var(--dur-3) var(--ease-emphasis);
+}
+
+.gacha-result.is-grand {
+  color: var(--accent);
+  font-weight: var(--fw-bold);
+}
+
+@keyframes gacha-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gacha-result.is-shown {
+    animation: none;
+  }
+}
+
+/* The grand prize mark takes its own line under the numbers. */
+.variant-nums:has(.variant-grand:not([hidden])) {
+  flex-wrap: wrap;
+}
+
+.variant-grand {
+  flex: 1 0 100%;
+}
+
+/* The capsule machine fills the screen (src/ui/capsule.ts); its own page styles the inside. */
+.sheet.capsule-sheet {
+  display: block;
+  position: relative;
+  max-width: none;
+  max-height: 100dvh;
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: #1e1e1e;
+}
+
+/* No grab handle or scroll fade: the frame is the whole sheet. */
+.sheet.capsule-sheet::before,
+.capsule-overlay::before,
+.capsule-overlay::after {
+  display: none;
+}
+
+.capsule-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.capsule-sheet iframe {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.capsule-sheet #capsuleCloseBtn {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--s2));
+  right: var(--s3);
+}
+
+.tile-gacha .icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.12em;
+}
+
+.prize-search {
+  margin-bottom: var(--s3);
+}
+
+.prize-row {
+  gap: var(--s2);
+  min-height: 60px;
+}
+
+/* A category's own row: tap it to open; its tick, weight and star stay their own targets. */
+.prize-group > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.prize-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.prize-group > summary > .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--text-3);
+  transition: rotate var(--dur-1) var(--ease-out);
+}
+
+.prize-group[open] > summary > .icon {
+  rotate: 90deg;
+}
+
+.prize-tick {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.prize-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.prize-item {
+  background: var(--surface-2);
+}
+
+/* Weight and star matter only for what is picked. */
+.prize-row:not(.is-picked) .prize-weight,
+.prize-row:not(.is-picked) .prize-grand {
+  display: none;
+}
+
+/* Fixed columns, so the header sits over them on category and item rows alike. */
+.prize-header {
+  min-height: 0;
+  padding-block: var(--s2);
+  gap: var(--s2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--text-3);
+}
+
+.prize-col-weight,
+.prize-col-grand {
+  text-align: center;
+}
+
+.prize-col-weight {
+  width: 56px;
+}
+
+.prize-row .prize-grand,
+.prize-col-grand {
+  width: 48px;
+  justify-content: center;
+}
+
+/* The room a category row's arrow takes. */
+.prize-header::after,
+.prize-item::after {
+  content: '';
+  width: 18px;
+  flex: none;
+}
+
+.prize-weight {
+  width: 56px;
+  text-align: center;
+}
+
+.prize-row .variant-picture,
+.prize-row .variant-picture-add {
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  flex: none;
+}
+
+@keyframes roll-up {
+  from {
+    opacity: 0;
+    transform: translateY(60%);
+  }
+}
+
+@keyframes roll-down {
+  from {
+    opacity: 0;
+    transform: translateY(-60%);
+  }
 }

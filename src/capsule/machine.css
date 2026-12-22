@@ -1,0 +1,88 @@
+/* woff2 only: every WebView that runs this screen reads it. */
+@font-face{font-family:'Dela Gothic One';font-style:normal;font-weight:400;font-display:swap;src:url('@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2') format('woff2')}
+  :root{
+    --ink:#3d2470; --bg:#ffffff; --cream:#fff8ee; --butter:#ffe27a;
+    --mint:#a8f0cf;
+    --pop:cubic-bezier(.2,.9,.25,1.25); --out:cubic-bezier(.2,.8,.2,1);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#1e1e1e;font-family:"Plus Jakarta Sans Variable",system-ui,sans-serif;color:var(--ink);overflow:hidden}
+
+  /* ---------- pure-white hovering gacha stage ---------- */
+  .app{position:fixed;inset:0;display:grid;place-items:center;padding:18px 16px 64px;background:#ffffff;will-change:transform,filter;
+       transition:filter .55s var(--out),transform .55s var(--out)}
+  .app.recede{filter:blur(8px) saturate(.8);transform:scale(.93)}
+  .stage-wrap{position:relative;width:min(460px,100%);display:flex;flex-direction:column;align-items:center;text-align:center}
+  .mstage{position:relative;width:100%}
+  .mcanvas{display:block;width:100%;height:min(540px,74vh);min-height:380px;touch-action:none}
+  button.mcanvas{appearance:none;border:0;padding:0;background:none;cursor:pointer}
+  button.mcanvas:focus-visible{outline:3px solid #fd6e6e;outline-offset:-6px}
+
+  /* ---------- pull overlay ---------- */
+  #dim{position:fixed;inset:0;background:#3d2470;opacity:0;pointer-events:none;transition:opacity .5s var(--out),background-color .5s}
+  #gl{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
+  #gl.live{pointer-events:auto;cursor:grab}
+  #gl.live:active{cursor:grabbing}
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+
+  .result{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));width:min(380px,calc(100% - 32px));
+          transform:translate(-50%,140%);transition:transform .5s var(--pop);background:var(--cream);border:3px solid var(--ink);
+          border-radius:26px;box-shadow:0 7px 0 var(--ink);padding:16px 18px 18px;text-align:center}
+  .result.show{transform:translate(-50%,0)}
+  .tag-row{display:inline-flex;align-items:center;gap:6px;justify-content:center}
+  .tag{display:inline-block;font-weight:700;font-size:13px;letter-spacing:.06em;padding:5px 12px;border:3px solid var(--ink);border-radius:999px;background:var(--butter)}
+  .tag.holo{background:linear-gradient(115deg,#eef3ff 0%,#a8e6ff 20%,#ffc2ee 40%,#fff2b2 60%,#b4ffd9 80%,#d7c0ff 100%);background-size:220% 220%;animation:holoShift 2.2s linear infinite}
+  @keyframes holoShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  .result h2{margin:10px 0 2px;font-size:28px;line-height:1.05}
+  .result p{margin:0 0 14px;font-size:14px;opacity:.75}
+  .again{appearance:none;font:inherit;font-weight:700;font-size:17px;color:var(--ink);background:var(--mint);border:3px solid var(--ink);
+         border-radius:999px;padding:11px 26px;box-shadow:0 5px 0 var(--ink);cursor:pointer;transition:transform .12s,box-shadow .12s}
+  .again:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+  /* CNTR style: dark shell, coral accent, flat, no heavy outlines. */
+  :root{--ink:#141414;--bg:#1e1e1e;--cream:#252526}
+  html,body{background:#1e1e1e;color:#e7e7e7}
+  .app{background:#1e1e1e;padding:0}
+  .mcanvas{height:min(680px,86vh)}
+  .result{background:#252526;color:#e7e7e7;border:1px solid rgba(255,255,255,.14);border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .tag,.tag.holo{border:0;background:#37373d!important;color:#e7e7e7;animation:none}
+  .again{background:#fd6e6e;color:#2b0d0d;border:0;border-radius:14px;box-shadow:none;min-height:44px;width:100%}
+  .again:active{transform:scale(.97);box-shadow:none}
+  .again:focus{outline:none}
+  .again:focus-visible{outline:2px solid #e7e7e7;outline-offset:2px}
+  .pile{position:absolute;top:0;left:50%;height:100%;aspect-ratio:394/680;translate:-50% 0}
+  .pile img{position:absolute;height:auto}
+  /* One light from the top left over everything, cut to the machine's own shape. */
+  .pile.light{-webkit-mask:url(../../machine/base.png) center/100% 100% no-repeat;mask:url(../../machine/base.png) center/100% 100% no-repeat;
+    background:linear-gradient(118deg,rgba(255,244,230,.28) 0%,rgba(255,244,230,0) 34%,rgba(26,20,48,0) 58%,rgba(26,20,48,.3) 100%)}
+  .mcanvas{position:relative}
+  /* The turned machine sits left of its own middle; shifted by a share of its height so it centres at any size. */
+  .mstage{translate:calc(min(680px,86vh) * .0145) 0;scale:1.1}
+  /* The front-facing machine (mockups/star-pull/front.html); the button over it only takes the taps. */
+  .mstage{translate:none;scale:1;display:flex;justify-content:center}
+  .mcanvas{position:relative;width:100%;height:min(680px,90vh)}
+  #front{position:absolute;top:0;bottom:0;left:50%;aspect-ratio:394/680;translate:-50% 0;pointer-events:none}
+  #front svg,#front .balls{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  #front .balls img{position:absolute}
+  #front text{font-family:"Dela Gothic One",Impact,sans-serif;text-anchor:middle;dominant-baseline:central;fill:#141414;stroke:#fff;stroke-width:6;stroke-linejoin:round;paint-order:stroke}
+  #front #handle{transform-origin:272px 458px}
+  #front #cap{opacity:0;transform-box:fill-box;transform-origin:center}
+  #flap{transform-box:fill-box;transform-origin:top}
+  /* The whole screen is the machine. */
+  .app{background:#1e1e1e;padding:0}
+  #front svg text{fill:#e7e7e7;stroke:#141414}
+  .stage-wrap{width:100%;height:100%;justify-content:center}
+  .mstage{width:100%;height:100%;translate:none;scale:1}
+  .mcanvas{height:100%;min-height:0}
+  #front{position:absolute;inset:max(8px,env(safe-area-inset-top)) 0 max(8px,env(safe-area-inset-bottom));left:50%;width:min(100%,calc((100vh - 16px)*394/780));aspect-ratio:auto;translate:-50% 0}
+  #front svg{overflow:visible}
+  #front{container-type:size}
+  #front > svg{position:absolute;left:0;top:50%;width:100cqw;height:calc(100cqw*780/394);translate:0 -50%}
+  /* the same capsule sprites, 1.22x, resting on the window's floor */
+  #front .balls{position:absolute;inset:auto;left:-11cqw;width:122cqw;height:calc(122cqw*680/394);top:calc(50% - 100cqw*780/394/2 + 100cqw*117/394)}
+  #front svg .tap text{font-size:29px;fill:#fd6e6e;stroke:#fff;stroke-width:7}
+  #front svg .tap text.under{fill:#141414;stroke:#141414}
+  #front .tap{transform-origin:286px 744px;animation:tap 1.4s ease-in-out infinite}
+  @keyframes tap{0%,60%,100%{scale:1}70%{scale:1.14;rotate:3deg}80%{scale:.96;rotate:-3deg}90%{scale:1.05}}
+  @media (prefers-reduced-motion:reduce){#front .tap{animation:none}}
+
+.result h2{margin-bottom:14px}

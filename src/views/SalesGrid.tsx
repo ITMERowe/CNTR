@@ -92,11 +92,15 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
     );
   };
 
+  // Tapping a gacha tile opens a machine or a wheel, so it says so before the tap.
+  const cue = (product: Product) => (product.prizes || product.gacha) && <span class="tile-gacha" role="img" aria-label={t('gacha.title')}><Icon name="gacha" /></span>;
+  // A group says its halves open a variant sheet; a gacha group already has its dice.
+  const groupCue = (product: Product) => cue(product) || <span class="tile-gacha" role="img" aria-label={t('product.variant')}><Icon name="variants" /></span>;
   const row = (product: Product) => <TilePay product={product} counts={counts} pulse={pulse} onAdd={onAdd} onUndo={onUndo} onRestock={onRestock} out={isOut(product)} />;
   const head = (product: Product) => (
     <div class="tile-head">
       <div class="tile-meta">
-        <h2 class={nameClass(title(product))}>{title(product)}</h2>
+        <h2 class={nameClass(title(product))}>{cue(product)}{title(product)}</h2>
         <Price stocked={counted(product)} product={product} out={isOut(product)} />
       </div>
       <button class="tile-edit settings-btn" type="button" aria-label={t('edit.named', { name: product.name })} onClick={() => onEdit(product)}>
@@ -133,7 +137,7 @@ export function SalesGrid({ products, counts, pulse, onAdd, onUndo, onEdit, onCh
           <article class={`${className} tile-group`} key={`group:${groupKey(first)}`} data-product={first.name} data-group={first.group} style={style}>
             <div class="tile-head">
               <div class="tile-meta">
-                <h2 class={nameClass(groupTitle(first))}>{groupTitle(first)}</h2>
+                <h2 class={nameClass(groupTitle(first))}>{groupCue(first)}{groupTitle(first)}</h2>
                 {out ? <span class="tile-stock">{t('stock.soldOut')}</span> : <span class="product-price">{price || tn('count.variant', tile.length)}</span>}
               </div>
               <button class="tile-edit settings-btn" type="button" aria-label={t('edit.named', { name: first.group })} onClick={() => onEdit(first)}>
@@ -176,13 +180,13 @@ function TilePay({ product, members, methods, counts, pulse, onAdd, onUndo, onRe
               type="button"
               data-payment={payment}
               data-action="plus"
-              aria-label={members && !out ? t('sell.chooseLabel', { name: product.name, payment }) : out ? t('stock.restockTitle', { name: product.name }) : t('sell.addLabel', { payment, name: product.name, count })}
+              aria-label={members && !out ? t('sell.chooseLabel', { name: product.name, payment }) : out ? (product.prizes ? `${product.name}: ${t('stock.soldOut')}` : t('stock.restockTitle', { name: product.name })) : t('sell.addLabel', { payment, name: product.name, count })}
               onClick={() => (out ? onRestock(product) : onAdd(product, payment))}
             >
               <span class="pay-label">
                 {/* A half with sales keeps its method, so its undo stays readable. */}
-                <Icon name={out && !count ? 'plus' : (PAYMENT_ICONS[payment] ?? 'banknote')} />
-                <span class="pay-name">{out && !count ? t('stock.restockShort') : payment}</span>
+                <Icon name={out && !count && !product.prizes ? 'plus' : (PAYMENT_ICONS[payment] ?? 'banknote')} />
+                <span class="pay-name">{out && !count ? t(product.prizes ? 'stock.soldOut' : 'stock.restockShort') : payment}</span>
               </span>
               <span class="pay-count" aria-hidden="true">
                 {/* Re-keying on each change restarts the roll animation. */}

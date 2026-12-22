@@ -1,7 +1,7 @@
 // Event maths: days, totals, History edits. Run with `npm test`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adjustCount, breakTime, defaultEventName, eventSummary, formatDay, lastSaleAt, saleTime, snapshotProducts, splitDays, todaySales, withLinkedCosts } from '../src/events.ts';
+import { crossesBreakEven, adjustCount, breakTime, defaultEventName, eventSummary, formatDay, lastSaleAt, saleTime, snapshotProducts, splitDays, todaySales, withLinkedCosts } from '../src/events.ts';
 import { setLanguage } from '../src/i18n.ts';
 import type { PastEvent, SaleRecord } from '../src/types.ts';
 
@@ -170,4 +170,21 @@ test('bundles: minus takes a single first, then the whole bundle of that day; pl
   assert.equal(added.sales[1].price, 35000);
   assert.equal(added.sales[1].bundleId, undefined);
   assert.equal(snapshotProducts([bundled('Poster', T1)], [product])[0].price, 35000);
+});
+
+test('break even: only the sale that lifts the event out of deficit, and only with expenses', () => {
+  const sale = { product: 'A', price: 100, cost: 40, payment: 'Cash', timestamp: new Date() };
+  const rent = [{ id: 'e', name: 'Rent', amount: 120 }];
+  assert.equal(crossesBreakEven([sale], 1, rent), false);
+  assert.equal(crossesBreakEven([sale, sale], 1, rent), true); // exactly even
+  assert.equal(crossesBreakEven([sale, sale, sale], 1, rent), false); // already even before
+  assert.equal(crossesBreakEven([sale, sale, sale], 2, rent), true); // a bundle
+  assert.equal(crossesBreakEven([sale], 1, []), false);
+  assert.equal(crossesBreakEven([sale], 1, [{ id: 'e', name: 'Free', amount: 0 }]), false);
+});
+
+test('a capsule win never prices a History edit at the pull price', () => {
+  const known = [{ id: 'a', name: 'Sticker', price: 15000, cost: 4000, color: '#fff' }];
+  const sales = [{ product: 'Sticker', productId: 'a', price: 50000, cost: 4000, payment: 'Cash', timestamp: '2026-01-01T00:00:00.000Z', gachaId: 'g' }];
+  assert.equal(snapshotProducts(sales, known)[0].price, 15000);
 });

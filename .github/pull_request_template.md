@@ -15,7 +15,7 @@
 
 - [ ] New or changed text is in `src/i18n.ts` in English **and** Bahasa Indonesia
 - [ ] Stored data stays compatible (or there's a migration with tests)
-- [ ] Works offline; no new network access or permissions
+- [ ] Works offline; no new network access or permissions beyond the update check
 - [ ] Destructive actions ask first
 - [ ] Light and dark theme checked; text keeps its contrast
 - [ ] `CHANGELOG.md` updated for user-visible changes

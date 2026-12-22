@@ -11,7 +11,7 @@
 
 - **First install:** Android asks to allow installing apps from your browser or file manager; allow it once.
 - **Updating:** export a backup first (Settings → Backup → Export backup). Your sales, products and events stay on the phone and carry over.
-- CNTR works offline: no account, no internet access, no tracking.
+- CNTR works offline: no account, no tracking; internet is used only to check for a new version.
 
 <details>
 <summary><strong>Main changes</strong></summary>

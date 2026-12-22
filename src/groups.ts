@@ -54,6 +54,8 @@ export interface VariantRow {
   cost: number;
   stock?: number;
   image?: string;
+  weight?: number;
+  grandPrize?: boolean;
 }
 
 const filled = (rows: VariantRow[]) => rows.filter((row) => row.id || row.variant.trim() || row.price || row.cost || row.stock || row.image);
@@ -65,7 +67,7 @@ export type GroupPlan = { ok: true; save: Product[]; remove: Product[] } | { ok:
  * What saving the group form changes, or why it can't (then nothing is saved). `members` are the group's products before
  * the edit; `others` every other product, active or hidden. Existing variants keep their ids, so sales and expense links follow.
  */
-export function planGroup(groupName: string, rows: VariantRow[], shared: { color: string; payments: string[]; type?: string; stock?: boolean }, members: Product[], others: Product[]): GroupPlan {
+export function planGroup(groupName: string, rows: VariantRow[], shared: { color: string; payments: string[]; type?: string; stock?: boolean; gacha?: boolean; wheelSized?: boolean; showOdds?: boolean }, members: Product[], others: Product[]): GroupPlan {
   const group = groupName.trim();
   if (!group) return { ok: false, error: 'groupName' };
   const kept = filled(rows);
@@ -81,7 +83,14 @@ export function planGroup(groupName: string, rows: VariantRow[], shared: { color
     // Only a changed name is checked: older data may hold names differing only in case, and those must stay editable.
     if (name !== before?.name && nameTaken(name, others)) return { ok: false, error: 'nameTaken', name };
     // `type` undefined (not left out) so a variant moved to General drops it; in a Simple category an existing variant keeps its stock number, a new one gets none.
-    save.push({ ...before, id: before?.id ?? generateUUID(), name, price: row.price, cost: row.cost, color: shared.color, payments: [...shared.payments], group, type: placed.type, image: row.image, stock: shared.stock ? (row.stock ?? 0) : before?.stock });
+    const item: Product = { ...before, id: before?.id ?? generateUUID(), name, price: row.price, cost: row.cost, color: shared.color, payments: [...shared.payments], group, type: placed.type, image: row.image, stock: shared.stock ? (row.stock ?? 0) : before?.stock };
+    delete item.prizes;
+    delete item.gacha;
+    delete item.wheelSized;
+    delete item.showOdds;
+    delete item.weight;
+    delete item.grandPrize;
+    save.push({ ...item, ...(shared.gacha && { gacha: true, ...(shared.wheelSized && { wheelSized: true }), ...(shared.showOdds && { showOdds: true }), weight: row.weight ?? 1, ...(row.grandPrize && { grandPrize: true }) }) });
   }
   return { ok: true, save, remove: members.filter((product) => !save.some((saved) => saved.id === product.id)) };
 }

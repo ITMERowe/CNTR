@@ -65,8 +65,6 @@ export function parseCurrencyInput(rawValue: string, currency: Currency) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/** An amount rounded the way the currency shows it (whole for IDR and JPY). */
-export const roundMoney = (n: number, currency: Currency) => Math.round(n * (hasCents(currency) ? 100 : 1)) / (hasCents(currency) ? 100 : 1) || 0;
 
 /** IDR and JPY amounts are whole numbers; the others have cents. */
 export const hasCents = (currency: Currency) => currency !== 'IDR' && currency !== 'JPY';
