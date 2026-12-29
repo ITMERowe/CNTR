@@ -68,15 +68,16 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      # On playstore only, and with the release key in GitHub secrets: a signed release APK (installs as an update) and a Play .aab.
-      # Every other branch (and forks): a debug APK, signed with a throwaway key, so no other branch's code or dependency scripts can reach the key.
+      # With the release key in GitHub secrets, every branch builds a signed release APK and a Play .aab, so any build
+      # installs over any other and keeps the data. Owner accepted that code on any pushed branch can read the key.
+      # Without the secrets (forks): a debug APK, signed with a throwaway key.
       - name: Build APK
         env:
           BUILD_NUMBER: ${{ github.run_number }}
-          KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/playstore' && secrets.CNTR_KEYSTORE_BASE64 || '' }}
-          CNTR_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/playstore' && secrets.CNTR_KEYSTORE_PASSWORD || '' }}
-          CNTR_KEY_ALIAS: ${{ github.ref == 'refs/heads/playstore' && secrets.CNTR_KEY_ALIAS || '' }}
-          CNTR_KEY_PASSWORD: ${{ github.ref == 'refs/heads/playstore' && secrets.CNTR_KEYSTORE_PASSWORD || '' }}
+          KEYSTORE_BASE64: ${{ secrets.CNTR_KEYSTORE_BASE64 }}
+          CNTR_KEYSTORE_PASSWORD: ${{ secrets.CNTR_KEYSTORE_PASSWORD }}
+          CNTR_KEY_ALIAS: ${{ secrets.CNTR_KEY_ALIAS }}
+          CNTR_KEY_PASSWORD: ${{ secrets.CNTR_KEYSTORE_PASSWORD }}
         run: |
           # Releases (playstore) are named exactly as package.json, e.g. 0.1.0; other builds get e.g. 0.1.0-dev.36.
           if [ "$GITHUB_REF" = refs/heads/playstore ]; then

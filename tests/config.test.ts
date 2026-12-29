@@ -25,3 +25,8 @@ test('CI runs with a read-only token, pinned third-party actions and a cleaned-u
   for (const ref of thirdParty) assert.match(ref, /@[0-9a-f]{40}$/, `${ref} is not pinned to a commit`);
   assert.match(workflow, /trap 'rm -f "\$CNTR_KEYSTORE_FILE"' EXIT/);
 });
+
+test('every branch is signed with the release key, so any build installs over any other', () => {
+  const workflow = read('.github/workflows/build-apk.yml');
+  assert.match(workflow, /KEYSTORE_BASE64: \$\{\{ secrets\.CNTR_KEYSTORE_BASE64 \}\}/);
+});

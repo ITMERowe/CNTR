@@ -174,6 +174,6 @@ What every change must keep true (the product reasons are in `PRODUCT.md`):
 
 - `npx tsc --noEmit` and `npm test` (Node unit tests in `tests/*.test.ts`: event maths, report maths, groups, storage and backups, payments, i18n, config).
 - `npm run build`, then `npm run test:e2e`: browser suites in `tests/e2e/` against `vite preview` (port 4320, or `CNTR_URL`), including a fake Android bridge with an in-memory SQLite for data-safety. A new screen, flow or rule gets a check there.
-- CI (`.github/workflows/build-apk.yml`) runs the browser tests, then builds a signed APK on every push. Branches: `dev` (daily work) → `main` (tested) → `playstore` (releases only: a push there creates the GitHub Release and uploads to Google Play). Release notes come from the version's section in `CHANGELOG.md`.
+- CI (`.github/workflows/build-apk.yml`) runs the browser tests, then builds an APK on every push, signed on all branches with the one release key, so any newer build installs over an older one. Branches: `dev` (daily work) → `main` (tested) → `playstore` (releases only: a push there creates the GitHub Release and uploads to Google Play). Release notes come from the version's section in `CHANGELOG.md`.
 
 A full phone never loses a sale: when a write batch fails, the sales, expense and event keys are written on their own, and the rest is retried (`storage.ts`).
