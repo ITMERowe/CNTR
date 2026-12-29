@@ -20,6 +20,7 @@ src/
   version.ts           isNewer() (pure, unit-tested)
   capsule/             The capsule machine’s own page (`capsule.html`, second Vite entry, loaded in a frame by ui/capsule.ts): Three.js effects ported from capsule-club-ui (MIT, capsule/LICENSE); sprites in public/capsule/. Three.js and Dela Gothic One are bundled: no network
   gacha.ts             Gacha maths: slices per variant, the spin pool (pure, unit-tested); ui/gachaWheel.ts is the wheel
+  orientation.ts       Portrait while a gacha is open (tablets only; android/.../ScreenPlugin.java)
   theme.ts             Light/dark: sets <html data-theme>; "Phone setting" follows prefers-color-scheme live
   i18n.ts              English + Bahasa Indonesia dictionaries, t() / tn(), locale(), first-launch language, data-i18n markup
   groups.ts            Product groups: report names ("Poster A3"), Sell tiles per group, shared colour/payments, the group form's save plan

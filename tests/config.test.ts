@@ -30,3 +30,9 @@ test('every branch is signed with the release key, so any build installs over an
   const workflow = read('.github/workflows/build-apk.yml');
   assert.match(workflow, /KEYSTORE_BASE64: \$\{\{ secrets\.CNTR_KEYSTORE_BASE64 \}\}/);
 });
+
+test('tablets (not phones) can be held upright for the gachas, Android 16 included', () => {
+  assert.match(read('android/app/src/main/AndroidManifest.xml'), /PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true"/);
+  assert.match(read('android/app/src/main/java/com/cntr/app/ScreenPlugin.java'), /smallestScreenWidthDp >= 600/);
+  assert.match(read('android/app/src/main/java/com/cntr/app/MainActivity.java'), /registerPlugin\(ScreenPlugin\.class\)/);
+});

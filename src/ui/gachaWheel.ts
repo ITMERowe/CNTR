@@ -4,6 +4,7 @@ import { tones } from '../feedback';
 import { variantLabel } from '../groups';
 import { needsDarkText } from '../formatters';
 import { t } from '../i18n';
+import { portrait } from '../orientation';
 import type { Product } from '../types';
 import { confetti } from './celebrate';
 import { closeSheet, openSheet } from './dom';
@@ -126,6 +127,7 @@ export function openWheel(spin: Spin) {
   byId('gachaBox').setAttribute('aria-label', t('gacha.spin'));
   byId('gachaCloseBtn').style.visibility = '';
   openedAt = performance.now();
+  portrait(true);
   openSheet(byId('gachaOverlay'));
   byId('gachaBox').focus({ preventScroll: true });
 }
@@ -217,6 +219,7 @@ export function closeWheel() {
   current = null;
   phase = 'ready';
   closeSheet(byId('gachaOverlay'));
+  portrait(false);
   done?.();
 }
 

@@ -1,6 +1,7 @@
 // The capsule machine: capsule.html in a full-screen frame. The app draws the winner and records the sale; the frame shows it.
 import { capsuleTier, drawCapsule, type CapsuleWin } from '../gacha';
 import { t } from '../i18n';
+import { portrait } from '../orientation';
 import type { Product } from '../types';
 import { closeSheet, openSheet, showToast } from './dom';
 
@@ -44,6 +45,7 @@ export async function openCapsule(pull: Pull) {
   current = pull;
   sold = false;
   locked = false;
+  portrait(true);
   openSheet(byId('capsuleOverlay'));
   byId('capsuleCloseBtn').hidden = false;
   let limit = 0;
@@ -87,6 +89,7 @@ function finish() {
   current = null;
   clearTimeout(watchdog);
   closeSheet(byId('capsuleOverlay'));
+  portrait(false);
   pull.onDone(sold);
 }
 

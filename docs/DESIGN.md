@@ -118,6 +118,8 @@ Motion explains what changed (a sale landed, a sheet came up, a tab switched); i
 | Tour | Each step | Ring and dim appear in place (no travel); the bubble fades in | `--dur-2` | `.tour-in`, `src/tutorial.ts` |
 | Theme circle | Dark theme switch | The knob lands, then 260ms after the tap the light page is a circle centred on the switch, growing (going light) or shrinking (going dark); all CSS transitions are off meanwhile (`data-reveal`), since the page under the circle is live | `--dur-3` `--ease-reveal` | `revealTheme`, `src/theme.ts` (owner's recording, 2026-11-04) |
 
+Both gacha screens are held in portrait on Android tablets (`orientation.ts`); no separate landscape layout for them there.
+
 ## Layout
 - **Card head:** a title alone sits in a 28px row, `--s3` above the content; with a button or switch it is >= 36px, `--s3` above.
 
